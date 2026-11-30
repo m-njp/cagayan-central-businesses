@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    businessEmptyState,
     businessQuery,
     parseBusinessView,
     visibleBusinesses,
@@ -26,6 +27,19 @@ const parse = (search) =>
         barangays,
         categories,
     );
+
+void test('only a genuine name miss in a loaded directory offers a wish', () => {
+    const rows = [row({ name: 'Kape ni Maria' })];
+    const view = parse('town=0201529000&q=Kape&category=retail');
+
+    assert.equal(businessEmptyState([], view), 'unavailable');
+    assert.equal(businessEmptyState(rows, view), 'filtered');
+    assert.equal(
+        businessEmptyState(rows, { ...view, q: 'Isabela' }),
+        'name-miss',
+    );
+    assert.equal(businessEmptyState(rows, { ...view, q: '  ' }), 'filtered');
+});
 
 void test('a shared link restores the town and filters and drops unknown values', () => {
     const view = parse(

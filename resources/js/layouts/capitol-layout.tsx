@@ -14,7 +14,6 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { useFlashToast } from '@/hooks/use-flash-toast';
 import { icons } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +31,6 @@ export default function CapitolLayout({ children }: { children: ReactNode }) {
     const [open, setOpen] = useState(false);
     const items = workspaceNavigation(workspace);
     const current = workspaceDestination(url, workspace);
-    useFlashToast();
     useEffect(() => setOpen(false), [url]);
     const Menu = open ? icons.close : icons.menu;
     const SignOut = icons.signOut;

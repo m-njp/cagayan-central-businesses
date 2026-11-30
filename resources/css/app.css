@@ -407,3 +407,70 @@
     font-size: 0.75rem;
     line-height: 1.5;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    .toast-card {
+        animation: toast-enter var(--duration-base) ease-out both;
+    }
+
+    .toast-preview {
+        transition:
+            opacity var(--duration-quick) ease-in,
+            transform var(--duration-quick) ease-in,
+            display var(--duration-quick) allow-discrete;
+    }
+
+    .toast-unfold {
+        transition: grid-template-rows var(--duration-base) ease-in-out;
+    }
+
+    .toast-unfold-cards {
+        transition: transform var(--duration-base) ease-in-out;
+    }
+
+    .toast-stack-layer {
+        transition: opacity var(--duration-quick) ease-out var(--duration-quick);
+    }
+
+    .toast-stack-layer[data-expanded='true'] {
+        transition-delay: 0s;
+    }
+}
+
+.toast-unfold {
+    grid-template-rows: 0fr;
+}
+
+.toast-unfold[data-expanded='true'] {
+    grid-template-rows: 1fr;
+}
+
+.toast-unfold-cards {
+    transform: translateY(-100%);
+}
+
+.toast-unfold[data-expanded='true'] .toast-unfold-cards {
+    transform: translateY(0);
+}
+
+.toast-stack-layer[data-expanded='true'] {
+    opacity: 0;
+}
+
+.toast-preview[data-visible='false'] {
+    display: none;
+    opacity: 0;
+    transform: translateY(0.375rem);
+}
+
+@keyframes toast-enter {
+    from {
+        opacity: 0;
+        transform: translateY(0.375rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
