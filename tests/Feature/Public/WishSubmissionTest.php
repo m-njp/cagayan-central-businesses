@@ -41,6 +41,9 @@ function submitterToken(TestResponse $response): string
 test('a wish is stored with only a hash of the browser token', function () {
     $response = $this->post(route('public.wishes.store'), wishPayload(['reason' => 'None nearby']))
         ->assertRedirect(route('public.wishes.index', ['town' => '0201529000', 'type' => 'pharmacy']))
+        ->assertInertiaFlash('toast.id')
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'Suggestion sent.')
         ->assertCookie(COOKIE);
 
     $token = submitterToken($response);
@@ -49,6 +52,10 @@ test('a wish is stored with only a hash of the browser token', function () {
     expect($wish->submitter_hash)->toBe(hash('sha256', $token))
         ->and($wish->submitter_hash)->not->toBe($token)
         ->and($wish->reason)->toBe('None nearby');
+
+    $url = route('public.wishes.index', ['town' => '0201529000', 'type' => 'pharmacy']);
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->hasFlash('toast.id'));
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->missingFlash('toast'));
 });
 
 test('the wishes table stores no resident identity or raw network address', function () {
@@ -84,7 +91,7 @@ test('a wish needs a type or a specific business', function () {
     $this->post(route('public.wishes.store'), wishPayload([
         'type' => null,
         'specific_business' => null,
-    ]))->assertSessionHasErrors('type');
+    ]))->assertSessionHasErrors('type')->assertInertiaFlashMissing('toast');
 
     expect(Wish::query()->count())->toBe(0);
 });

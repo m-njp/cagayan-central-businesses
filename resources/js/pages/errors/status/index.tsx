@@ -1,15 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { home } from '@/routes';
+import { dashboard } from '@/routes/capitol';
 
 const messages: Record<number, { title: string; message: string }> = {
     403: {
-        title: 'Access Denied',
-        message: 'You do not have access to this page.',
+        title: 'Access Restricted',
+        message: 'Your account doesn’t have access to this page.',
     },
     404: {
         title: 'Page Not Found',
-        message: 'The page you requested does not exist.',
+        message: 'This link may be out of date.',
     },
     419: {
         title: 'Session Expired',
@@ -22,7 +24,7 @@ const messages: Record<number, { title: string; message: string }> = {
     },
     500: {
         title: 'Something Went Wrong',
-        message: 'We could not complete your request. Please try again later.',
+        message: 'Kita couldn’t complete your request.',
     },
     503: {
         title: 'Temporarily Unavailable',
@@ -30,27 +32,93 @@ const messages: Record<number, { title: string; message: string }> = {
             'The service is temporarily unavailable. Please try again later.',
     },
 };
-export default function Status({ status }: { status: number }) {
+const illustratedStatuses = [403, 404, 429, 500];
+
+export default function Status({
+    status,
+    destination,
+    canRetry,
+    retryAt,
+}: {
+    status: number;
+    destination: 'dashboard' | 'home';
+    canRetry: boolean;
+    retryAt: number | null;
+}) {
     const message = messages[status] ?? messages[500];
+    const [now, setNow] = useState(() => Date.now());
+    const wait =
+        retryAt === null ? 0 : Math.max(0, Math.ceil(retryAt - now / 1000));
+    const illustrated = illustratedStatuses.includes(status);
+    const retry = canRetry && [429, 500, 503].includes(status);
+    const back = destination === 'dashboard' ? dashboard() : home();
+
+    useEffect(() => {
+        if (retryAt === null || Date.now() >= retryAt * 1000) return;
+
+        const timer = window.setInterval(() => {
+            const time = Date.now();
+            setNow(time);
+            if (time >= retryAt * 1000) window.clearInterval(timer);
+        }, 250);
+
+        return () => window.clearInterval(timer);
+    }, [retryAt]);
+
     return (
         <>
             <Head title={message.title} />
             <main className="flex min-h-screen items-center justify-center bg-background px-gutter text-foreground">
-                <section className="flex w-full max-w-measure flex-col items-start gap-4 rounded-sm border bg-card p-6">
-                    <p className="type-label text-muted-foreground">{status}</p>
-                    <h1 className="type-heading">{message.title}</h1>
-                    <p className="type-body">{message.message}</p>
-                    <div className="flex gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={() => window.location.reload()}
-                        >
-                            Try Again
-                        </Button>
-                        <Button asChild>
-                            <Link href={home()}>Public Home</Link>
-                        </Button>
+                <section className="flex w-full max-w-3xl flex-col-reverse items-center gap-5 py-8 text-center md:flex-row md:justify-center md:gap-10 md:text-left">
+                    <div className="flex max-w-measure flex-col items-center gap-3 md:items-start">
+                        <p className="type-label text-muted-foreground">
+                            {status}
+                        </p>
+                        <h1 className="type-title">{message.title}</h1>
+                        <p className="type-body">
+                            {wait > 0
+                                ? `Try again in ${wait} ${wait === 1 ? 'second' : 'seconds'}.`
+                                : message.message}
+                        </p>
+                        <div className="flex flex-wrap justify-center gap-2 md:justify-start">
+                            {retry && (
+                                <Button
+                                    disabled={wait > 0}
+                                    onClick={() => window.location.reload()}
+                                >
+                                    Try Again
+                                </Button>
+                            )}
+                            <Button
+                                asChild
+                                variant={retry ? 'outline' : 'default'}
+                            >
+                                <Link href={back}>
+                                    {destination === 'dashboard'
+                                        ? 'Back to Dashboard'
+                                        : 'Go to Home'}
+                                </Link>
+                            </Button>
+                        </div>
                     </div>
+                    {illustrated && (
+                        <>
+                            <img
+                                src={`/brand/errors/kita-${status}-light.png`}
+                                alt=""
+                                width={512}
+                                height={512}
+                                className="size-44 object-contain md:size-64 dark:hidden"
+                            />
+                            <img
+                                src={`/brand/errors/kita-${status}-dark.png`}
+                                alt=""
+                                width={512}
+                                height={512}
+                                className="hidden size-44 object-contain md:size-64 dark:block"
+                            />
+                        </>
+                    )}
                 </section>
             </main>
         </>

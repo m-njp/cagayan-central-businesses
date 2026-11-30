@@ -10,6 +10,7 @@ use App\Models\Business;
 use App\Queries\BusinessFormQuery;
 use App\Queries\BusinessProfileQuery;
 use App\Services\BusinessVisibility;
+use App\Services\FlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -73,7 +74,7 @@ final class BusinessController extends Controller
 
     private function saved(SaveBusinessRequest $request, Business $business): RedirectResponse
     {
-        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('submit')
+        FlashToast::send(['type' => 'success', 'message' => $request->boolean('submit')
             ? 'Submitted for review. It appears publicly once someone else verifies it.'
             : 'Draft saved. Submit it for review when it is complete.']);
 

@@ -36,10 +36,28 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(AuthenticationException::class, fn () => new NotFoundHttpException);
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
-            if (in_array($response->getStatusCode(), [403, 404, 419, 429, 500, 503], true)
+            $status = $response->getStatusCode();
+            if (in_array($status, [403, 404, 419, 429, 500, 503], true)
                 && (! $request->expectsJson() || $request->header('X-Inertia'))) {
-                $error = Inertia::render('errors/status/index', ['status' => $response->getStatusCode()])
-                    ->toResponse($request)->setStatusCode($response->getStatusCode());
+                $retryAfter = $status === 429 ? $response->headers->get('Retry-After') : null;
+                $retryAt = $retryAfter === null ? null : (ctype_digit($retryAfter)
+                    ? now()->getTimestamp() + (int) $retryAfter
+                    : strtotime($retryAfter));
+                $error = Inertia::render('errors/status/index', [
+                    'status' => $status,
+                    'destination' => $status !== 404 && $request->routeIs('capitol.*') && $request->user()?->can('capitol')
+                        ? 'dashboard' : 'home',
+                    'canRetry' => $request->isMethod('GET'),
+                    'retryAt' => is_int($retryAt) && $retryAt > 0 ? $retryAt : null,
+                ])->toResponse($request)->setStatusCode($status);
+
+                foreach (['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset',
+                    'Content-Security-Policy', 'Content-Security-Policy-Report-Only', 'Strict-Transport-Security',
+                    'Permissions-Policy', 'X-Robots-Tag'] as $header) {
+                    if ($response->headers->has($header)) {
+                        $error->headers->set($header, $response->headers->all($header));
+                    }
+                }
                 $error->headers->add(['Cache-Control' => 'private, no-store', 'X-Frame-Options' => 'DENY',
                     'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer']);
 

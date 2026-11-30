@@ -10,6 +10,7 @@ use App\Http\Requests\ReviewPopulationRequest;
 use App\Http\Requests\SubmitPopulationRequest;
 use App\Models\Municipality;
 use App\Queries\PopulationQuery;
+use App\Services\FlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -36,7 +37,7 @@ final class PopulationController extends Controller
     public function store(SubmitPopulationRequest $request, Municipality $town, SubmitPopulation $submit): RedirectResponse
     {
         $saved = $submit->handle($request->user(), $town, (int) $request->year(), $request->entries());
-        Inertia::flash('toast', $saved === null
+        FlashToast::send($saved === null
             ? ['type' => 'warning', 'message' => 'These changes were already saved.']
             : ['type' => 'success', 'message' => sprintf(
                 '%d %s sent for review. They appear on the Home and Dashboard maps once someone else verifies them.',
@@ -55,7 +56,7 @@ final class PopulationController extends Controller
         if ($result['skipped'] > 0) {
             $message .= sprintf(' %d you entered %s another reviewer.', $result['skipped'], $result['skipped'] === 1 ? 'needs' : 'need');
         }
-        Inertia::flash('toast', ['type' => $result['skipped'] > 0 ? 'warning' : 'success', 'message' => $message]);
+        FlashToast::send(['type' => $result['skipped'] > 0 ? 'warning' : 'success', 'message' => $message]);
 
         return to_route('capitol.population.show', ['town' => $town->psgc_code, 'year' => $request->year()]);
     }

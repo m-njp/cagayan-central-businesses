@@ -1,7 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { ComponentType } from 'react';
-import { Toaster } from '@/components/ui/sonner';
+import { ToastStack } from '@/components/ui/toast-stack';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import PublicLayout from '@/layouts/public-layout';
@@ -25,11 +25,11 @@ void createInertiaApp({
               ? CapitolLayout
               : null,
     strictMode: true,
-    withApp(app) {
+    withApp(app, { page }) {
         return (
             <TooltipProvider delayDuration={0}>
                 {app}
-                <Toaster />
+                <ToastStack initialPage={page} />
             </TooltipProvider>
         );
     },

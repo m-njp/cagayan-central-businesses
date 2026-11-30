@@ -6,6 +6,7 @@ use App\Actions\UpdateProfile;
 use App\Data\AccountProfile;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateProfileRequest;
+use App\Services\FlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,7 @@ final class ProfileController extends Controller
         $update->handle($request->user(), $request->string('display_name')->toString(),
             $request->filled('birthday_month') ? $request->integer('birthday_month') : null,
             $request->filled('birthday_day') ? $request->integer('birthday_day') : null);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Profile updated.']);
+        FlashToast::send(['type' => 'success', 'message' => 'Profile updated.']);
 
         return to_route('capitol.profile.show');
     }

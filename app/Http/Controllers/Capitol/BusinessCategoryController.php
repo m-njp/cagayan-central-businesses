@@ -13,6 +13,7 @@ use App\Http\Requests\UpdateBusinessCategoryRequest;
 use App\Models\BusinessCategory;
 use App\Models\BusinessType;
 use App\Queries\BusinessCategoriesQuery;
+use App\Services\FlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -54,7 +55,7 @@ final class BusinessCategoryController extends Controller
 
     private function saved(string $message): RedirectResponse
     {
-        Inertia::flash('toast', ['type' => 'success', 'message' => $message.' It shows in the Business Directory and the Wish Form.']);
+        FlashToast::send(['type' => 'success', 'message' => $message.' It shows in the Business Directory and the Wish Form.']);
 
         return back();
     }

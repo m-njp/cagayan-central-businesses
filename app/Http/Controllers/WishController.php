@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateWishRequest;
 use App\Http\Requests\WishIndexRequest;
 use App\Models\Wish;
 use App\Queries\WishIndexQuery;
+use App\Services\FlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,7 +28,7 @@ final class WishController extends Controller
     {
         $submitWish->handle($request->town(), $request->type(), $request->specificBusiness(), $request->reason(), $request->submitterHashOrStart(), $request->networkHash());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Suggestion sent.')]);
+        FlashToast::send(['type' => 'success', 'message' => __('Suggestion sent.')]);
 
         return to_route('public.wishes.index', ['town' => $request->string('town')->toString(), 'type' => $request->input('type') ?: null]);
     }
@@ -36,7 +37,7 @@ final class WishController extends Controller
     {
         $editWish->handle($wish, $request->town(), $request->type(), $request->specificBusiness(), $request->reason());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Suggestion updated.')]);
+        FlashToast::send(['type' => 'success', 'message' => __('Suggestion updated.')]);
 
         return to_route('public.wishes.index', ['town' => $request->string('town')->toString(), 'type' => $request->input('type') ?: null]);
     }
