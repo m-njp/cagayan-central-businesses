@@ -68,7 +68,7 @@ The original single-role decision below is superseded by D28.
 
 ## D12. CI and CD
 
-**Decided for CI. Open for CD (O5).** GitHub Actions on every pull request and every push to `main` or `staging`, with a PostGIS service container on the same image as local. Deploy runs on a version tag over SSH and stays off until `DEPLOY_ENABLED` is set. See `deployment.md`.
+**Decided for CI.** GitHub Actions on every pull request and every push to `main` or `staging`, with a PostGIS service container on the same image as local. **CD decided "26-12-03" (D50):** Laravel Cloud deploys `staging` and `main` from GitHub. The SSH tag workflow is retired. See `deployment.md`.
 
 ## D13. Git workflow
 
@@ -166,7 +166,7 @@ Each has a default so work is not blocked.
 - **O2. Public sales band edges.** Owner: team with adviser. Default: under 10 million, 10 to 50 million, 50 to 100 million, 100 to 500 million, 500 million to 1 billion, over 1 billion pesos.
 - **O3. Dominance threshold.** Owner: team with adviser. Default: 70 percent.
 - **O4. Peer comparison margin.** Owner: team with adviser. Default: 20 percent below the peer median.
-- **O5. Hosting for the online version.** Owner: back end member. Default: one small VPS. Not needed for the video or the booth.
+- **O5. Hosting for the online version.** Decided "26-12-03": Laravel Cloud (D50).
 - **O6. Size of the simulated dataset.** Owner: data member. Default: about 4,000 businesses. Replace with a figure grounded in a public count if one is found, and cite it.
 - **O7. Outlook middle estimate.** Default: the average renewal rate of the three most recent years. Confirm with the adviser. See `metrics.md`, M11.
 - **O8. Unused starter kit features.** Decided October 3, 2026: removed before the build starts, so the design system starts from a clean slate. Kept: Fortify login and logout, the shadcn primitives in `components/ui/`, and the hooks they need (`use-mobile`, `use-appearance`, `use-flash-toast`). Removed: registration, password reset, email verification, two-factor login, passkeys, profile, security, and appearance settings, account deletion, the starter layouts and app components, and the `@laravel/passkeys` package. The `passkeys` table and two-factor columns are dropped by a new migration. October 5, 2026: the starter kit's own non-shadcn files in `components/ui/` (`placeholder-pattern.tsx`, `icon.tsx`) and its icon rail were removed. Every shadcn primitive stays, including `sidebar` for the Capitol layout.
@@ -432,3 +432,14 @@ What changes:
 What stays: every original workbook, `financial-statements/index.csv`, the workbook collector and the public individual and ZIP downloads on About the Data. The Executive Summary parser modules and version 1.7.1 are unchanged.
 
 New package: `pytest-xdist` 3.8.0 (with `execnet` 2.1.2), a development dependency of `tools/coa`, so parser tests run on every core. Pest runs in parallel with the `brianium/paratest` package Pest already installs. Measured on the owner's laptop: parser tests 115 seconds to 28 seconds.
+
+## D50. Laravel Cloud Hosting
+
+Approved "26-12-03" by the owner. The online version runs on Laravel Cloud. This closes O5 and settles CD in D12. There is one Cloud application from the repository root, with a `staging` environment on the `staging` branch and a `production` environment on `main`, both in Singapore. Setup and operation are in `deployment.md`.
+
+- **One application.** Cloud also offers `tools` as a Python application. We decline it. The COA parser stays a command the queue job runs inside the Laravel application (D42), so there is no second deploy, endpoint or secret.
+- **Database.** Laravel Serverless Postgres 17, one cluster per environment. It runs on Neon, which provides PostGIS through the existing `CREATE EXTENSION` migration. Postgres 17 matches local Docker and CI (D3, D19).
+- **Python on Cloud.** The build installs Python 3.13 and the pinned parser packages into `tools/coa` with `uv`. `uv` is downloaded during the build only. It is not a project dependency and nothing about it is committed.
+- **Files.** Cloud's disk resets on each deploy, so uploads and registry documents move to a private Object Storage bucket. That change adds `league/flysystem-aws-s3-v3` (approved with this decision) and deletes `.github/workflows/deploy.yml`.
+
+**Why:** the owner chose Laravel Cloud so that nobody on the team manages a server, web server, cache or certificates. Report uploads must update the live site without a laptop, so the parser has to run on Cloud.
