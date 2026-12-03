@@ -59,3 +59,22 @@ it('only offers a retry for a failed page read and withholds exception details',
                 ->where('canRetry', $canRetry)->where('destination', 'home'));
     }
 });
+
+it('answers a malformed record id with the missing page, not a database error', function (string $method, string $route, array $parameters) {
+    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]))
+        ->call($method, route($route, $parameters))->assertNotFound()
+        ->assertInertia(fn (Assert $page) => $page->component('errors/status/index')->where('status', 404));
+})->with([
+    'public business' => ['GET', 'public.businesses.show', ['business' => 'not-a-uuid']],
+    'finance source' => ['GET', 'public.finance-sources.show', ['figure' => 'not-a-uuid']],
+    'wish' => ['PUT', 'public.wishes.update', ['wish' => 'not-a-number']],
+    'Capitol business' => ['GET', 'capitol.businesses.show', ['business' => 'not-a-uuid']],
+]);
+
+it('constrains every record id in a route to its format', function () {
+    $unconstrained = collect(Route::getRoutes()->getRoutes())->flatMap(fn ($route) => collect($route->bindingFields())
+        ->filter(fn (string $field, string $parameter) => $field === 'public_id' && ! isset($route->wheres[$parameter]))
+        ->keys()->map(fn (string $parameter) => "{$route->uri()} {$parameter}"));
+
+    expect($unconstrained->all())->toBe([]);
+});
