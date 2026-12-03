@@ -11,13 +11,26 @@ Python reads official COA files; Laravel decides what may be stored. Parsing nev
 
 `composer data:finances:test` uses a short ignored temporary fixture directory and removes it after success or failure. Pass pytest `--basetemp` explicitly only when retaining synthetic fixtures for debugging. Tests run on every core through pytest-xdist; add `-- -n 0` to run them in one process.
 
+## Layout
+
+Restructured "26-12-03" with no change to any figure or finding. `cli.py` is the only entry point (`python tools/coa/cli.py <command>`); there is no `__main__.py`. On first use it creates `.venv` from `requirements-dev.txt`, then runs itself inside it. The queue job runs `.venv` Python directly.
+
+| Folder | Holds |
+| :- | :- |
+| `parsing/` | One PDF in, figures and findings out. Never writes files or prints. `report.py` (`readExecutiveSummary`) runs the fallback ladder, the second-reader confirmation and the town check; `reader.py` holds the two PDF readers and the peso grammar; `table.py` reads the highlights table and matches labels to `lines.csv`; `checks.py` checks one report and compares reports; `models.py` holds the data types and the catalogue of finding kinds with their family and severity; `settings.py` holds the version, paths, thresholds and file helpers. |
+| `commands/` | `extract.py` (all summaries to the committed CSVs), `upload.py` (one uploaded PDF to JSON for the queue job), `sample.py` (accuracy sample). |
+| `collecting/` | COA downloads: `pdfs.py`, `workbooks.py` (also add-workbooks) and `bundle.py` (public ZIP check). |
+| `tests/` | One file per module. `test_evidence.py` and `test_tuguegarao.py` are the protected corpus tests. |
+
+`requirements.txt` is what the parser needs at run time and what Laravel Cloud installs. `requirements-dev.txt` adds collection, pytest and Ruff. `composer data:finances:lint` formats and lints with Ruff (settings in `pyproject.toml`).
+
 ## Follow One Upload
 
 1. `UploadFinanceReport` stores the file privately and queues `ExtractFinanceUpload`.
-2. The job calls `python -u -m coa.intake`. `-u` sends output immediately instead of waiting for a buffer to fill.
-3. `intake.py` confirms the file is a PDF by its content and turns the figures into one consistent output format.
-4. `summary.py` reads PDF financial highlights. It uses pdfplumber first, PDFium for missing lines and independent digit checks. Text is cached only for this invocation.
-5. `progress.py` sends optional events through a callback: a function the reader calls when it has something to report. The same readers work without one.
+2. The job calls `python -u cli.py upload`. `-u` sends output immediately instead of waiting for a buffer to fill.
+3. `commands/upload.py` confirms the file is a PDF by its content and turns the figures into one consistent output format.
+4. `parsing/report.py` reads PDF financial highlights. It uses pdfplumber first, PDFium for missing lines and independent digit checks. Text is cached only for this invocation.
+5. `emit()` in `parsing/models.py` sends optional events through a callback: a function the reader calls when it has something to report. The same readers work without one.
 6. Laravel's `FinanceParserStream` rebuilds complete JSON lines from process output chunks. `FinanceParsingProgress` stores a bounded snapshot that the dialog requests while open.
 7. Only a validated final result reaches `RecordParsedFigures`. Eligible figures wait for a different person's verification.
 
@@ -35,8 +48,8 @@ The existing libraries remain sufficient for this slice: [pdfplumber](https://gi
 
 Version 1.4.0, "26-11-12" ([plan](../../docs/plan/archive/26-11-12-coa-accuracy-and-differences.md)):
 
-- **One source of truth.** `composer data:finances:extract` always writes the committed CSVs, then prints what it added, removed and changed against the files it replaced (also in `logs/extract.log`). Read that diff before `composer data:finances`. Findings stay in `issues/` and nothing is published until signed off. `composer data:finances:audit` remains for a staged, read-only comparison. For workbook figures use `composer data:finances:workbooks`, which stages and diffs by default and promotes only with `--promote` ([XLSX.md](XLSX.md)).
-- **Finding families.** Each issue row has a `family`: `report` (the document disagrees with itself as printed), `between_reports` (two reports differ) or `reading` (the parser's limit). `FAMILIES` in `coa/summary.py` is the one list. A row withheld because its cells wrap or split is `incomplete_row` (reading); only a line with a provably misprinted amount, such as `48,014,545,75`, is `malformed_amount` (report).
+- **One source of truth.** `composer data:finances:extract` always writes the committed CSVs, then prints what it added, removed and changed against the files it replaced (also in `logs/extract.log`). Read that diff before `composer data:finances`. Findings stay in `issues/` and nothing is published until signed off. The staged `data:finances:audit` comparison was removed "26-12-03"; workbook reading was retired "26-11-14" (D49).
+- **Finding families.** Each issue row has a `family`: `report` (the document disagrees with itself as printed), `between_reports` (two reports differ) or `reading` (the parser's limit). `KINDS` in `parsing/models.py` is the one list. A row withheld because its cells wrap or split is `incomplete_row` (reading); only a line with a provably misprinted amount, such as `48,014,545,75`, is `malformed_amount` (report).
 - **Reader choice.** A printing error in the report no longer switches readers. The fallback reading wins only with fewer missing core lines or more figures.
 - **Confirmation.** The second reader must agree on line, year, sign, definition and page. When it cannot rebuild the row at all, the row's amounts must still be printed together on one line of that page whose label names the same line (pdfium splits Gattaran 2020's table).
 - **Layouts.** A highlights heading with no rows is skipped for the next one (Lal-Lo 2014). A spaced dash after a word is label punctuation (Peñablanca 2022), and a dangling qualifier withholds the row instead of reading the label hyphen as a not-reported cell (Santo Niño 2019). The introduction's own town outranks an audit scope sentence naming another town, with an `identity_text_conflict` warning (Lasam and Pamplona 2017). A digit the text layer spaces off its group is joined only where the other reader prints the joined amount (Solana 2014). Findings state what is printed in pesos ("The change column prints ₱21,271,960.61, but 2016 minus 2015 is ₱26,039,217.37"). A second budget header one year behind is restored only when the previous report proves it (`header_years_stale`, Alcala 2021).
@@ -53,11 +66,11 @@ $parserSource = Join-Path (Get-Location) 'data/towns/executive-summaries/2025/Tu
 composer data:finances:parse -- "$parserSource" 2025 --events --pace 0.5
 ```
 
-Only an Executive Summary PDF is read; a workbook or archive is refused by its content. Without `--events`, intake prints one JSON result for compatibility.
+Only an Executive Summary PDF is read; a workbook or archive is refused by its content. Without `--events`, upload prints one JSON result for compatibility.
 
 With events, each line is one JSON object. `stage` and `scan` describe actual work; `figure` is provisional; `replace` replaces that document's provisional figures after checks; `issue` reports a source check; `result` carries the final result exactly once. A fatal file error emits `failure` and exits nonzero. Library diagnostics go to stderr, outside the progress feed.
 
-Interactive uploads show actual page, sheet and matched-cell events at a half-second pace, requested by the owner on "26-11-08". Pacing is optional and spends at most 20 seconds per run (`PACE_BUDGET_SECONDS` in `coa/intake.py`). It changes when events appear, never the figures or validation. Normal CLI parsing does not wait unless `--pace` is supplied. The upload shows a blurred full-page overlay with the last seven real events (time, source location, line, exact amount). Parse Again starts a fresh attempt on the stored file and keeps the same verification rules.
+Interactive uploads show actual page, sheet and matched-cell events at a half-second pace, requested by the owner on "26-11-08". Pacing is optional and spends at most 20 seconds per run (`PACE_BUDGET_SECONDS` in `commands/upload.py`). It changes when events appear, never the figures or validation. Normal CLI parsing does not wait unless `--pace` is supplied. The upload shows a blurred full-page overlay with the last seven real events (time, source location, line, exact amount). Parse Again starts a fresh attempt on the stored file and keeps the same verification rules.
 
 ## Verify a public report archive
 

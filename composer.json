@@ -75,32 +75,32 @@
         ],
         "data:finances:extract": [
             "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py extract"
+            "python tools/coa/cli.py extract"
         ],
         "data:finances:sample": [
             "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py sample"
-        ],
-        "data:finances:audit": [
-            "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py audit"
+            "python tools/coa/cli.py sample"
         ],
         "data:finances:test": [
             "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py test"
+            "python tools/coa/cli.py test"
+        ],
+        "data:finances:lint": [
+            "Composer\\Config::disableProcessTimeout",
+            "python tools/coa/cli.py lint"
         ],
         "data:finances:parse": [
             "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py intake"
+            "python tools/coa/cli.py upload"
         ],
-        "data:finances:check-archive": "python tools/coa/check_archive.py",
+        "data:finances:check-archive": "python tools/coa/cli.py verify-bundle",
         "data:finances:collect": [
             "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py collect"
+            "python tools/coa/cli.py collect"
         ],
         "data:finances:collect-workbooks": [
             "Composer\\Config::disableProcessTimeout",
-            "python tools/coa/run.py collect-workbooks"
+            "python tools/coa/cli.py collect-workbooks"
         ],
         "doctor": [
             "@php artisan app:doctor"

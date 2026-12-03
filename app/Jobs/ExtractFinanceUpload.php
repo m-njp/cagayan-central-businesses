@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
-/** Reads one uploaded report with tools/coa (coa.intake), never the repository-wide extraction (D34). */
+/** Reads one uploaded report with tools/coa (`cli.py upload`), never the repository-wide extraction (D34). */
 final class ExtractFinanceUpload implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
@@ -86,7 +86,7 @@ final class ExtractFinanceUpload implements ShouldBeUnique, ShouldQueue
             $sourcePath = $disk->path($upload->path);
             $this->assertSourceHash($sourcePath, $upload->sha256);
             Process::path(base_path('tools/coa'))->env(['PYTHONIOENCODING' => 'utf-8'])->timeout((int) $limits['timeout_seconds'])->start([
-                (string) $limits['python'], '-u', '-m', 'coa.intake', $sourcePath, (string) $upload->fiscal_year, '--events',
+                (string) $limits['python'], '-u', 'cli.py', 'upload', $sourcePath, (string) $upload->fiscal_year, '--events',
                 '--pace', (string) $limits['pace_seconds'],
                 '--town', $townName,
                 '--province', (string) config('cagayan.finances.source_province'),

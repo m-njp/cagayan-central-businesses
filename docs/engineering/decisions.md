@@ -264,6 +264,8 @@ Approved 26-10-27 by the user for the [Finance Ledger and Analytics Program](../
 
 **26-11-09:** CI initializes the pinned Python environment and runs the parser tests through `composer data:finances:test` before the PHP checks. The real queued-workbook integration test requires the same parser runtime as report uploads.
 
+**26-12-03:** restructured with no change to any figure or finding ([plan](../plan/active/26-12-03-coa-restructure-findings-api-cloud.md)). `tools/coa/cli.py` is the only entry point; the packages are `parsing/`, `commands/` and `collecting/`, and there is no `__main__.py`. `requirements.txt` holds only what the parser needs at run time (what Laravel Cloud installs, D50); `requirements-dev.txt` adds openpyxl for collection, pytest and Ruff. New development tool: Ruff 0.17.6 formats and lints the Python (`composer data:finances:lint`), as Pint does for PHP, approved by the owner with the plan. pep8-naming stays off because of the camelCase rule.
+
 ## D35. Finance Ledger
 
 Approved 26-10-27. Government finance figures leave `town_facts` and move into one ledger:
@@ -342,7 +344,7 @@ Approved 26-10-29. Contact numbers are stored as typed: a mobile number `09XXXXX
 
 Approved 26-11-03 by the owner ([finance report redesign plan](../plan/archive/26-11-03-finance-report-redesign.md)). Staff upload a COA report on Capitol Finances instead of asking the data member to run `composer data:finances:extract`.
 
-- **One file at a time:** the queue job `ExtractFinanceUpload` runs `python -m coa.intake` from `tools/coa/` on that one file, never the repository-wide extraction. A PDF is an Executive Summary, an XLSX a Financial Statements or General Fund Annex workbook, a ZIP the audit report's workbooks. Size, archive and runtime limits are in `cagayan.finances.uploads`.
+- **One file at a time:** the queue job `ExtractFinanceUpload` runs `python -m coa.intake` (since 26-12-03 `cli.py upload`) from `tools/coa/` on that one file, never the repository-wide extraction. A PDF is an Executive Summary, an XLSX a Financial Statements or General Fund Annex workbook, a ZIP the audit report's workbooks. Size, archive and runtime limits are in `cagayan.finances.uploads`.
 - **Same ledger, same sign-off:** figures arrive as pending, credited to the uploader, so someone else signs them off (D35). A different report already on record is never overwritten.
 - **Private files:** uploads stay on the private `local` disk under `finance-uploads/` and are never served publicly, even after their figures are signed off (owner, 26-11-03): a file's author metadata could name the staff member who saved it. Public sources for those figures show the report and cells without a download link. A document read from an upload stays out of the CSV import and export, so `composer data:finances` neither deletes nor exports it.
 - **Runtime:** the worker needs the `tools/coa/.venv` (or `COA_PYTHON`). `composer doctor` reports it. No Docker change and no new package: the parser's pinned dependencies are reused.
@@ -368,7 +370,7 @@ Approved 26-11-11 in the [Capitol Entry Redesign](../plan/active/26-11-09-capito
 Approved 26-11-12 by the project owner in [COA Accuracy and Reporting Differences](../plan/archive/26-11-12-coa-accuracy-and-differences.md). An owner-directed exception to D35's person-to-person sign-off, like the 26-10-29 Tuguegarao batch.
 
 - **Corroborated figures sign themselves off:** `php artisan finances:corroborate` verifies a Pending Executive Summary figure only when a year's own report and the next report's prior-year column print the same amount to the cent, for the same line, basis and definition, and neither report has a blocking or error finding on that line or across the document. The note reads "Corroborated: the Y and Y+1 COA reports print the same amount"; the reviewer is empty. `finances:export` saves them to `reviews.csv`. Restated, single-report and flagged figures stay Pending for a person.
-- **Three finding families:** every parser finding is "Within the Report" (the document disagrees with itself as printed), "Between Reports" (two reports print different amounts for the same year) or "Extraction Limits" (a limit of the parser). Anything that may be the parser's own limit is an Extraction Limit, never the government's. The mapping lives once in `tools/coa/coa/summary.py` and is written as the `family` column of `issues/<year>.csv`.
+- **Three finding families:** every parser finding is "Within the Report" (the document disagrees with itself as printed), "Between Reports" (two reports print different amounts for the same year) or "Extraction Limits" (a limit of the parser). Anything that may be the parser's own limit is an Extraction Limit, never the government's. The mapping lives once in `tools/coa/parsing/models.py` (moved 26-12-03) and is written as the `family` column of `issues/<year>.csv`.
 - **Report Differences:** a Capitol page for all three roles lists those findings by municipality and report year, with the stored PDF page of each.
 - **One source of truth:** `composer data:finances:extract` always writes the committed CSVs and prints the added, removed and changed values; findings stay in `issues/` and nothing is published until signed off.
 
@@ -424,7 +426,7 @@ Why: the workbooks vary too much between governments and years to parse reliably
 
 What changes:
 
-- The Python workbook reader, its audit and promotion commands and their tests are deleted. `coa.intake` reads only a PDF and refuses a workbook or archive by its content.
+- The Python workbook reader, its audit and promotion commands and their tests are deleted. `coa.intake` (since 26-12-03 `cli.py upload`) reads only a PDF and refuses a workbook or archive by its content.
 - `finances:import` loads only Executive Summary documents and figures. The `intake` column and workbook lines leave `lines.csv`; a migration removes workbook figures, documents, uploads and lines from existing databases.
 - Capitol upload accepts only the Executive Summary PDF. Revenue Sources leaves Economy, Analytics, the guide, Data Entry and Report Differences.
 - The removed rows are frozen with checksums in `data/towns/finances/history/26-11-14-workbook-reading-retirement/` (1,217 figures, 423 findings, 1,381 sign-offs, 516 document records). History is never read by the importer.

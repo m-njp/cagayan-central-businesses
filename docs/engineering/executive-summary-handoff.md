@@ -128,7 +128,7 @@ Confirmed from the files and database, not from this document:
 - `extracted/` holds 5,174 figures, all `executive_summary`. `issues/` holds 588 findings: 197 Extraction Limits, 203 Between Reports and 188 Within the Report. `documents.csv` holds 348 available Executive Summaries and `reviews.csv` 4,510 sign-offs.
 - `financial-statements/index.csv` lists 520 files (238 Financial Statements, 278 Annexes, three AAPSI, one Appendices). Every file exists and matches its SHA-256.
 - Both history manifests match their files. `lines.csv` has no `intake` column. The retirement migration shows as run. The extractor version is 1.7.1.
-- No workbook branch remains in the importer, upload job, parser stream, `coa.intake` or `config/cagayan.php`.
+- No workbook branch remains in the importer, upload job, parser stream, `coa.intake` (now `cli.py upload`) or `config/cagayan.php`.
 
 Not rechecked: the benchmark timings, the 104-test run and the ZIP build. Those stand on the session's own evidence. The Node suite now has 34 tests, not 33.
 

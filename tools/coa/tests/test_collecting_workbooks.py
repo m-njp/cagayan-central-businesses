@@ -1,15 +1,15 @@
 import hashlib
-from io import BytesIO
 import json
-from pathlib import Path
 import stat
 import zipfile
+from io import BytesIO
+from pathlib import Path
 
-from openpyxl import Workbook
 import pytest
+from openpyxl import Workbook
 
-from coa.collection import Collection, observeDownloads
-from coa.workbook_collection import WorkbookCollection, main
+from collecting.pdfs import Collection, observeDownloads
+from collecting.workbooks import WorkbookCollection, main
 
 
 @pytest.fixture
@@ -30,11 +30,21 @@ def setupCollection(tmpPath, workbookBytes, count=1, members=None):
         name = f"Tuguegarao-City-Annual-Audit-Report-2025-{number}.zip"
         path = downloads / name
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-            for member, data in (members if members is not None else [("AAR/FS.xlsx", workbookBytes), ("AAR/report.pdf", b"pdf")]):
+            for member, data in (
+                members if members is not None else [("AAR/FS.xlsx", workbookBytes), ("AAR/report.pdf", b"pdf")]
+            ):
                 archive.writestr(member, data)
-        items.append({"id": str(number), "title": "Tuguegarao City Annual Audit Report 2025",
-                      "url": f"https://www.coa.gov.ph/download/9034/{number}/{name}", "fileName": name,
-                      "size": path.stat().st_size, "psgcCode": "0201529000", "townFolder": "Tuguegarao-City"})
+        items.append(
+            {
+                "id": str(number),
+                "title": "Tuguegarao City Annual Audit Report 2025",
+                "url": f"https://www.coa.gov.ph/download/9034/{number}/{name}",
+                "fileName": name,
+                "size": path.stat().st_size,
+                "psgcCode": "0201529000",
+                "townFolder": "Tuguegarao-City",
+            }
+        )
     inventory = tmpPath / "inventory.json"
     inventory.write_text(json.dumps(items), encoding="utf-8")
     state = tmpPath / "checkpoint.jsonl"
@@ -66,9 +76,16 @@ def testFifteenZipBatchAndPartialFlushAfterRestart(tmp_path, workbookBytes, coun
 
 
 def testRetainsEveryXlsxWithOriginalBytesAndNestedDuplicateNames(tmp_path, workbookBytes):
-    members = [("FS.xlsx", workbookBytes), ("A/FS.xlsx", workbookBytes), ("B/FS.XLSX", workbookBytes),
-               ("AAR\\other.xlsx", workbookBytes), ("report.pdf", b"pdf"), ("old.xls", b"xls"),
-               ("macros.xlsm", b"xlsm"), ("nested.zip", b"zip")]
+    members = [
+        ("FS.xlsx", workbookBytes),
+        ("A/FS.xlsx", workbookBytes),
+        ("B/FS.XLSX", workbookBytes),
+        ("AAR\\other.xlsx", workbookBytes),
+        ("report.pdf", b"pdf"),
+        ("old.xls", b"xls"),
+        ("macros.xlsm", b"xlsm"),
+        ("nested.zip", b"zip"),
+    ]
     collection, _, state, downloads, output = setupCollection(tmp_path, workbookBytes, members=members)
     with zipfile.ZipFile(downloads / collection.items["0"]["fileName"]) as archive:
         originalNames = {name for name in archive.namelist() if name.lower().endswith(".xlsx")}
@@ -99,8 +116,19 @@ def testReadableArchiveWithoutXlsxIsRecordedThenDeleted(tmp_path, workbookBytes)
     assert not [path for path in output.rglob("*") if path.is_file()]
 
 
-@pytest.mark.parametrize("name", ["../escape.xlsx", "/absolute.xlsx", "C:/file.xlsx", "A/../../escape.xlsx",
-                                   "A\\..\\escape.xlsx", "CON.xlsx", "A/file.xlsx.", "A/file:stream.xlsx"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "../escape.xlsx",
+        "/absolute.xlsx",
+        "C:/file.xlsx",
+        "A/../../escape.xlsx",
+        "A\\..\\escape.xlsx",
+        "CON.xlsx",
+        "A/file.xlsx.",
+        "A/file:stream.xlsx",
+    ],
+)
 def testUnsafePathsAreRejectedWithoutCleanup(tmp_path, workbookBytes, name):
     collection, _, _, downloads, output = setupCollection(tmp_path, workbookBytes, members=[(name, workbookBytes)])
     completeAll(collection, downloads)
@@ -120,7 +148,9 @@ def testSymlinkEntryIsRejected(tmp_path, workbookBytes):
     assert list(downloads.glob("*.zip"))
 
 
-@pytest.mark.parametrize("failure", ["invalid_workbook", "corrupt_zip", "duplicate", "members", "bytes", "url", "size", "hash"])
+@pytest.mark.parametrize(
+    "failure", ["invalid_workbook", "corrupt_zip", "duplicate", "members", "bytes", "url", "size", "hash"]
+)
 def testFailurePreservesZipAndOtherFilesStillFinish(tmp_path, workbookBytes, failure):
     collection, inventory, state, downloads, output = setupCollection(tmp_path, workbookBytes, count=2)
     path = downloads / collection.items["0"]["fileName"]
@@ -214,10 +244,12 @@ def testCleanupFailureRetriesWithoutReextractingAndChangedZipIsPreserved(tmp_pat
     completeAll(collection, downloads)
     original = Path.unlink
     with monkeypatch.context() as patch:
+
         def lockedUnlink(path, *args, **kwargs):
             if path.suffix == ".zip":
                 raise PermissionError("Browser file lock")
             return original(path, *args, **kwargs)
+
         patch.setattr(Path, "unlink", lockedUnlink)
         collection.check()
     assert collection.entries["0"]["status"] == "verified"
@@ -270,8 +302,19 @@ def testWatcherDoesNotCheckpointDirectZipSaveBeforeEndOfArchiveArrives(tmp_path,
 
 def testCliScanFlushAndStatusReuseDeletedSources(tmp_path, workbookBytes, monkeypatch):
     _, inventory, state, downloads, output = setupCollection(tmp_path, workbookBytes)
-    base = ["collect-workbooks", "--inventory", str(inventory), "--state", str(state), "--output", str(output),
-            "--members", "40", "--bytes", "104857600"]
+    base = [
+        "collect-workbooks",
+        "--inventory",
+        str(inventory),
+        "--state",
+        str(state),
+        "--output",
+        str(output),
+        "--members",
+        "40",
+        "--bytes",
+        "104857600",
+    ]
     monkeypatch.setattr("sys.argv", [*base, "scan", "--downloads", str(downloads)])
     assert main() == 0
     before = state.read_bytes()

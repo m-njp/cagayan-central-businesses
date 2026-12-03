@@ -128,7 +128,7 @@ composer data:finances:test
 composer data:finances:extract
 ```
 
-The first run creates `tools/coa/.venv` and installs the pinned `tools/coa/requirements.txt`. The tests read the committed PDFs. Their expected values were read from the PDFs by hand, and they include the four 2024 pairs verified against COA workbooks (`../verified-finances-2024.md`) and every cell of the six Tuguegarao City highlights tables (`tools/coa/tests/test_tuguegarao.py`).
+The first run creates `tools/coa/.venv` and installs the pinned `tools/coa/requirements-dev.txt` (`cli.py` does this itself). The tests read the committed PDFs. Their expected values were read from the PDFs by hand, and they include the four 2024 pairs verified against COA workbooks (`../verified-finances-2024.md`) and every cell of the six Tuguegarao City highlights tables (`tools/coa/tests/test_tuguegarao.py`).
 
 Python in `tools/coa/` names variables, parameters, fields and functions in camelCase (user rule, 26-10-29). Constants stay UPPER_CASE, and CSV column names stay snake_case because the PHP import reads them.
 
