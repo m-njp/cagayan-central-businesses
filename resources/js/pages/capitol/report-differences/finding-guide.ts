@@ -88,6 +88,23 @@ export const FINDINGS: FindingEntry[] = [
         effect: 'The system computes Net Income from Income and Expenses and never uses the printed figure, so published figures are not affected.',
     },
     {
+        kind: 'unexpected_negative',
+        family: 'report',
+        title: 'Negative Amount',
+        checks: 'Assets, Liabilities, Income, Expenses and the budget lines should never be negative.',
+        example: 'A report that prints Total Liabilities in parentheses.',
+        effect: 'For review. The amount is recorded as printed.',
+    },
+    {
+        kind: 'budget_order_mismatch',
+        family: 'report',
+        title: 'Budget Amounts Out of Order',
+        checks: 'In one period, Obligations do not exceed Allotments, and Allotments do not exceed Appropriations.',
+        example:
+            'Baggao 2025 prints Current Allotments of ₱712,229,887.52, which is ₱2.00 more than its Current Appropriations of ₱712,229,885.52.',
+        effect: 'For review. The amounts are recorded as printed.',
+    },
+    {
         kind: 'conflicting_values',
         family: 'report',
         title: 'Line Reported Twice',
@@ -222,6 +239,15 @@ export const FINDINGS: FindingEntry[] = [
         effect: 'The amounts are assigned to the years those reports confirm.',
     },
     {
+        kind: 'blank_cell_placed',
+        family: 'between_reports',
+        title: 'Year Taken From Another Report',
+        checks: 'A row with one amount and a blank cell is compared with the reports before and after it.',
+        example:
+            'Gonzaga 2018 prints one Continuing Allotments amount, ₱34,672,230.07, which the 2017 report shows as its own 2017 amount.',
+        effect: 'The amount is recorded for the year the other report proves, and the blank year as not reported. Confirm against the page.',
+    },
+    {
         kind: 'engine_disagreement',
         family: 'reading',
         title: 'PDF Readers Disagree',
@@ -247,6 +273,24 @@ export const FINDINGS: FindingEntry[] = [
         example:
             "Alcala 2022's Appropriations Continuing row prints correctly on paper, but the PDF text places its amounts on separate lines.",
         effect: 'The row is held back. A reviewer reads the amounts from the page.',
+    },
+    {
+        kind: 'blank_cell',
+        family: 'reading',
+        title: 'One Amount in a Row',
+        checks: 'Each row must show an amount or a dash for both years.',
+        example:
+            "Buguey 2020 prints one Continuing Allotments amount and leaves the other year's cell blank.",
+        effect: 'The row is held back unless the report before or after it shows which year the amount belongs to.',
+    },
+    {
+        kind: 'cell_unexplained',
+        family: 'reading',
+        title: 'Amount Not Accounted For',
+        checks: 'Income, Expenses, Assets, Liabilities and Government Equity must each be read for both years, or explained by another finding.',
+        example:
+            'A line read for the current year whose prior-year amount is missing without a reason.',
+        effect: 'Nothing is recorded for that year. A reviewer reads the amount from the page.',
     },
     {
         kind: 'line_not_found',

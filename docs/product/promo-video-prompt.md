@@ -187,7 +187,7 @@ Goal: let engineers and judges see rigor, in a form anyone can follow. Render wi
   - A Query in `app/Queries/` (for example `WorkspaceMapQuery.php`) returning a readonly Data object from `app/Data/`.
   - `config/cagayan.php` thresholds and input limits, to prove "thresholds live in config".
   - `resources/js/lib/halftone.ts`: `DOT_STEP`, `DOT_RADIUS`, `DOT_FILL`, tying the code to the dot grid the film uses.
-  - `tools/coa/run.py` and a parser excerpt, with the PDF page on the left and the parsed figure on the right.
+  - `tools/coa/cli.py` and a parser excerpt, with the PDF page on the left and the parsed figure on the right.
   - A Pest test from `tests/Feature/Privacy/` or a finance sign-off test.
   - `composer.json` scripts block.
 - **Animate the request path as a diagram.** Boxes slide in on the grid: Route, Form Request, Controller, Query or Action, Data object, Inertia page, Components. A single dot travels the path. Use words and arrows only, no pipes. Label "Pages never get models."
