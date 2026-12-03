@@ -2,6 +2,7 @@
 each printed label to a line of the finance catalog (data/towns/finances/lines.csv)."""
 
 import csv
+import difflib
 import re
 from dataclasses import dataclass
 from decimal import Decimal
@@ -9,7 +10,7 @@ from functools import cache
 from pathlib import Path
 
 from parsing.models import Figure, Finding, LineMatch, ParseResult, Progress, TableRow, emitFigure, finding
-from parsing.reader import AMOUNT, DASH, PERCENT, TOKEN, hasMisprintedAmount, parseAmount
+from parsing.reader import AMOUNT, DASH, PERCENT, TOKEN, formatPeso, hasMisprintedAmount, parseAmount
 from parsing.settings import CATALOG, LABEL_LINES
 
 # Only Executive Summary labels are matched; the catalog's other sources are derived lines.
@@ -169,6 +170,8 @@ def readSection(
     years: tuple[int, int] | None = None
     matched: dict[str, _MatchedRow] = {}
     buffer: list[str] = []
+    # Labels of printed rows that named no catalog line, to suggest one when a core line is missing.
+    unmatched: list[tuple[int, str]] = []
     conflictingHeader = False
     unsupportedContext = False
 
@@ -242,9 +245,36 @@ def readSection(
             number = AMOUNT_START.search(line)
             label = line[: number.start()].rstrip(" (−–—-") if number else ""
             if number and (match := matchWrappedLabel(label, buffer, following, catalog, aliases)):
-                _withhold(findings, rows, match, line, page)
+                if lone := _loneAmount(line, number.start(), match, catalog, aliases):
+                    token, value = lone
+                    findings.append(
+                        finding(
+                            "blank_cell",
+                            f"{lineLabel(match.lineCode)}: only one amount, {formatPeso(value)}, is printed in this row; the "
+                            "other year's cell is blank. This report alone does not show which year the amount belongs "
+                            "to, so the row is held back for a reviewer.",
+                            lineCode=match.lineCode,
+                            page=page,
+                            printed=value,
+                        )
+                    )
+                    rows.append(
+                        TableRow(
+                            page,
+                            match.lineCode,
+                            match.label,
+                            line,
+                            "withheld",
+                            tokens=[token],
+                            printedYears=list(years) if years else None,
+                        )
+                    )
+                else:
+                    _withhold(findings, rows, match, line, page)
                 buffer = []
                 continue
+            if number and label.strip():
+                unmatched.append((page, label))
             buffer = (buffer + [line])[-LABEL_LINES:]
             continue
         match = matchWrappedLabel(row.group("label"), buffer, following, catalog, aliases)
@@ -254,6 +284,8 @@ def readSection(
                 _withhold(findings, rows, malformed, line, page)
         buffer = []
         if match is None:
+            if row.group("label").strip():
+                unmatched.append((page, row.group("label")))
             continue
         code, variant, label = match.lineCode, match.variant, match.label
         # Santo Niño 2019 prints "Total Appropriations –" with its "Current" two lines down, below another row; the
@@ -341,11 +373,13 @@ def readSection(
     findings += columns.findings
     for code in CORE:
         if code not in matched:
+            nearest = _nearestLabel(catalog[code].label, unmatched)
             findings.append(
                 finding(
                     "line_not_found",
                     f"{catalog[code].label} was not found in the Financial Highlights table. The report may not show it, or "
-                    "its row could not be read.",
+                    "its row could not be read."
+                    + (f' The closest printed row label is "{nearest[1]}" on page {nearest[0]}.' if nearest else ""),
                     lineCode=code,
                     page=textLines[start][0],
                 )
@@ -429,6 +463,37 @@ def _rowAmounts(row: re.Match, tokens: list[str]) -> list[Decimal | None]:
     if len(amounts) < 2 or TOKEN.sub("", row.group("amounts")).strip():
         raise ValueError("Incomplete monetary cells")
     return amounts
+
+
+def _loneAmount(
+    line: str, start: int, match: LineMatch, catalog: dict[str, CatalogLine], aliases: list[Alias]
+) -> tuple[str, Decimal] | None:
+    """The one amount of a row whose other year's cell is blank, with its printed token, or None.
+
+    Gonzaga 2018 prints its Continuing Appropriations for 2017 only. The label must name the line on its own and end
+    cleanly, so a qualifier wrapped onto another line (Alcala 2022 "Appropriations-") is never taken for a blank cell.
+    """
+    label, cells = line[:start], line[start:]
+    tokens = TOKEN.findall(cells)
+    if len(tokens) != 1 or TOKEN.sub("", cells).strip() or hasMisprintedAmount(line):
+        return None
+    if re.search(r"[-–—(]\s*$", label) or re.search(r"[0-9₱$€£=]", LIST_NUMBERING.sub("", label)):
+        return None
+    alone = matchLabel(label, catalog, aliases)
+    if alone is None or alone.lineCode != match.lineCode:
+        return None
+    try:
+        value = parseAmount(tokens[0])
+    except ValueError:
+        return None
+    return None if value is None else (tokens[0], value)
+
+
+def _nearestLabel(name: str, printed: list[tuple[int, str]]) -> tuple[int, str] | None:
+    """The unmatched printed row label closest to a catalog line's name, as (page, label), when one is close enough."""
+    candidates = {normalize(label): (page, label.strip()[:80]) for page, label in printed if normalize(label)}
+    close = difflib.get_close_matches(normalize(name), list(candidates), n=1, cutoff=0.6)
+    return candidates[close[0]] if close else None
 
 
 def _labelLinesBelow(region: list[tuple[int, str]], index: int) -> list[str]:

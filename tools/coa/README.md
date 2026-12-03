@@ -1,6 +1,6 @@
 # Finance Parser
 
-Workbook reading is retired, "26-11-14" (D49): the Executive Summary is the only source of figures. The parser reads Executive Summary PDFs only (version 1.7.1). Original workbooks stay downloadable; the retired reader is described in the [handoff](../../docs/engineering/coa-workbook-handoff.md).
+Workbook reading is retired, "26-11-14" (D49): the Executive Summary is the only source of figures. The parser reads Executive Summary PDFs only (version 1.8.0). Original workbooks stay downloadable; the retired reader is described in the [handoff](../../docs/engineering/coa-workbook-handoff.md).
 
 For browser download checkpoints, validation batches of 12, retries and resume commands, see [COA PDF Collection](COLLECTION.md).
 
@@ -45,6 +45,23 @@ Version 1.3.0 returns a report-level `confidence` score in the final upload resu
 This is a transparent check score, not a measured probability of correctness. 100 means all configured checks passed; a shared reader mistake or an incorrect source may still escape detection. Below 100, the overlay asks the reviewer to cross-check flagged amounts and source pages. Scores never verify figures, override hard extraction errors, or require an approval note.
 
 The existing libraries remain sufficient for this slice: [pdfplumber](https://github.com/jsvine/pdfplumber) supplies text/table evidence, and [pypdfium2](https://pypdfium2.readthedocs.io/en/stable/python_api.html) supplies another reading engine. Agreement now requires the same signed amount, line, fiscal year, definition and page, rather than the same absolute number anywhere. Malformed monetary cells, ambiguous years/sheets, conflicting duplicate rows, unsupported scales and incomplete component sums are flagged instead of guessed. Original PDFs and readable candidate evidence remain available for verification. New packages, OCR and learned confidence models are deferred until a demonstrated gap justifies them.
+
+## Fallback Ladder
+
+Each amount goes down the ladder only as far as it must:
+
+1. pdfplumber reads the table, and pdfium confirms every amount on its page.
+2. When pdfplumber misses a core line or fails, pdfium reads the table instead, and pdfplumber confirms it.
+3. What one report cannot settle, a neighbouring report may prove: swapped column years, a stale budget heading, or the year of a lone amount beside a blank cell.
+4. Everything else stays a finding for a reviewer, who reads the page. A cell is never guessed and never recorded as zero.
+
+Version 1.8.0, "26-12-03" ([plan](../../docs/plan/active/26-12-03-coa-restructure-findings-api-cloud.md)):
+
+- **Blank cells.** A row that prints one amount and leaves the other year blank is `blank_cell` (reading, error), no longer a split row. Both readers must print the same lone amount; when only one does, the text is damaged and the row stays an ordinary held row (Rizal 2018). Extraction places the amount only when the previous report prints it as its own figure for the year before, or the next report prints it in its prior-year column for this year (`blank_cell_placed`, a warning); the blank year becomes `value_not_reported`. Uploads have no neighbouring reports, so their blank cells stay held.
+- **Every core cell accounted for.** Income, Expenses, Assets, Liabilities and Government Equity, for both years, end as a figure or a finding naming them; otherwise `cell_unexplained`. The committed extraction has none, and a test keeps it that way.
+- **New checks.** `unexpected_negative` for lines that are never negative, and `budget_order_mismatch` when Obligations exceed Allotments or Allotments exceed Appropriations in one period. Both are warnings on the report's own page.
+- **Structured amounts.** Arithmetic, restatement, budget and blank-cell findings carry `printed`, `expected` and `difference` (printed less expected) in the issue CSV and the upload JSON.
+- **Suggestions.** `line_not_found` names the closest unmatched printed row label when one is close (`difflib`).
 
 Version 1.4.0, "26-11-12" ([plan](../../docs/plan/archive/26-11-12-coa-accuracy-and-differences.md)):
 

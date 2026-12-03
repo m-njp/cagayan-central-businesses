@@ -8,7 +8,11 @@ from typing import Any
 from parsing.models import Figure, Finding, TableRow, finding, findingRow
 from parsing.reader import formatPeso, parseAmount
 from parsing.settings import AUTO_LIMIT, CHANGE_FACTOR, CHANGE_FLOOR
-from parsing.table import Alias, CatalogLine, lineLabel, matchLabel
+from parsing.table import CORE, Alias, CatalogLine, lineLabel, matchLabel
+
+# Lines a report never prints below zero; Government Equity and Net Income can be negative.
+NON_NEGATIVE = ("position.assets", "position.liabilities", "performance.revenue", "performance.expenses")
+BUDGET_PERIODS = ("current", "continuing")
 
 
 def checkReportArithmetic(figures: list[Figure], printedChanges: dict[str, Decimal], reportYear: int) -> list[Finding]:
@@ -24,6 +28,58 @@ def checkReportArithmetic(figures: list[Figure], printedChanges: dict[str, Decim
     for code, stated in printedChanges.items():
         if change := checkChange(value, code, stated, reportYear, pages.get((code, reportYear))):
             findings.append(change)
+    findings += [negative for figure in figures if (negative := checkSign(figure))]
+    findings += checkBudgetOrder(figures)
+    return findings
+
+
+def checkSign(figure: Figure) -> Finding | None:
+    """A negative amount on a line that is never negative. Both readers already agree on the sign."""
+    if figure.value >= 0 or not (figure.lineCode in NON_NEGATIVE or figure.lineCode.startswith("budget.")):
+        return None
+    return finding(
+        "unexpected_negative",
+        f"{lineLabel(figure.lineCode)} for {figure.fiscalYear} is printed as {formatPeso(figure.value)}. This line is "
+        "not normally negative; confirm the sign against the page.",
+        lineCode=figure.lineCode,
+        page=figure.page,
+        fiscalYear=figure.fiscalYear,
+        printed=figure.value,
+    )
+
+
+def checkBudgetOrder(figures: list[Figure]) -> list[Finding]:
+    """Obligations are incurred against Allotments, and Allotments are released from Appropriations, so in one period
+    Obligations above Allotments, or Allotments above Appropriations, is worth a reviewer's look. Appropriations with
+    no stated period are not compared."""
+    byLine = {(figure.lineCode, figure.fiscalYear): figure for figure in figures}
+    findings = []
+    for year in sorted({figure.fiscalYear for figure in figures}):
+        for period in BUDGET_PERIODS:
+            appropriations, allotments, obligations = (
+                byLine.get((f"budget.{name}_{period}", year))
+                for name in ("appropriations", "allotments", "obligations")
+            )
+            if appropriations is not None and appropriations.variant is not None:
+                appropriations = None
+            for larger, limit in ((obligations, allotments), (allotments, appropriations)):
+                if larger is None or limit is None or larger.value <= limit.value:
+                    continue
+                findings.append(
+                    finding(
+                        "budget_order_mismatch",
+                        f"{year}: {lineLabel(larger.lineCode)} of {formatPeso(larger.value)} exceed "
+                        f"{lineLabel(limit.lineCode)} of {formatPeso(limit.value)} by "
+                        f"{formatPeso(larger.value - limit.value)}. They are normally no higher; confirm both amounts "
+                        "against the page.",
+                        lineCode=larger.lineCode,
+                        page=larger.page,
+                        fiscalYear=year,
+                        printed=larger.value,
+                        expected=limit.value,
+                        difference=larger.value - limit.value,
+                    )
+                )
     return findings
 
 
@@ -42,8 +98,17 @@ def checkBalance(value: dict[tuple[str, int], Decimal], year: int, page: int | N
         "Position should balance."
     )
     if abs(difference) <= AUTO_LIMIT:
-        return minorDifference("position.assets", description, difference, page, year)
-    return finding("balance_mismatch", description, lineCode="position.assets", page=page, fiscalYear=year)
+        return minorDifference("position.assets", description, difference, page, year, assets, liabilities + equity)
+    return finding(
+        "balance_mismatch",
+        description,
+        lineCode="position.assets",
+        page=page,
+        fiscalYear=year,
+        printed=assets,
+        expected=liabilities + equity,
+        difference=difference,
+    )
 
 
 def checkNetIncome(value: dict[tuple[str, int], Decimal], year: int, page: int | None) -> Finding | None:
@@ -58,8 +123,17 @@ def checkNetIncome(value: dict[tuple[str, int], Decimal], year: int, page: int |
     )
     gap = income - expenses - netIncome
     if abs(gap) <= AUTO_LIMIT:
-        return minorDifference("performance.net_income", description, gap, page, year)
-    return finding("net_income_mismatch", description, lineCode="performance.net_income", page=page, fiscalYear=year)
+        return minorDifference("performance.net_income", description, gap, page, year, netIncome, income - expenses)
+    return finding(
+        "net_income_mismatch",
+        description,
+        lineCode="performance.net_income",
+        page=page,
+        fiscalYear=year,
+        printed=netIncome,
+        expected=income - expenses,
+        difference=netIncome - (income - expenses),
+    )
 
 
 def checkChange(
@@ -73,7 +147,7 @@ def checkChange(
         f"the {reportYear - 1} amount is {formatPeso(current - prior)}."
     )
     if abs(current - prior - stated) <= AUTO_LIMIT:
-        return minorDifference(code, description, current - prior - stated, page, reportYear)
+        return minorDifference(code, description, current - prior - stated, page, reportYear, stated, current - prior)
     # Some reports print prior minus current; the stored values are unaffected.
     if abs(current - prior + stated) <= AUTO_LIMIT:
         return finding(
@@ -83,11 +157,31 @@ def checkChange(
             lineCode=code,
             page=page,
             fiscalYear=reportYear,
+            printed=stated,
+            expected=current - prior,
         )
-    return finding("change_mismatch", description, lineCode=code, page=page, fiscalYear=reportYear)
+    return finding(
+        "change_mismatch",
+        description,
+        lineCode=code,
+        page=page,
+        fiscalYear=reportYear,
+        printed=stated,
+        expected=current - prior,
+        difference=stated - (current - prior),
+    )
 
 
-def minorDifference(code: str, description: str, difference: Decimal, page: int | None, year: int) -> Finding:
+def minorDifference(
+    code: str,
+    description: str,
+    difference: Decimal,
+    page: int | None,
+    year: int,
+    printed: Decimal,
+    expected: Decimal,
+) -> Finding:
+    """difference is the amount the message states; the structured difference is always printed less expected."""
     return finding(
         "minor_difference",
         f"{description} The difference of {formatPeso(difference)} is within {formatPeso(AUTO_LIMIT)}, so it is shown "
@@ -95,6 +189,9 @@ def minorDifference(code: str, description: str, difference: Decimal, page: int 
         lineCode=code,
         page=page,
         fiscalYear=year,
+        printed=printed,
+        expected=expected,
+        difference=printed - expected,
     )
 
 
@@ -134,7 +231,7 @@ def staleHeaderFigures(
     previous = {figure.lineCode: figure.value for figure in earlier if figure.fiscalYear == reportYear - 1}
     staleRows: dict[str, TableRow] = {}
     for row in rows:
-        if row.status == "withheld" and row.tokens and row.printedYears == [reportYear - 1, reportYear - 2]:
+        if row.status == "withheld" and len(row.tokens) > 1 and row.printedYears == [reportYear - 1, reportYear - 2]:
             staleRows.setdefault(row.lineCode, row)
     figures, proven = [], 0
     for code, row in staleRows.items():
@@ -196,9 +293,92 @@ def checkRestatements(byReport: dict[int, list[Figure]]) -> dict[int, list[Findi
                         lineCode=figure.lineCode,
                         page=figure.page,
                         fiscalYear=figure.fiscalYear,
+                        printed=figure.value,
+                        expected=before.value,
+                        difference=figure.value - before.value,
                     )
                 )
     return findings
+
+
+def placeBlankCells(
+    rows: list[TableRow],
+    findings: list[Finding],
+    previous: list[Figure],
+    following: list[Figure],
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> tuple[list[Figure], list[Finding]]:
+    """Place the lone amount of a blank-cell row in the column a neighbouring report proves: the previous report's own
+    figure for the year before (Gonzaga 2018), or the next report's prior-year column for this year (Gonzaga 2019).
+    When neither or both prove it, the row stays held. Returns the placed figures and the findings with each placed
+    blank_cell replaced by the repair and a not-reported finding for the blank year."""
+    earlier = {figure.lineCode: figure.value for figure in previous if figure.fiscalYear == reportYear - 1}
+    later = {figure.lineCode: figure.value for figure in following if figure.fiscalYear == reportYear}
+    held = {item.lineCode for item in findings if item.kind == "blank_cell"}
+    lone: dict[str, set[str]] = {}
+    for row in rows:
+        if row.status == "withheld" and len(row.tokens) == 1 and row.lineCode in held:
+            lone.setdefault(row.lineCode, set()).add(row.tokens[0])
+    placed: list[Figure] = []
+    for code, tokens in lone.items():
+        # Both readers must have printed the same single amount.
+        value = parseAmount(next(iter(tokens))) if len(tokens) == 1 else None
+        provesPrior = value is not None and earlier.get(code) == value
+        provesCurrent = value is not None and later.get(code) == value
+        if provesPrior == provesCurrent:
+            continue
+        row = next(row for row in rows if row.lineCode == code and len(row.tokens) == 1)
+        match = matchLabel(row.label, catalog, aliases)
+        year, blankYear = (reportYear - 1, reportYear) if provesPrior else (reportYear, reportYear - 1)
+        proof = (
+            f"The {reportYear - 1} report shows the same amount for {reportYear - 1}"
+            if provesPrior
+            else f"The {reportYear + 1} report shows the same amount for {reportYear} in its prior-year column"
+        )
+        placed.append(Figure(code, year, value, match.variant if match else None, row.label, row.page))
+        findings = [item for item in findings if not (item.kind == "blank_cell" and item.lineCode == code)]
+        findings += [
+            finding(
+                "blank_cell_placed",
+                f"{lineLabel(code)}: the row prints one amount, {formatPeso(value)}, and leaves the other year's cell "
+                f"blank. {proof}, so it was assigned to {year}. Confirm against the page.",
+                lineCode=code,
+                page=row.page,
+                fiscalYear=year,
+                printed=value,
+            ),
+            finding(
+                "value_not_reported",
+                f"{lineLabel(code)} for {blankYear} is printed blank. It is recorded as not reported, not as zero.",
+                lineCode=code,
+                page=row.page,
+                fiscalYear=blankYear,
+            ),
+        ]
+    return placed, findings
+
+
+def unexplainedCells(figures: list[Figure], findings: list[Finding], reportYear: int) -> list[Finding]:
+    """Every core line, for both years of the report, ends as a figure or a finding that names it. A finding without a
+    line that holds the whole report back explains every cell."""
+    if any(item.severity == "error" and not item.lineCode for item in findings):
+        return []
+    read = {(figure.lineCode, figure.fiscalYear) for figure in figures}
+    named = {(item.lineCode, item.fiscalYear) for item in findings if item.lineCode}
+    return [
+        finding(
+            "cell_unexplained",
+            f"{lineLabel(code)} for {year} was neither read nor explained by another finding. Check the page for this "
+            "amount.",
+            lineCode=code,
+            fiscalYear=year,
+        )
+        for code in CORE
+        for year in (reportYear, reportYear - 1)
+        if (code, year) not in read and (code, year) not in named and (code, None) not in named
+    ]
 
 
 def crossGovernmentDuplicates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

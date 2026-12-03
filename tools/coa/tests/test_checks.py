@@ -10,11 +10,13 @@ from parsing.checks import (
     crossGovernmentDuplicates,
     implausibleChanges,
     mislabelledYears,
+    placeBlankCells,
     swapYears,
+    unexplainedCells,
 )
-from parsing.models import Figure
+from parsing.models import Figure, finding
 from parsing.report import readExecutiveSummary
-from parsing.settings import SUMMARIES
+from parsing.settings import FINANCES, SUMMARIES, readCsv
 from parsing.table import defaultCatalog
 
 CATALOG, ALIASES = defaultCatalog()
@@ -154,3 +156,135 @@ def testCorrectlyLabelledColumnsAreNeverSwapped(year, town):
     result = parse(year, town)
 
     assert not mislabelledYears(result.figures, result.printedChanges, parse(year - 1, town).figures, year)
+
+
+def figure(code, year, value, variant=None):
+    return Figure(code, year, Decimal(value), variant, code, 1)
+
+
+def testBalanceFindingCarriesPrintedExpectedAndDifference():
+    figures = [
+        figure("position.assets", 2020, "1000.00"),
+        figure("position.liabilities", 2020, "300.00"),
+        figure("position.equity", 2020, "600.00"),
+    ]
+
+    balance = next(item for item in checkReportArithmetic(figures, {}, 2020) if item.kind == "balance_mismatch")
+    assert (balance.printed, balance.expected, balance.difference) == (Decimal("1000"), Decimal("900"), Decimal("100"))
+
+
+def testNetIncomeDifferenceIsPrintedLessExpected():
+    figures = [
+        figure("performance.revenue", 2020, "500.00"),
+        figure("performance.expenses", 2020, "300.00"),
+        figure("performance.net_income", 2020, "150.00"),
+    ]
+
+    gap = next(item for item in checkReportArithmetic(figures, {}, 2020) if item.kind == "net_income_mismatch")
+    assert (gap.printed, gap.expected, gap.difference) == (Decimal("150"), Decimal("200"), Decimal("-50"))
+
+
+@pytest.mark.parametrize(
+    ("code", "flagged"),
+    [
+        ("position.assets", True),
+        ("performance.expenses", True),
+        ("budget.obligations_current", True),
+        ("position.equity", False),
+        ("performance.net_income", False),
+    ],
+)
+def testFlagsNegativeAmountsOnlyOnLinesThatAreNeverNegative(code, flagged):
+    findings = checkReportArithmetic([figure(code, 2020, "-5.00")], {}, 2020)
+
+    assert ("unexpected_negative" in {item.kind for item in findings}) == flagged
+
+
+def testFlagsObligationsAboveAllotmentsAndAllotmentsAboveAppropriations():
+    figures = [
+        figure("budget.appropriations_current", 2020, "100.00"),
+        figure("budget.allotments_current", 2020, "120.00"),
+        figure("budget.obligations_current", 2020, "130.00"),
+    ]
+
+    findings = [item for item in checkReportArithmetic(figures, {}, 2020) if item.kind == "budget_order_mismatch"]
+    assert {(item.lineCode, item.difference) for item in findings} == {
+        ("budget.obligations_current", Decimal("10")),
+        ("budget.allotments_current", Decimal("20")),
+    }
+
+
+def testAppropriationsWithoutAStatedPeriodAreNotCompared():
+    figures = [
+        figure("budget.appropriations_current", 2020, "100.00", "unspecified_period"),
+        figure("budget.allotments_current", 2020, "120.00"),
+    ]
+
+    assert "budget_order_mismatch" not in {item.kind for item in checkReportArithmetic(figures, {}, 2020)}
+
+
+def testPreviousReportPlacesABlankCellInThePriorYear():
+    result, previous = parse(2018, "Gonzaga"), parse(2017, "Gonzaga")
+
+    placed, findings = placeBlankCells(result.rows, result.findings, previous.figures, [], 2018, CATALOG, ALIASES)
+
+    assert ("budget.allotments_continuing", 2017, Decimal("34672230.07")) in {
+        (item.lineCode, item.fiscalYear, item.value) for item in placed
+    }
+    kinds = {(item.kind, item.lineCode, item.fiscalYear) for item in findings}
+    assert ("blank_cell_placed", "budget.allotments_continuing", 2017) in kinds
+    assert ("value_not_reported", "budget.allotments_continuing", 2018) in kinds
+    assert not any(item.kind == "blank_cell" and item.lineCode == "budget.allotments_continuing" for item in findings)
+
+
+def testNextReportPlacesABlankCellInTheReportYear():
+    result, following = parse(2019, "Gonzaga"), parse(2020, "Gonzaga")
+
+    placed, _ = placeBlankCells(result.rows, result.findings, [], following.figures, 2019, CATALOG, ALIASES)
+
+    assert ("budget.obligations_continuing", 2019, Decimal("12563398.09")) in {
+        (item.lineCode, item.fiscalYear, item.value) for item in placed
+    }
+
+
+def testBlankCellStaysHeldWithoutProofOrWithProofForBothYears():
+    result = parse(2018, "Gonzaga")
+    lone = Decimal("34672230.07")
+    both = [figure("budget.allotments_continuing", 2017, lone), figure("budget.allotments_continuing", 2018, lone)]
+
+    for previous, following in (([], []), (both, both)):
+        placed, findings = placeBlankCells(result.rows, result.findings, previous, following, 2018, CATALOG, ALIASES)
+        assert not any(item.lineCode == "budget.allotments_continuing" for item in placed)
+        assert any(item.kind == "blank_cell" and item.lineCode == "budget.allotments_continuing" for item in findings)
+
+
+def testAMissingCoreCellWithoutAFindingIsUnexplained():
+    figures = [
+        figure(code, year, "1.00")
+        for code in (
+            "position.assets",
+            "position.liabilities",
+            "position.equity",
+            "performance.revenue",
+            "performance.expenses",
+        )
+        for year in (2020, 2019)
+    ]
+    figures = [item for item in figures if (item.lineCode, item.fiscalYear) != ("position.equity", 2019)]
+
+    unexplained = unexplainedCells(figures, [], 2020)
+    assert [(item.lineCode, item.fiscalYear) for item in unexplained] == [("position.equity", 2019)]
+    named = finding("value_not_reported", "Printed as a dash.", lineCode="position.equity", fiscalYear=2019)
+    assert unexplainedCells(figures, [named], 2020) == []
+    assert unexplainedCells([], [finding("no_text_layer", "Scanned.")], 2020) == []
+
+
+def testEveryCoreCellInTheCommittedExtractionIsReadOrExplained():
+    unexplained = [
+        row
+        for path in (FINANCES / "issues").glob("*.csv")
+        for row in readCsv(path)
+        if row["kind"] == "cell_unexplained"
+    ]
+
+    assert unexplained == []

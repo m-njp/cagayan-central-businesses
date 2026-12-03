@@ -19,9 +19,19 @@ from pathlib import Path
 
 from parsing import reader
 from parsing.models import Finding, ParseResult, Progress, TableRow, emit, family, finding
-from parsing.reader import formatPeso, joinSplitDigits, lineAmounts
+from parsing.reader import formatPeso, joinSplitDigits, lineAmounts, parseAmount
 from parsing.settings import LABEL_LINES
-from parsing.table import CORE, Alias, CatalogLine, defaultCatalog, matchLabel, matchWrappedLabel, readHighlights
+from parsing.table import (
+    CORE,
+    Alias,
+    CatalogLine,
+    defaultCatalog,
+    heldBack,
+    matchLabel,
+    matchWrappedLabel,
+    readHighlights,
+    withheldKind,
+)
 
 GOVERNMENT_NAME = re.compile(r"(?=\b(?:municipality|(?:municipal|city)\s+government|city)\s+of\s+(.{1,250}))", re.I)
 AUDIT_SCOPE = re.compile(r"audit covered|accounts and operations|financial statements of", re.I)
@@ -206,6 +216,7 @@ def confirmDigits(
             )
         )
         return result
+    result.findings = _confirmBlankCells(result.findings, result.rows, reference.rows)
     result.rows += [replace(row, engine=engine) for row in reference.rows]
     pageLines = {number: [line.strip() for line in text.splitlines() if line.strip()] for number, text in sourcePages}
     wholeRows = {
@@ -249,6 +260,27 @@ def confirmDigits(
             )
         )
     return result
+
+
+def _confirmBlankCells(findings: list[Finding], rows: list[TableRow], reference: list[TableRow]) -> list[Finding]:
+    """A blank cell needs both readers to print the same lone amount on the row. Otherwise the text is damaged or split
+    (Rizal 2018 overlaps its assets amounts, and pdfium keeps only the first), so the row is held as an ordinary
+    withheld row."""
+    otherLone = {
+        row.lineCode: parseAmount(row.tokens[0])
+        for row in reference
+        if row.status == "withheld" and len(row.tokens) == 1
+    }
+    ownLone = {row.lineCode: row for row in rows if row.status == "withheld" and len(row.tokens) == 1}
+    confirmed = []
+    for item in findings:
+        own = ownLone.get(item.lineCode)
+        if item.kind == "blank_cell" and own is not None and otherLone.get(item.lineCode) != item.printed:
+            item = finding(
+                withheldKind(own.raw), heldBack(item.lineCode, own.raw), lineCode=item.lineCode, page=item.page
+            )
+        confirmed.append(item)
+    return confirmed
 
 
 def _readWhole(row: TableRow, catalog: dict[str, CatalogLine], aliases: list[Alias]) -> bool:

@@ -13,8 +13,10 @@ from parsing.checks import (
     crossGovernmentDuplicates,
     implausibleChanges,
     mislabelledYears,
+    placeBlankCells,
     staleHeaderFigures,
     swapYears,
+    unexplainedCells,
 )
 from parsing.models import Figure, Finding, ParseResult, finding, findingRow
 from parsing.report import readExecutiveSummary
@@ -50,6 +52,9 @@ ISSUE_COLUMNS = [
     "document_kind",
     "document_sha256",
     "fiscal_year",
+    "printed",
+    "expected",
+    "difference",
 ]
 DOCUMENT_COLUMNS = [
     "psgc_code",
@@ -96,8 +101,10 @@ def extract(output: Path = FINANCES) -> None:
     extracted: dict[int, list[dict]] = defaultdict(list)
     issues: dict[int, list[dict]] = defaultdict(list)
     byTown: dict[str, dict[int, list[Figure]]] = defaultdict(dict)
+    read: dict[tuple[str, int], tuple[dict[str, Any], ParseResult, list[Finding]]] = {}
+    ordered = sorted(sources, key=lambda row: (int(row["year"]), row["town"]))
 
-    for source in sorted(sources, key=lambda row: (int(row["year"]), row["town"])):
+    for source in ordered:
         year, path = int(source["year"]), SUMMARIES / source["file"]
         document = documentFields(source, year)
         try:
@@ -127,7 +134,7 @@ def extract(output: Path = FINANCES) -> None:
                 )
                 continue
             documentFindings = repairWithPreviousReport(result, byTown[source["psgc_code"]].get(year - 1, []), year)
-            documentFindings += result.findings + checkReportArithmetic(result.figures, result.printedChanges, year)
+            documentFindings += result.findings
         except Exception as error:
             # One unreadable file must not stop the run; its figures are simply absent and the finding says why.
             log.exception("%s %s: parser failed", year, source["town"])
@@ -142,7 +149,27 @@ def extract(output: Path = FINANCES) -> None:
             )
             continue
         byTown[source["psgc_code"]][year] = result.figures
-        storedFigures = storableFigures(result.figures, catalog)
+        read[(source["psgc_code"], year)] = (document, result, documentFindings)
+
+    # A blank cell can be proven by the next report, so these checks wait until every report is read.
+    for source in ordered:
+        code, year = source["psgc_code"], int(source["year"])
+        if (code, year) not in read:
+            continue
+        document, result, documentFindings = read[(code, year)]
+        placed, documentFindings = placeBlankCells(
+            result.rows,
+            documentFindings,
+            byTown[code].get(year - 1, []),
+            byTown[code].get(year + 1, []),
+            year,
+            catalog,
+            aliases,
+        )
+        figures = byTown[code][year] = result.figures + placed
+        documentFindings += checkReportArithmetic(figures, result.printedChanges, year)
+        documentFindings += unexplainedCells(figures, documentFindings, year)
+        storedFigures = storableFigures(figures, catalog)
         extracted[year] += [extractedRow(document, figure) for figure in storedFigures]
         issues[year] += [findingRow(document, item) for item in documentFindings]
         logDocument(f"{year} {source['town']} executive summary", len(storedFigures), documentFindings)

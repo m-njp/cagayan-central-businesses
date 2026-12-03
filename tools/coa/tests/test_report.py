@@ -128,3 +128,14 @@ def testRepeatedHeaderYearFallsBackToReportAndPriorYear():
 
     assert {figure.fiscalYear for figure in result.figures} == {2019, 2020}
     assert "header_years_repeated" in {item.kind for item in result.findings}
+
+
+def kinds(result, code: str) -> set[str]:
+    return {item.kind for item in result.findings if item.lineCode == code}
+
+
+def testABlankCellNeedsBothReadersToPrintTheLoneAmount():
+    # Buguey 2020: both readers print one Continuing Allotments amount beside a blank cell.
+    assert "blank_cell" in kinds(parse(2020, "Buguey"), "budget.allotments_continuing")
+    # Rizal 2018 overlaps its assets amounts; pdfium keeps the first, pdfplumber reads all three. Not a blank cell.
+    assert kinds(parse(2018, "Rizal"), "position.assets") == {"incomplete_row", "line_not_found"}

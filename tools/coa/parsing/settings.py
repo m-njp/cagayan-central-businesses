@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 # Bump when extraction rules change, so imported rows show which rules produced them.
-VERSION = "1.7.1"
+VERSION = "1.8.0"
 
 TOOL = Path(__file__).resolve().parents[1]
 ROOT = TOOL.parents[1]

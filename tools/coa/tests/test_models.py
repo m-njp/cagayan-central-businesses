@@ -2,10 +2,11 @@
 
 import ast
 import re
+from decimal import Decimal
 
 import pytest
 
-from parsing.models import KINDS, confidenceScore, family, finding
+from parsing.models import KINDS, confidenceScore, family, finding, findingJson, findingRow
 from parsing.settings import TOOL
 
 
@@ -74,3 +75,35 @@ def testEveryCataloguedKindIsRaisedSomewhere():
     assert "KINDS: dict" not in source
     quoted = set(re.findall(r'"([a-z_]+)"', source))
     assert sorted(set(KINDS) - quoted) == []
+
+
+DOCUMENT = {
+    "psgc_code": "0201527000",
+    "town": "Tuguegarao City",
+    "reported_in_year": 2024,
+    "document_kind": "executive_summary",
+    "document_sha256": "0" * 64,
+}
+
+
+def testStructuredAmountsReachTheCsvAndUploadShapes():
+    item = finding(
+        "balance_mismatch",
+        "Does not balance.",
+        lineCode="position.assets",
+        printed=Decimal("1000"),
+        expected=Decimal("900"),
+        difference=Decimal("100"),
+    )
+
+    row = findingRow(DOCUMENT, item)
+    assert (row["printed"], row["expected"], row["difference"]) == ("1000.00", "900.00", "100.00")
+    upload = findingJson(item, "0" * 64)
+    assert (upload["printed"], upload["expected"], upload["difference"]) == ("1000.00", "900.00", "100.00")
+
+
+def testFindingsWithoutAmountsLeaveThemEmpty():
+    item = finding("line_not_found", "Not found.", lineCode="position.equity")
+
+    assert [findingRow(DOCUMENT, item)[key] for key in ("printed", "expected", "difference")] == ["", "", ""]
+    assert [findingJson(item, "0" * 64)[key] for key in ("printed", "expected", "difference")] == [None, None, None]

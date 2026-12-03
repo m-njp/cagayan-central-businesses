@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from parsing.checks import checkReportArithmetic
+from parsing.checks import checkReportArithmetic, unexplainedCells
 from parsing.models import Figure, Progress, confidenceScore, emit, findingJson
 from parsing.report import readExecutiveSummary
 from parsing.settings import VERSION, fileType, sha256
@@ -47,6 +47,8 @@ def readUpload(
         path, year, catalog, aliases, documentProgress if progress else None, expectedTown, expectedProvince
     )
     result.findings += checkReportArithmetic(result.figures, result.printedChanges, year)
+    # An upload has no neighbouring reports, so a blank cell stays held for the reviewer.
+    result.findings += unexplainedCells(result.figures, result.findings, year)
     if not result.figures and sum(item.kind == "engine_failed" for item in result.findings) == 2:
         raise ValueError("Neither PDF reader could open this report")
     issues = []

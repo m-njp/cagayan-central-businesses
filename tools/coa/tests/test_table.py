@@ -80,3 +80,44 @@ def testMalformedMainAmountIsNotGuessed():
         ALIASES,
     )
     assert not any(figure.lineCode == "performance.revenue" for figure in result.figures)
+
+
+def section(*rows: str, years: str = "2018 2017") -> list[tuple[int, str]]:
+    return [(1, "Financial Highlights"), (1, years), *((1, row) for row in rows)]
+
+
+def testOneAmountWithABlankCellIsHeldAsABlankCell():
+    result = readHighlights(section("Allotments-Continuing 34,672,230.07"), 2018, CATALOG, ALIASES)
+
+    blank = next(item for item in result.findings if item.lineCode == "budget.allotments_continuing")
+    assert (blank.kind, blank.severity, blank.printed) == ("blank_cell", "error", Decimal("34672230.07"))
+    assert "₱34,672,230.07" in blank.message
+    row = next(row for row in result.rows if row.lineCode == "budget.allotments_continuing")
+    assert (row.status, row.tokens, row.printedYears) == ("withheld", ["34,672,230.07"], [2018, 2017])
+    assert not any(figure.lineCode == "budget.allotments_continuing" for figure in result.figures)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        # Alcala 2022: the qualifier wraps onto another line, so this is a split row, not a blank cell.
+        "Appropriations- 2,635,072.02",
+        # A misprinted amount is the report's, never a blank cell.
+        "Allotments-Continuing 34,672,230,07",
+    ],
+)
+def testOnlyACleanlyLabelledSingleAmountCountsAsABlankCell(row):
+    result = readHighlights(section(row), 2018, CATALOG, ALIASES)
+
+    assert "blank_cell" not in {item.kind for item in result.findings}
+
+
+def testMissingCoreLineNamesTheClosestPrintedLabel():
+    result = readHighlights(
+        section("Total Assets 900.00 800.00", "Total Liabilites 100.00 90.00"), 2018, CATALOG, ALIASES
+    )
+
+    missing = next(
+        item for item in result.findings if item.kind == "line_not_found" and item.lineCode == "position.liabilities"
+    )
+    assert 'closest printed row label is "Total Liabilites" on page 1' in missing.message

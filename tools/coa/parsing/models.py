@@ -22,7 +22,11 @@ class Figure:
 
 @dataclass(frozen=True)
 class Finding:
-    """Something a reviewer must know about a report. Build it with findings.finding(), which sets the severity."""
+    """Something a reviewer must know about a report. Build it with finding(), which sets the severity.
+
+    printed, expected and difference carry the amounts behind an arithmetic, restatement or budget finding, so a
+    reviewer sees them without reading the message; difference is printed less expected.
+    """
 
     severity: str
     kind: str
@@ -30,6 +34,9 @@ class Finding:
     message: str
     page: int | None = None
     fiscalYear: int | None = None
+    printed: Decimal | None = None
+    expected: Decimal | None = None
+    difference: Decimal | None = None
 
 
 @dataclass
@@ -79,6 +86,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "duplicate_across_governments": ("reading", "error"),
     "engine_disagreement": ("reading", "error"),
     "engine_failed": ("reading", "error"),
+    "blank_cell": ("reading", "error"),
     "header_years_missing": ("reading", "error"),
     "incomplete_row": ("reading", "error"),
     "no_financial_rows": ("reading", "error"),
@@ -89,6 +97,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "unsupported_fund_scope": ("reading", "error"),
     "unsupported_units": ("reading", "error"),
     # Reading, shown for review.
+    "cell_unexplained": ("reading", "warning"),
     "implausible_change": ("reading", "warning"),
     "line_not_found": ("reading", "warning"),
     "municipality_unconfirmed": ("reading", "warning"),
@@ -106,27 +115,43 @@ KINDS: dict[str, tuple[str, str]] = {
     "municipality_mismatch": ("report", "error"),
     "net_income_mismatch": ("report", "error"),
     "province_mismatch": ("report", "error"),
+    "budget_order_mismatch": ("report", "warning"),
     "change_mismatch": ("report", "warning"),
     "column_order_changed": ("report", "warning"),
     "header_years_stale": ("report", "warning"),
     "identity_text_conflict": ("report", "warning"),
     "minor_difference": ("report", "warning"),
+    "unexpected_negative": ("report", "warning"),
     "unreadable_change": ("report", "warning"),
     "change_sign_reversed": ("report", "info"),
     "value_not_reported": ("report", "info"),
     # One report against another.
     "repeats_previous_year": ("between_reports", "error"),
+    "blank_cell_placed": ("between_reports", "warning"),
     "header_years_swapped": ("between_reports", "warning"),
     "restated": ("between_reports", "info"),
 }
 
 
 def finding(
-    kind: str, message: str, *, lineCode: str = "", page: int | None = None, fiscalYear: int | None = None
+    kind: str,
+    message: str,
+    *,
+    lineCode: str = "",
+    page: int | None = None,
+    fiscalYear: int | None = None,
+    printed: Decimal | None = None,
+    expected: Decimal | None = None,
+    difference: Decimal | None = None,
 ) -> Finding:
     """A finding with its catalogued severity. An unknown kind is a programming error, never silently reading."""
     _, severity = KINDS[kind]
-    return Finding(severity, kind, lineCode, message, page, fiscalYear)
+    return Finding(severity, kind, lineCode, message, page, fiscalYear, printed, expected, difference)
+
+
+def amountText(value: Decimal | None) -> str:
+    """An amount as the CSV and upload JSON carry it: two decimals, or empty when the finding has none."""
+    return "" if value is None else f"{value:.2f}"
 
 
 def family(kind: str) -> str:
@@ -152,6 +177,9 @@ def findingRow(document: dict[str, Any], item: Finding, location: str | None = N
         "document_kind": document["document_kind"],
         "document_sha256": document["document_sha256"],
         "fiscal_year": item.fiscalYear if item.fiscalYear is not None else "",
+        "printed": amountText(item.printed),
+        "expected": amountText(item.expected),
+        "difference": amountText(item.difference),
     }
 
 
@@ -167,6 +195,9 @@ def findingJson(item: Finding, documentSha256: str) -> dict[str, Any]:
         "family": family(item.kind),
         "document_kind": "executive_summary",
         "document_sha256": documentSha256,
+        "printed": amountText(item.printed) or None,
+        "expected": amountText(item.expected) or None,
+        "difference": amountText(item.difference) or None,
     }
 
 

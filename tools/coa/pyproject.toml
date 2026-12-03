@@ -10,7 +10,12 @@ addopts = "-n auto"
 line-length = 120
 target-version = "py313"
 # The two rule-protected corpus tests keep their bodies exactly as reviewed (.claude/rules/coa-collection.md).
-extend-exclude = [".python", "logs", "tests/test_evidence.py", "tests/test_tuguegarao.py"]
+extend-exclude = [
+    ".python",
+    "logs",
+    "tests/test_evidence.py",
+    "tests/test_tuguegarao.py",
+]
 
 [tool.ruff.lint]
 # pep8-naming stays off: Python here uses camelCase (owner rule, 26-10-29).
