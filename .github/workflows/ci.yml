@@ -118,6 +118,9 @@ jobs:
         # The queued report integration test needs the pinned Python environment.
         run: composer data:finances:test
 
+      - name: Check COA parser formatting and lint
+        run: composer data:finances:lint -- --check
+
       - name: Run CI checks
         run: composer ci:check
 

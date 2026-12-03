@@ -1,14 +1,15 @@
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
-from coa.collection import Collection, collectionLock, fingerprint, main, observeDownloads, validatePdf, watchDownloads, writeJson
+from collecting.pdfs import Collection, collectionLock, fingerprint, main, observeDownloads, validatePdf, watchDownloads
+from parsing.settings import writeJson
 
 ROOT = Path(__file__).resolve().parents[3]
 PDF = ROOT / "data/towns/executive-summaries/2024/Tuguegarao-City/Tuguegarao-City-Executive-Summary-2024.pdf"
@@ -29,7 +30,7 @@ def testCheckpointReplacementRetriesTemporaryWindowsLocksAndPreservesOldFile(tmp
         return replace(temporary, target)
 
     monkeypatch.setattr(Path, "replace", lockedReplace)
-    monkeypatch.setattr("coa.collection.time.sleep", delays.append)
+    monkeypatch.setattr("parsing.settings.time.sleep", delays.append)
     if lockedAttempts == 6:
         with pytest.raises(PermissionError):
             writeJson(path, {"new": True})
@@ -49,10 +50,16 @@ def setupCollection(tmpPath, count=13):
     for number in range(count):
         name = f"report-{number}.pdf"
         shutil.copyfile(PDF, downloads / name)
-        items.append({"id": str(number), "category": "8413",
-                      "title": "Tuguegarao City Executive Summary 2024", "fileName": name,
-                      "url": f"https://www.coa.gov.ph/download/8413/{number}/{name}",
-                      "size": PDF.stat().st_size})
+        items.append(
+            {
+                "id": str(number),
+                "category": "8413",
+                "title": "Tuguegarao City Executive Summary 2024",
+                "fileName": name,
+                "url": f"https://www.coa.gov.ph/download/8413/{number}/{name}",
+                "size": PDF.stat().st_size,
+            }
+        )
     inventory = tmpPath / "inventory.json"
     inventory.write_text(json.dumps(items), encoding="utf-8")
     state = tmpPath / "checkpoint.jsonl"
@@ -136,11 +143,14 @@ def testFailedBrowserDownloadIsDurableAndDoesNotHideOtherPendingFiles(tmp_path):
     assert report["failures"][0]["error"] == "Browser download timed out"
 
 
-@pytest.mark.parametrize("change", [
-    {"url": "https://coa.gov.ph.evil.test/file.pdf"},
-    {"title": "Tuguegarao City Annual Audit Report 2024"},
-    {"sha256": "0" * 64},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"url": "https://coa.gov.ph.evil.test/file.pdf"},
+        {"title": "Tuguegarao City Annual Audit Report 2024"},
+        {"sha256": "0" * 64},
+    ],
+)
 def testInvalidSourceOrExpectedHashIsRecordedIndividually(tmp_path, change):
     collection, inventory, state, downloads = setupCollection(tmp_path, 2)
     collection.items["0"].update(change)
@@ -154,8 +164,10 @@ def testInvalidSourceOrExpectedHashIsRecordedIndividually(tmp_path, change):
 def testScanCliRecordsMissingFileAndChecksFinalBatch(tmp_path, monkeypatch):
     _, inventory, state, downloads = setupCollection(tmp_path, 2)
     (downloads / "report-0.pdf").unlink()
-    monkeypatch.setattr("sys.argv", ["collect", "--inventory", str(inventory), "--state", str(state),
-                                    "scan", "--downloads", str(downloads)])
+    monkeypatch.setattr(
+        "sys.argv",
+        ["collect", "--inventory", str(inventory), "--state", str(state), "scan", "--downloads", str(downloads)],
+    )
     assert main() == 1
     report = json.loads(state.with_suffix(".report.json").read_text())
     assert len(report["failures"]) == 1
@@ -207,29 +219,65 @@ def testRetryAndForcedRecheckBypassCacheOnlyWhenRequested(tmp_path):
     assert len(collection.export()["verified"]) == 1
 
 
-@pytest.mark.parametrize("path", sorted((ROOT / "data/towns/executive-summaries").rglob("*.pdf")), ids=lambda path: path.name)
+@pytest.mark.parametrize(
+    "path", sorted((ROOT / "data/towns/executive-summaries").rglob("*.pdf")), ids=lambda path: path.name
+)
 def testStoredCoaPdfStructuresAreAccepted(path):
-    result = validatePdf({"downloadPath": str(path), "fingerprint": fingerprint(path),
-                          "item": {"url": "https://www.coa.gov.ph/download/example.pdf",
-                                   "title": "Stored Executive Summary 2024", "size": path.stat().st_size}})
+    result = validatePdf(
+        {
+            "downloadPath": str(path),
+            "fingerprint": fingerprint(path),
+            "item": {
+                "url": "https://www.coa.gov.ph/download/example.pdf",
+                "title": "Stored Executive Summary 2024",
+                "size": path.stat().st_size,
+            },
+        }
+    )
     assert result["pdfVerified"]
     assert result["pages"] > 0
 
 
 def testComposerRunnerResolvesCollectionPathsFromRepositoryRoot(tmp_path):
     _, inventory, state, downloads = setupCollection(tmp_path, 1)
-    result = subprocess.run([sys.executable, str(ROOT / "tools/coa/run.py"), "collect",
-                             "--inventory", os.path.relpath(inventory, ROOT),
-                             "--state", os.path.relpath(state, ROOT),
-                             "scan", "--downloads", os.path.relpath(downloads, ROOT)],
-                            cwd=ROOT, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools/coa/cli.py"),
+            "collect",
+            "--inventory",
+            os.path.relpath(inventory, ROOT),
+            "--state",
+            os.path.relpath(state, ROOT),
+            "scan",
+            "--downloads",
+            os.path.relpath(downloads, ROOT),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["verified"] == 1
 
 
-@pytest.mark.parametrize("invalid", [{}, [{"id": "0"}], [
-    {"id": "0", "title": "Report", "url": "https://www.coa.gov.ph/report.pdf", "fileName": "report.pdf", "size": None},
-]])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {},
+        [{"id": "0"}],
+        [
+            {
+                "id": "0",
+                "title": "Report",
+                "url": "https://www.coa.gov.ph/report.pdf",
+                "fileName": "report.pdf",
+                "size": None,
+            },
+        ],
+    ],
+)
 def testMalformedInventoryReturnsCommandErrorWithoutChangingCheckpoint(tmp_path, monkeypatch, invalid):
     _, inventory, state, downloads = setupCollection(tmp_path, 1)
     inventory.write_text(json.dumps(invalid), encoding="utf-8")
@@ -272,7 +320,7 @@ def testWatcherFinishMarkerFlushesRemainderAndRecordsMissingDownloads(tmp_path, 
     collection, inventory, state, downloads = setupCollection(tmp_path, 2)
     (downloads / "report-1.pdf").unlink()
     finish = tmp_path / "finished.flag"
-    monkeypatch.setattr("coa.collection.time.sleep", lambda interval: finish.touch())
+    monkeypatch.setattr("collecting.pdfs.time.sleep", lambda interval: finish.touch())
     watchDownloads(collection, downloads, finish)
     report = collection.export()
     assert len(report["verified"]) == 1
@@ -284,8 +332,8 @@ def testWatcherIdleTimeoutPreservesCompletedFilesAndRecordsMissingOnes(tmp_path,
     collection, inventory, state, downloads = setupCollection(tmp_path, 2)
     (downloads / "report-1.pdf").unlink()
     ticks = iter([0, 0, 0, 0, 5])
-    monkeypatch.setattr("coa.collection.time.monotonic", lambda: next(ticks))
-    monkeypatch.setattr("coa.collection.time.sleep", lambda interval: None)
+    monkeypatch.setattr("collecting.pdfs.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("collecting.pdfs.time.sleep", lambda interval: None)
     watchDownloads(collection, downloads, idleSeconds=1)
     assert len(collection.export()["verified"]) == 1
     assert len(collection.export()["failures"]) == 1
@@ -304,10 +352,24 @@ def testBrowserSavesAreAutomaticallyCheckpointedAndValidatedByWatcherProcess(tmp
     for path in downloads.glob("*.pdf"):
         path.unlink()
     finish = tmp_path / "browser-finished.flag"
-    command = [sys.executable, str(ROOT / "tools/coa/run.py"), "collect",
-               "--inventory", str(inventory), "--state", str(state), "watch",
-               "--downloads", str(downloads), "--finish-file", str(finish),
-               "--poll-seconds", "0.05", "--idle-seconds", "30"]
+    command = [
+        sys.executable,
+        str(ROOT / "tools/coa/cli.py"),
+        "collect",
+        "--inventory",
+        str(inventory),
+        "--state",
+        str(state),
+        "watch",
+        "--downloads",
+        str(downloads),
+        "--finish-file",
+        str(finish),
+        "--poll-seconds",
+        "0.05",
+        "--idle-seconds",
+        "30",
+    ]
     with subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
         try:
             for number in range(13):

@@ -1,0 +1,25 @@
+# Test, format and lint settings for the COA parser. It is not an installable package: run it through cli.py.
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+# Tests run on every core (pytest-xdist, D49); add `-n 0` to debug one process.
+addopts = "-n auto"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+# The two rule-protected corpus tests keep their bodies exactly as reviewed (.claude/rules/coa-collection.md).
+extend-exclude = [
+    ".python",
+    "logs",
+    "tests/test_evidence.py",
+    "tests/test_tuguegarao.py",
+]
+
+[tool.ruff.lint]
+# pep8-naming stays off: Python here uses camelCase (owner rule, 26-10-29).
+select = ["E", "W", "F", "I", "B", "UP"]
+# The formatter keeps code within 120 columns; reviewer messages and comments are sentences it does not split.
+# Columns are zipped with their years on purpose; a row with fewer amounts simply yields fewer figures.
+ignore = ["E501", "B905"]

@@ -1,19 +1,10 @@
-# Pinned with their dependencies so every laptop reads the PDFs the same way (D34).
+# What the parser needs to read a PDF, pinned with their dependencies so every machine reads it the same way (D34).
+# Laravel Cloud installs only this file (D50); requirements-dev.txt adds the collection and test tools.
 cffi==2.1.1
 charset-normalizer==3.5.2
-colorama==0.4.6
 cryptography==50.0.2
-et_xmlfile==2.0.0
-execnet==2.1.2
-iniconfig==2.3.1
-openpyxl==3.1.5
-packaging==26.3
 pdfminer.six==20260107
 pdfplumber==0.11.10
 pillow==13.0.0
-pluggy==1.7.0
 pycparser==3.12
-Pygments==2.21.0
 pypdfium2==5.14.0
-pytest==9.1.1
-pytest-xdist==3.8.0

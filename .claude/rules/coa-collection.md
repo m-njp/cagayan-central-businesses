@@ -27,7 +27,7 @@ Corrections from the 26-11-12 accuracy work ([record](../../docs/plan/archive/26
 - Every value change in the `composer data:finances:extract` diff is checked against its PDF page before importing. A passing suite is not evidence that amounts are right.
 - A finding is attributed to the report (`report` family) only when the printed page proves it. Split rows, damaged text and reader disagreements are `reading`. Never say which side of a contradiction is wrong (for example a heading versus its amounts) without another report proving it.
 - Never loosen the hardening tests in `tools/coa/tests/test_evidence.py` to pass a change; change the code. Repairs to text (joining split digits, restoring stale headings) need independent proof: the other reader plus the row's arithmetic, or the neighbouring report.
-- Messages are formal and complete: line, years, report and amounts in pesos (`peso()`, `lineLabel()`). One-decimal amounts are not a finding.
+- Messages are formal and complete: line, years, report and amounts in pesos (`formatPeso()`, `lineLabel()`). One-decimal amounts are not a finding.
 - Edit Python with Unicode or regex escapes through the Edit tool or a script file, not shell heredocs.
 
 Verification corrections from "26-11-13":

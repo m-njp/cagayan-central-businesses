@@ -1,48 +1,34 @@
-"""Checkpoint browser downloads and check local PDFs in batches. No network access."""
+"""Checkpoints browser downloads of COA Executive Summary PDFs and checks them in batches. No network access."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
-from datetime import datetime, timezone
-import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import sys
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pdfplumber
 from pdfminer.pdftypes import resolve1
+
+from parsing.settings import sha256, writeJson
 
 BATCH_SIZE = 12
 WORKERS = 4
 
 
 def timestamp():
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def fingerprint(path):
     stat = path.stat()
     return [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
-
-
-def writeJson(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    for attempt in range(6):
-        try:
-            temporary.replace(path)
-            return
-        except PermissionError:
-            if attempt == 5:
-                raise
-            # Windows readers can briefly lock the previous manifest during replacement.
-            time.sleep(0.05 * (attempt + 1))
 
 
 def listedSizeMatches(size, item):
@@ -53,7 +39,7 @@ def listedSizeMatches(size, item):
         raise ValueError("Inventory requires an exact byte size or a COA size display")
     decimals = len(match[1].split(".")[1]) if "." in match[1] else 0
     unit = 1024 ** ("B", "KB", "MB", "GB").index(match[2].upper())
-    return abs(size / unit - float(match[1])) <= 10 ** -decimals
+    return abs(size / unit - float(match[1])) <= 10**-decimals
 
 
 def browserName(name):
@@ -72,9 +58,11 @@ def collectionLock(statePath):
         handle.seek(0)
         if os.name == "nt":
             import msvcrt
+
             msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
+
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         try:
             yield
@@ -90,9 +78,14 @@ def validatePdf(entry):
     path = Path(entry["downloadPath"])
     item = entry["item"]
     url = urlsplit(item["url"])
-    if (url.scheme != "https" or url.hostname not in {"coa.gov.ph", "www.coa.gov.ph"}
-            or url.username or url.password or url.port not in {None, 443}
-            or not unquote(url.path).lower().endswith(".pdf")):
+    if (
+        url.scheme != "https"
+        or url.hostname not in {"coa.gov.ph", "www.coa.gov.ph"}
+        or url.username
+        or url.password
+        or url.port not in {None, 443}
+        or not unquote(url.path).lower().endswith(".pdf")
+    ):
         raise ValueError("Not an official HTTPS COA PDF URL")
     if not re.fullmatch(r".+ Executive Summary 20\d{2}", item["title"].strip(), re.I):
         raise ValueError("Not an Executive Summary with a fiscal year")
@@ -105,8 +98,7 @@ def validatePdf(entry):
         handle.seek(max(0, before[0] - 4096))
         if b"%%EOF" not in handle.read():
             raise ValueError("Missing PDF EOF marker")
-        handle.seek(0)
-        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+    digest = sha256(path)
     if item.get("sha256") and digest != item["sha256"]:
         raise ValueError("Recorded SHA-256 mismatch")
     with pdfplumber.open(path) as document:
@@ -121,8 +113,13 @@ def validatePdf(entry):
         pages = len(document.pages)
     if fingerprint(path) != before:
         raise ValueError("File changed during validation")
-    return {"sha256": digest, "bytes": before[0], "pages": pages, "pdfVerified": True,
-            "listedSizeCheck": "exact_bytes" if item.get("size") is not None else "rounded_display"}
+    return {
+        "sha256": digest,
+        "bytes": before[0],
+        "pages": pages,
+        "pdfVerified": True,
+        "listedSizeCheck": "exact_bytes" if item.get("size") is not None else "rounded_display",
+    }
 
 
 class Collection:
@@ -132,7 +129,9 @@ class Collection:
     def __init__(self, inventoryPath, statePath, workers=WORKERS, manifestRoot=None):
         self.statePath = Path(statePath)
         self.workers = workers
-        self.manifestRoot = Path(manifestRoot) if manifestRoot else self.statePath.parent / (self.statePath.stem + "-manifests")
+        self.manifestRoot = (
+            Path(manifestRoot) if manifestRoot else self.statePath.parent / (self.statePath.stem + "-manifests")
+        )
         self.items = {}
         inventory = json.loads(Path(inventoryPath).read_text(encoding="utf-8-sig"))
         if not isinstance(inventory, list):
@@ -187,8 +186,9 @@ class Collection:
         except (OSError, ValueError) as error:
             self.failed(fileId, str(error), path)
             return
-        unchanged = (old.get("item") == item and old.get("downloadPath") == str(path)
-                     and old.get("fingerprint") == signature)
+        unchanged = (
+            old.get("item") == item and old.get("downloadPath") == str(path) and old.get("fingerprint") == signature
+        )
         if unchanged and not recheck and (old["status"] != "failed" or not retryFailed):
             return
         self.save(fileId, "pending", item=item, downloadPath=str(path), fingerprint=signature)
@@ -197,17 +197,19 @@ class Collection:
 
     def failed(self, fileId, error, path=None):
         item = self.items[str(fileId)]
-        self.save(fileId, "failed", item=item, stage="download", error=error,
-                  downloadPath=str(path) if path else None)
+        self.save(fileId, "failed", item=item, stage="download", error=error, downloadPath=str(path) if path else None)
 
     def pending(self):
-        return [entry for fileId, entry in self.entries.items()
-                if entry["status"] == "pending" and entry.get("item") == self.items.get(fileId)]
+        return [
+            entry
+            for fileId, entry in self.entries.items()
+            if entry["status"] == "pending" and entry.get("item") == self.items.get(fileId)
+        ]
 
     def check(self):
         pending = self.pending()
         for offset in range(0, len(pending), self.batchSize):
-            batch = pending[offset:offset + self.batchSize]
+            batch = pending[offset : offset + self.batchSize]
             with ThreadPoolExecutor(max_workers=self.workers) as pool:
                 futures = [(entry, pool.submit(self.validate, entry)) for entry in batch]
                 for entry, future in futures:
@@ -215,8 +217,13 @@ class Collection:
                     try:
                         metadata = future.result()
                     except Exception as error:
-                        self.save(entry["id"], "failed", **fields, stage="validation",
-                                  error=f"{type(error).__name__}: {error}")
+                        self.save(
+                            entry["id"],
+                            "failed",
+                            **fields,
+                            stage="validation",
+                            error=f"{type(error).__name__}: {error}",
+                        )
                     else:
                         self.save(entry["id"], "verified", **fields, **metadata)
         self.export()
@@ -228,17 +235,23 @@ class Collection:
         return True
 
     def manifestEntry(self, entry, year):
-        return {**entry["item"], "downloadPath": entry["downloadPath"], "fiscalYear": year,
-                **{key: entry[key] for key in ("bytes", "sha256", "pages", "pdfVerified")}}
+        return {
+            **entry["item"],
+            "downloadPath": entry["downloadPath"],
+            "fiscalYear": year,
+            **{key: entry[key] for key in ("bytes", "sha256", "pages", "pdfVerified")},
+        }
 
     def export(self):
-        entries = [entry for fileId, entry in self.entries.items()
-                   if entry.get("item") == self.items.get(fileId)]
-        report = {"batchSize": self.batchSize, "inventoryCount": len(self.items),
-                  "verified": [entry for entry in entries if entry["status"] == "verified"],
-                  "failures": [entry for entry in entries if entry["status"] == "failed"],
-                  "pending": [entry["id"] for entry in entries if entry["status"] == "pending"],
-                  "unrecorded": sorted(set(self.items) - {entry["id"] for entry in entries})}
+        entries = [entry for fileId, entry in self.entries.items() if entry.get("item") == self.items.get(fileId)]
+        report = {
+            "batchSize": self.batchSize,
+            "inventoryCount": len(self.items),
+            "verified": [entry for entry in entries if entry["status"] == "verified"],
+            "failures": [entry for entry in entries if entry["status"] == "failed"],
+            "pending": [entry["id"] for entry in entries if entry["status"] == "pending"],
+            "unrecorded": sorted(set(self.items) - {entry["id"] for entry in entries}),
+        }
         writeJson(self.statePath.with_suffix(".report.json"), report)
         years = {}
         for item in self.items.values():
@@ -316,7 +329,10 @@ def watchDownloads(collection, downloads, finishFile=None, idleSeconds=120, poll
                 observeDownloads(collection, downloads, observed, final=True)
                 for fileId, item in collection.items.items():
                     if collection.entries.get(fileId, {}).get("item") != item:
-                        collection.failed(fileId, f"No completed {collection.extension[1:].upper()} observed before browser collection ended")
+                        collection.failed(
+                            fileId,
+                            f"No completed {collection.extension[1:].upper()} observed before browser collection ended",
+                        )
                 break
             time.sleep(pollSeconds)
     except KeyboardInterrupt:
@@ -325,8 +341,8 @@ def watchDownloads(collection, downloads, finishFile=None, idleSeconds=120, poll
         collection.check()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="collect", description=__doc__)
     parser.add_argument("--inventory", type=Path, required=True)
     parser.add_argument("--state", type=Path, required=True, help="Append-only JSONL checkpoint journal")
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=WORKERS)
@@ -344,12 +360,14 @@ def main():
     scan.add_argument("--recheck", action="store_true", help="Bypass the unchanged-file validation cache")
     watch = commands.add_parser("watch", help="Automatically checkpoint completed browser saves and check every 12")
     watch.add_argument("--downloads", type=Path, required=True)
-    watch.add_argument("--finish-file", type=Path, help="Browser controller creates this marker after the last download")
+    watch.add_argument(
+        "--finish-file", type=Path, help="Browser controller creates this marker after the last download"
+    )
     watch.add_argument("--idle-seconds", type=float, default=120)
     watch.add_argument("--poll-seconds", type=float, default=0.5)
     commands.add_parser("flush", help="Check the final partial batch")
     commands.add_parser("status", help="Rebuild the report from the durable journal")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         with collectionLock(args.state):
             collection = Collection(args.inventory, args.state, args.workers, args.manifest_root)
@@ -368,23 +386,25 @@ def main():
             elif args.command == "watch":
                 if args.idle_seconds <= 0 or args.poll_seconds <= 0:
                     raise ValueError("Watcher intervals must be positive")
-                watchDownloads(collection, args.downloads.resolve(), args.finish_file,
-                               args.idle_seconds, args.poll_seconds)
+                watchDownloads(
+                    collection, args.downloads.resolve(), args.finish_file, args.idle_seconds, args.poll_seconds
+                )
             elif args.command == "flush":
                 collection.check()
             if args.command not in {"completed", "failed"}:
                 collection.export()
-            entries = [entry for fileId, entry in collection.entries.items()
-                       if entry.get("item") == collection.items.get(fileId)]
-            counts = {status: sum(entry["status"] == status for entry in entries)
-                      for status in ("verified", "failed", "pending")}
+            entries = [
+                entry
+                for fileId, entry in collection.entries.items()
+                if entry.get("item") == collection.items.get(fileId)
+            ]
+            counts = {
+                status: sum(entry["status"] == status for entry in entries)
+                for status in ("verified", "failed", "pending")
+            }
             counts["unrecorded"] = len(collection.items) - len(entries)
             print(json.dumps(counts))
             return 1 if counts["failed"] else 0
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(str(error), file=sys.stderr)
         return 2
-
-
-if __name__ == "__main__":
-    sys.exit(main())

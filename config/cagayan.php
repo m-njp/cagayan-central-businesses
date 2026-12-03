@@ -324,7 +324,7 @@ return [
         'writes_per_minute' => 20,
         'note_max' => 500,
         'location_max' => 255,
-        // Reports uploaded on Capitol Finances (26-11-03). One file is read at a time by tools/coa (coa.intake) on the
+        // Reports uploaded on Capitol Finances (26-11-03). One file is read at a time by tools/coa (`cli.py upload`) on the
         // queue, never the repository-wide extraction. Only an Executive Summary PDF is read (D49).
         'uploads' => [
             'file_max_kb' => 30720,
