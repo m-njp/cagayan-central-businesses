@@ -3,6 +3,8 @@
 namespace App\Queries;
 
 use App\Data\PublicBusinessDirectory;
+use App\Data\PublicBusinessListing;
+use App\Data\PublicBusinessListingPage;
 use App\Data\PublicBusinessProfile;
 use App\Data\PublicBusinessRow;
 use App\Data\PublicTownBusinesses;
@@ -51,6 +53,44 @@ final class PublicBusinessesQuery
             barangays: array_values(DB::table('barangays as g')->join('municipalities as m', 'm.id', '=', 'g.municipality_id')
                 ->where('m.psgc_code', $code)->whereNotNull('g.boundary')->orderBy('g.name')->get(['g.psgc_code', 'g.name'])
                 ->map(fn (stdClass $barangay) => new SelectOption((string) $barangay->psgc_code, (string) $barangay->name))->all()),
+        );
+    }
+
+    /**
+     * The public API's listing, in name order, a cursor page at a time.
+     *
+     * @param  array{town: ?string, barangay: ?string, category: ?string}  $filters
+     */
+    public function listing(array $filters): PublicBusinessListingPage
+    {
+        $perPage = (int) config('cagayan.api.per_page');
+        $page = $this->base()
+            ->when($filters['town'], fn (Builder $query, string $code) => $query->where('m.psgc_code', $code))
+            ->when($filters['barangay'], fn (Builder $query, string $code) => $query->where('g.psgc_code', $code))
+            ->when($filters['category'], fn (Builder $query, string $code) => $query->where('c.code', $code))
+            ->orderBy('b.business_name')->orderBy('b.public_id')
+            ->select('b.public_id', 'b.business_name', 't.name as type', 'c.code as category_code', 'c.name as category',
+                'g.psgc_code as barangay_code', 'g.name as barangay', 'm.psgc_code as town_code', 'm.name as town',
+                'b.year_established', 'b.bir_verified_on', 'b.is_storefront')
+            ->selectRaw(PermitStatus::SQL.' as permit_status', PermitStatus::bindings())
+            ->selectRaw('round(ST_X(b.location)::numeric, 5) as lng, round(ST_Y(b.location)::numeric, 5) as lat')
+            ->cursorPaginate($perPage);
+
+        return new PublicBusinessListingPage(
+            rows: array_values(array_map(fn (stdClass $row) => new PublicBusinessListing(
+                id: (string) $row->public_id,
+                name: (string) $row->business_name,
+                type: (string) $row->type,
+                category: ['code' => (string) $row->category_code, 'name' => (string) $row->category],
+                barangay: ['code' => (string) $row->barangay_code, 'name' => (string) $row->barangay],
+                town: ['code' => (string) $row->town_code, 'name' => (string) $row->town],
+                yearEstablished: (int) $row->year_established,
+                birRegistered: $row->bir_verified_on !== null,
+                permitStatus: (string) $row->permit_status,
+                location: $row->is_storefront ? ['lng' => (float) $row->lng, 'lat' => (float) $row->lat] : null,
+            ), $page->items())),
+            perPage: $perPage,
+            nextCursor: $page->nextCursor()?->encode(),
         );
     }
 

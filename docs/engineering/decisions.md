@@ -432,3 +432,14 @@ What changes:
 What stays: every original workbook, `financial-statements/index.csv`, the workbook collector and the public individual and ZIP downloads on About the Data. The Executive Summary parser modules and version 1.7.1 are unchanged.
 
 New package: `pytest-xdist` 3.8.0 (with `execnet` 2.1.2), a development dependency of `tools/coa`, so parser tests run on every core. Pest runs in parallel with the `brianium/paratest` package Pest already installs. Measured on the owner's laptop: parser tests 115 seconds to 28 seconds.
+
+## D51. Public Read-Only Business API
+
+Approved "26-12-03" by the owner. Amends D1 and D15, which ruled out a separate API. The pages still render through Inertia; the one addition is a public, read-only JSON API with no keys or accounts, so other sites and tools can reuse the registry.
+
+- `routes/api.php`, written by hand: `install:api` would add Sanctum, and nothing here needs tokens. Routes are `public.api.*` under `/api/v1`: `GET businesses` (cursor pages, filters `town`, `barangay` and `category`) and `GET businesses/{public_id}`.
+- The same rules as the public pages: approved records only (P15), public-class fields only (P8), no sales (P1) and no point for a home-based business. Every response carries `meta.simulated`, and an `X-Simulated-Data` header while simulated records are on (P13).
+- Rows per page and requests per minute per network address live in `config/cagayan.php` (`api`). Responses send `Cache-Control: public, max-age=300` and an ETag and set no cookie, so the edge can cache them. The framework's default CORS settings already open `api/*` to every origin.
+- Errors are always JSON, including 404 and 429 from a browser address bar. Every 404 reads the same, so an answer never reveals that an unapproved record exists, and a business id must be a UUID.
+
+Why: the owner wants registered businesses reachable by other systems. Read-only data that the public pages already show needs no keys; throttling and edge caching protect the server.
