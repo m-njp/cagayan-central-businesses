@@ -45,6 +45,7 @@ import {
     Maximize2,
     ChevronLeft,
     GitCompareArrows,
+    Printer,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -83,6 +84,7 @@ export const icons = {
     fullscreen: Maximize2,
     previous: ChevronLeft,
     next: ChevronRight,
+    print: Printer,
 } as const;
 
 // One icon per starter Business Category; a category added later falls back to the store icon.

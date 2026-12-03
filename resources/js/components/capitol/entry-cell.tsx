@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { EditButton } from '@/components/capitol/edit-button';
 import { Input } from '@/components/ui/input';
+import { formatEntry, plainEntry } from '@/lib/format';
 
 // One number entry in a grid. A verified figure is shown as text with a pen: correcting it is a deliberate act on
-// that one figure. Everything else stays an input, so bulk entry is unchanged.
+// that one figure. Everything else stays an input, so bulk entry is unchanged. Outside the field an entry reads
+// grouped; inside it, plain digits, so a pasted "₱312,698.00" becomes 312698.00.
 export function EntryCell({
     locked,
     display,
@@ -24,6 +27,8 @@ export function EntryCell({
     changed: boolean;
     error?: string;
 }) {
+    const [editing, setEditing] = useState(false);
+
     if (locked) {
         return (
             <div className="flex h-7 items-center justify-end gap-1 pl-2 font-mono text-sm tabular-nums">
@@ -43,7 +48,9 @@ export function EntryCell({
                 inputMode === 'decimal' ? 'Enter amount' : 'Enter count'
             }
             className={`h-7 min-w-32 text-right font-mono text-sm tabular-nums ${changed ? 'border-primary bg-accent' : ''}`}
-            value={value}
+            value={editing ? plainEntry(value) : formatEntry(value, inputMode)}
+            onFocus={() => setEditing(true)}
+            onBlur={() => setEditing(false)}
             onChange={(event) => onChange(event.target.value)}
         />
     );

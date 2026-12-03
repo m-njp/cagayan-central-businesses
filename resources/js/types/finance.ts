@@ -153,6 +153,25 @@ export type ReportDifferences = {
     }[];
 };
 
+export type ReportDifferenceItem = {
+    document: string;
+    family: ReportDifferenceFamily;
+    severity: 'error' | 'warning' | 'info';
+    kind: string;
+    line: string | null;
+    fiscalYear: number | null;
+    message: string;
+    /** Printed less expected, a decimal string. */
+    difference: string | null;
+    sourceUrl: string | null;
+};
+
+export type ReportDifferencesPrintout = {
+    year: number;
+    families: ReportDifferenceFamily[];
+    towns: { townCode: string; town: string; items: ReportDifferenceItem[] }[];
+};
+
 export type ReportDifferenceDetail = {
     townCode: string;
     town: string;
@@ -163,14 +182,5 @@ export type ReportDifferenceDetail = {
     pending: number;
     verified: number;
     corroborated: number;
-    items: {
-        document: string;
-        family: ReportDifferenceFamily;
-        severity: 'error' | 'warning' | 'info';
-        kind: string;
-        line: string | null;
-        fiscalYear: number | null;
-        message: string;
-        sourceUrl: string | null;
-    }[];
+    items: ReportDifferenceItem[];
 };

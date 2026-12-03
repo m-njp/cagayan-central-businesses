@@ -29,6 +29,29 @@ export function formatCount(value: number): string {
     return countFormat.format(value);
 }
 
+const entryAmountFormat = new Intl.NumberFormat(LOCALE, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+
+/** An entry without the peso sign, separators or spaces that pasted amounts carry; the server takes plain digits. */
+export function plainEntry(value: string): string {
+    return value.replace(/[,\s₱]/g, '');
+}
+
+/** An entry as it reads outside its field: grouped, amounts with two decimals. Anything else stays as typed, so its error shows. */
+export function formatEntry(
+    value: string,
+    kind: 'numeric' | 'decimal',
+): string {
+    const plain = plainEntry(value);
+    if (kind === 'decimal' && /^-?\d+(\.\d{1,2})?$/.test(plain))
+        return entryAmountFormat.format(Number(plain));
+    if (kind === 'numeric' && /^\d+$/.test(plain))
+        return countFormat.format(Number(plain));
+    return value;
+}
+
 // "October 6 at 4:12 PM", in residents' local time.
 export function formatDateTime(iso: string): string {
     const parts = dateTimeFormat.formatToParts(new Date(iso));

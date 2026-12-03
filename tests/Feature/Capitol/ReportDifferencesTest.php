@@ -75,6 +75,8 @@ it('loads one report\'s findings only when it is opened, with stored PDF page li
                 ->has('detail.items', 3)
                 ->where('detail.items.0.kind', 'identity_text_conflict')
                 ->where('detail.items.0.sourceUrl', fn (string $link) => str_ends_with($link, '#page=1'))
+                // Issue files written before parser 1.8.0 have no difference column.
+                ->where('detail.items.0.difference', null)
                 ->where('detail.items.1.family', 'between_reports')
                 ->where('detail.items.2.line', FinanceLine::query()->where('code', 'performance.revenue')->value('label'))));
 });
