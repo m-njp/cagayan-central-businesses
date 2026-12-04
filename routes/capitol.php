@@ -42,12 +42,12 @@ Route::middleware([PreventIndexing::class, 'auth', 'can:capitol'])
         Route::get('businesses', BusinessDirectoryController::class)->name('businesses.index');
         Route::get('businesses/create', [BusinessController::class, 'create'])->name('businesses.create');
         Route::post('businesses', [BusinessController::class, 'store'])->name('businesses.store');
-        Route::get('businesses/{business:public_id}', [BusinessController::class, 'show'])->name('businesses.show');
-        Route::get('businesses/{business:public_id}/edit', [BusinessController::class, 'edit'])->name('businesses.edit');
-        Route::put('businesses/{business:public_id}', [BusinessController::class, 'update'])->name('businesses.update');
-        Route::post('businesses/{business:public_id}/reviews', BusinessReviewController::class)->name('businesses.reviews.store');
+        Route::get('businesses/{business:public_id}', [BusinessController::class, 'show'])->whereUuid('business')->name('businesses.show');
+        Route::get('businesses/{business:public_id}/edit', [BusinessController::class, 'edit'])->whereUuid('business')->name('businesses.edit');
+        Route::put('businesses/{business:public_id}', [BusinessController::class, 'update'])->whereUuid('business')->name('businesses.update');
+        Route::post('businesses/{business:public_id}/reviews', BusinessReviewController::class)->whereUuid('business')->name('businesses.reviews.store');
         Route::get('businesses/{business:public_id}/documents/{document:public_id}', BusinessDocumentController::class)
-            ->scopeBindings()->middleware('throttle:registry-documents')->name('businesses.documents.show');
+            ->scopeBindings()->whereUuid(['business', 'document'])->middleware('throttle:registry-documents')->name('businesses.documents.show');
         Route::get('analytics', AnalyticsController::class)->name('analytics');
         Route::get('finances', [FinanceReviewController::class, 'index'])->name('finances.index');
         Route::get('report-differences', ReportDifferenceController::class)->name('report-differences.index');
@@ -55,8 +55,8 @@ Route::middleware([PreventIndexing::class, 'auth', 'can:capitol'])
         Route::get('finances/{town:psgc_code}/{year}', [FinanceReviewController::class, 'show'])->whereNumber('year')->name('finances.show');
         Route::post('finances/{town:psgc_code}/{year}/figures', [FinanceFigureController::class, 'store'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.figures.store');
         Route::post('finances/{town:psgc_code}/{year}/uploads', [FinanceUploadController::class, 'store'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.uploads.store');
-        Route::get('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}', [FinanceUploadController::class, 'show'])->whereNumber('year')->name('finances.uploads.show');
-        Route::post('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}/retries', [FinanceUploadController::class, 'retry'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.uploads.retry');
+        Route::get('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}', [FinanceUploadController::class, 'show'])->whereNumber('year')->whereUuid('upload')->name('finances.uploads.show');
+        Route::post('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}/retries', [FinanceUploadController::class, 'retry'])->whereNumber('year')->whereUuid('upload')->middleware('throttle:finance-writes')->name('finances.uploads.retry');
         Route::post('finances/{town:psgc_code}/{year}/reviews', [FinanceReviewController::class, 'store'])->whereNumber('year')->middleware('can:finance-review')->name('finances.reviews.store');
         Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
         Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
