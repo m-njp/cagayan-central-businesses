@@ -19,8 +19,8 @@ class MunicipalityFactory extends Factory
     public function definition(): array
     {
         return [
-            // 01 to 99: 00 would equal the province code 0201500000 and collide with the all-towns row.
-            'psgc_code' => '02015'.sprintf('%02d', fake()->unique()->numberBetween(1, 99)).'000',
+            // 30 to 98: Cagayan's real towns are 01 to 29, which tests create by code, and 00 is the province row.
+            'psgc_code' => '02015'.fake()->unique()->numberBetween(30, 98).'000',
             'name' => fake()->unique()->city(),
             'kind' => MunicipalityKind::Municipality,
             'is_connected' => false,
