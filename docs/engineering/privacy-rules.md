@@ -89,6 +89,7 @@ Controllers build explicit data objects and pass those. No Eloquent model, colle
 CSV and PDF are built from the same guarded data objects as the screens.
 
 - The MVP has no bulk export of owner names or contact numbers.
+- The public API (`/api/v1/businesses`, decisions.md, D51) follows the public pages: approved records (P15), public-class fields (P8), no sales (P1), no point for a home-based business, and `meta.simulated` with an `X-Simulated-Data` header while simulated records are on (P13).
 - Test: a CSV of an area with a hidden figure contains the hidden marker, not a number.
 
 ### P12. Wishes collect no resident identity

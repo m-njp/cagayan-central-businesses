@@ -6,7 +6,7 @@ MVP: Tuguegarao City's 49 barangays. Real boundaries, population and COA finance
 
 ## Stack
 
-Laravel 13 (PHP 8.3), Inertia 3, React 19 with TypeScript, Vite 8 (through vite-plus, `vp`), Tailwind CSS 4, shadcn/ui on Radix, Fortify for login, Wayfinder for typed routes, PostgreSQL 17 with PostGIS 3.5 in Docker, Pest 4. There is no separate API: controllers render React pages through Inertia.
+Laravel 13 (PHP 8.3), Inertia 3, React 19 with TypeScript, Vite 8 (through vite-plus, `vp`), Tailwind CSS 4, shadcn/ui on Radix, Fortify for login, Wayfinder for typed routes, PostgreSQL 17 with PostGIS 3.5 in Docker, Pest 4. Controllers render React pages through Inertia. The one JSON API is the public read-only `/api/v1` with no keys (decisions.md, D51).
 
 ## Start every session like this
 

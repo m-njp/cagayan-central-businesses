@@ -27,6 +27,7 @@ Start with the fewest pieces that work. A page with no input and one simple read
 ## Routes
 
 - Three route files: `routes/web.php` (home page, and it requires the others), `routes/public.php`, `routes/capitol.php`.
+- `routes/api.php` holds the public read-only API v1 (decisions.md, D51): `public.api.*` names, JSON answers and errors, `throttle:public-api`, public caching and no session or cookie. Its controller returns the same kind of public Data objects with `response()->json()`.
 - Every route has a name. Public routes are `public.*`. Capitol routes are `capitol.*`.
 - Capitol routes sit in one group so a new route cannot be left open by mistake:
 

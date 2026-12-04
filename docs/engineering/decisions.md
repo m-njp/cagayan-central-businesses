@@ -445,3 +445,14 @@ Approved "26-12-03" by the owner. The online version runs on Laravel Cloud. This
 - **Files.** Cloud's disk resets on each deploy, so uploads and registry documents move to a private Object Storage bucket. That change adds `league/flysystem-aws-s3-v3` (approved with this decision) and deletes `.github/workflows/deploy.yml`.
 
 **Why:** the owner chose Laravel Cloud so that nobody on the team manages a server, web server, cache or certificates. Report uploads must update the live site without a laptop, so the parser has to run on Cloud.
+
+## D51. Public Read-Only Business API
+
+Approved "26-12-03" by the owner. Amends D1 and D15, which ruled out a separate API. The pages still render through Inertia; the one addition is a public, read-only JSON API with no keys or accounts, so other sites and tools can reuse the registry.
+
+- `routes/api.php`, written by hand: `install:api` would add Sanctum, and nothing here needs tokens. Routes are `public.api.*` under `/api/v1`: `GET businesses` (cursor pages, filters `town`, `barangay` and `category`) and `GET businesses/{public_id}`.
+- The same rules as the public pages: approved records only (P15), public-class fields only (P8), no sales (P1) and no point for a home-based business. Every response carries `meta.simulated`, and an `X-Simulated-Data` header while simulated records are on (P13).
+- Rows per page and requests per minute per network address live in `config/cagayan.php` (`api`). Responses send `Cache-Control: public, max-age=300` and an ETag and set no cookie, so the edge can cache them. The framework's default CORS settings already open `api/*` to every origin.
+- Errors are always JSON, including 404 and 429 from a browser address bar. Every 404 reads the same, so an answer never reveals that an unapproved record exists, and a business id must be a UUID.
+
+Why: the owner wants registered businesses reachable by other systems. Read-only data that the public pages already show needs no keys; throttling and edge caching protect the server.

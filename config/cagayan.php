@@ -296,6 +296,15 @@ return [
     'categories' => ['colors' => 10, 'max_types' => 300, 'page_size' => 10],
 
     /*
+    | Public read-only API v1 (D51): approved businesses only, public fields only,
+    | no keys. Rows per page and requests per minute per network address.
+    */
+    'api' => [
+        'per_page' => 50,
+        'requests_per_minute' => 60,
+    ],
+
+    /*
     | Finance ledger entry and review (D35, metrics.md M19 to M27). Fiscal years
     | the forms accept, the largest peso amount, and the note length.
     */
