@@ -18,10 +18,11 @@ void createInertiaApp({
         return page.default;
     },
     title: (title) => (title ? `${title} - ${appName}` : appName),
+    // A printout is printed on its own, without the workspace sidebar and header.
     layout: (name) =>
         name.startsWith('public/')
             ? PublicLayout
-            : name.startsWith('capitol/')
+            : name.startsWith('capitol/') && !name.endsWith('/printout/index')
               ? CapitolLayout
               : null,
     strictMode: true,

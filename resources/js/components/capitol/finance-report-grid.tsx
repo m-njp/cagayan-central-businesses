@@ -16,18 +16,13 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { formatEntry, plainEntry } from '@/lib/format';
 import { store } from '@/routes/capitol/finances/figures';
 import type { FinanceReport } from '@/types/finance';
 
 const OTHER_SOURCE = 'other';
 
-/** Pasted amounts often carry thousands separators; the server takes plain digits. */
-const plain = (value: string) => value.replace(/[,\s₱]/g, '');
 const cellKey = (line: string, year: number) => `${line} ${year}`;
-const shown = new Intl.NumberFormat('en-PH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-});
 
 /**
  * The whole report at once, laid out like the Executive Summary: lines grouped by section, the report's fiscal years
@@ -69,7 +64,7 @@ export function FinanceReportGrid({
             const key = cellKey(line.value, year);
             if (!(key in values)) return [];
             const base = current.get(key)?.value ?? null;
-            const value = plain(values[key]);
+            const value = plainEntry(values[key]);
             const same =
                 value === '' ? base === null : Number(value) === Number(base);
             return same
@@ -261,11 +256,10 @@ export function FinanceReportGrid({
                                                             'verified' &&
                                                         !unlocked.includes(key)
                                                     }
-                                                    display={shown.format(
-                                                        Number(
-                                                            current.get(key)
-                                                                ?.value,
-                                                        ),
+                                                    display={formatEntry(
+                                                        current.get(key)
+                                                            ?.value ?? '',
+                                                        'decimal',
                                                     )}
                                                     label={`${line.label} ${year}`}
                                                     onUnlock={() =>
@@ -279,15 +273,9 @@ export function FinanceReportGrid({
                                                     error={error}
                                                     value={
                                                         values[key] ??
-                                                        (current.has(key)
-                                                            ? shown.format(
-                                                                  Number(
-                                                                      current.get(
-                                                                          key,
-                                                                      )?.value,
-                                                                  ),
-                                                              )
-                                                            : '')
+                                                        current.get(key)
+                                                            ?.value ??
+                                                        ''
                                                     }
                                                     onChange={(value) =>
                                                         setValues({
