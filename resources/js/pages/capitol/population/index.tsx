@@ -122,7 +122,7 @@ export default function Population({
             locked: row.status === 'verified' && !unlocked.includes(row.place),
             value:
                 values[row.place] ??
-                (row.value === null ? '' : formatCount(row.value)),
+                (row.value === null ? '' : String(row.value)),
             changed: index >= 0,
             error: index < 0 ? undefined : errors[`changes.${index}.value`],
         };

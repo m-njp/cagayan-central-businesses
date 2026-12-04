@@ -12,6 +12,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { formatCount } from '@/lib/format';
+import { formatExactPesos } from '@/lib/performance-format';
 import type {
     ReportDifferenceDetail,
     ReportDifferenceFamily,
@@ -143,7 +144,7 @@ export function DifferenceDetail({
                             </Table>
                         </Surface>
                         <Surface className="overflow-x-auto">
-                            <Table className="min-w-2xl">
+                            <Table className="min-w-3xl">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead className="w-48">
@@ -156,6 +157,9 @@ export function DifferenceDetail({
                                             Year
                                         </TableHead>
                                         <TableHead>Detail</TableHead>
+                                        <TableHead className="w-40 text-right">
+                                            Difference
+                                        </TableHead>
                                         <TableHead className="w-20">
                                             Page
                                         </TableHead>
@@ -167,7 +171,7 @@ export function DifferenceDetail({
                                             <Fragment key={group.name}>
                                                 <TableRow data-plain>
                                                     <TableCell
-                                                        colSpan={5}
+                                                        colSpan={6}
                                                         className="type-item"
                                                     >
                                                         {
@@ -220,11 +224,26 @@ export function DifferenceDetail({
                                                                 </span>
                                                             </TableCell>
                                                             <TableCell className="text-right font-mono tabular-nums">
-                                                                {item.fiscalYear ??
-                                                                    ''}
+                                                                {item.fiscalYear ?? (
+                                                                    <span className="font-sans text-muted-foreground">
+                                                                        N/A
+                                                                    </span>
+                                                                )}
                                                             </TableCell>
                                                             <TableCell className="text-sm break-words whitespace-normal text-muted-foreground">
                                                                 {item.message}
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-mono whitespace-nowrap tabular-nums">
+                                                                {item.difference ===
+                                                                null ? (
+                                                                    <span className="font-sans text-muted-foreground">
+                                                                        N/A
+                                                                    </span>
+                                                                ) : (
+                                                                    formatExactPesos(
+                                                                        item.difference,
+                                                                    )
+                                                                )}
                                                             </TableCell>
                                                             <TableCell>
                                                                 {item.sourceUrl?.includes(
@@ -245,7 +264,11 @@ export function DifferenceDetail({
                                                                             )[1]
                                                                         }
                                                                     </a>
-                                                                ) : null}
+                                                                ) : (
+                                                                    <span className="text-muted-foreground">
+                                                                        N/A
+                                                                    </span>
+                                                                )}
                                                             </TableCell>
                                                         </TableRow>
                                                     ),
@@ -255,7 +278,7 @@ export function DifferenceDetail({
                                     ) : (
                                         <TableRow>
                                             <TableCell
-                                                colSpan={5}
+                                                colSpan={6}
                                                 className="py-8 text-center whitespace-normal text-muted-foreground"
                                             >
                                                 No findings for this report.
