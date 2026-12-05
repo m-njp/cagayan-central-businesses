@@ -35,14 +35,15 @@ Click **Add database** on the environment's canvas and create a new cluster:
 | Database name | `cagayan_business` |
 | Preset | **Prod** for production (7 days of recovery history). **Dev** for staging (sleeps after 5 minutes). |
 
-- **Postgres 17, not 18 or 19.** It matches local Docker and CI (`postgis/postgis:17-3.5`). Cloud defaults new clusters to 19.
+- **Postgres 17, not 18 or 19.** It matches local Docker and CI (`docker/db/Dockerfile`: `postgis/postgis:17-3.5` plus pgvector). Cloud defaults new clusters to 19.
 - **Not MySQL.** Business locations and barangay boundaries use PostGIS (`ST_MakePoint`, `ST_Covers`, `ST_X`, `ST_Y`).
 - **PostGIS is not a dialog option.** Cloud's Postgres runs on Neon, which lists PostGIS 3.5.7 for Postgres 17. It is turned on with `CREATE EXTENSION postgis`, which the app's first migration runs.
+- **pgvector is preinstalled** on every Cloud Postgres database ([Cloud Postgres docs](https://laravel.com/cloud/docs/resources/databases/postgres)). Nothing uses it yet. The Ask the Reports plan (`docs/plan/active/26-12-05-ask-the-reports-rag.md`) turns it on with `Schema::ensureVectorExtensionExists()` in a migration. Local Docker and CI carry the same extension, so that migration runs everywhere.
 - **One cluster per environment,** so staging can sleep and never touches production data. `cagayan_business_test` is for Pest only; it stays on laptops and in CI.
 - **Use the pooler.** After attaching, set `DB_HOST` to the `-pooler` host: add `-pooler` to the first part of the host name Cloud injected.
 - **Sleeping.** Any open connection keeps a cluster awake, including the queue worker. Staging sleeps only when its application sleeps.
 
-## Prove PostGIS First
+## Prove PostGIS and pgvector First
 
 Do this on staging before anything else.
 
@@ -51,9 +52,16 @@ Do this on staging before anything else.
 
    ```
    php artisan tinker --execute 'echo DB::scalar("select postgis_full_version()");'
+   php artisan tinker --execute 'echo DB::table("pg_available_extensions")->where("name", "vector")->value("default_version");'
    ```
 
-3. The answer starts with `POSTGIS="3.5`. If the migration fails on `CREATE EXTENSION`, stop and contact Cloud support before going further.
+3. The first answer starts with `POSTGIS="3.5`. The second prints a pgvector version such as `0.8.0`; an empty answer means pgvector is missing. If either fails, or the migration fails on `CREATE EXTENSION`, stop and contact Cloud support before going further.
+
+## COA Report PDFs
+
+The Executive Summary PDFs (about 350 files, 75 MB) are committed in `data/towns/executive-summaries/` and ship inside every deploy. `PublicExecutiveSummaries` reads them from the code folder, so the source links and downloads work with no bucket. Add a report to that folder through a pull request, like any other data change.
+
+Reports a Capitol user uploads are different: they are written at run time, so they belong in the bucket.
 
 ## Storage, Queue and Scheduler
 
@@ -84,7 +92,21 @@ UV_PYTHON_INSTALL_DIR="$PWD/tools/coa/.python" ./.uv/uv venv --python 3.13 tools
   - `uv` installs Python 3.13 and the parser's pinned packages into `tools/coa`, where the app looks for them by default (`COA_PYTHON` is not needed).
   - The build and the running application share one path, the same reason `php artisan optimize` can be baked in.
 - **Checking it.** After the first deploy, run `tools/coa/.venv/bin/python -c "import pdfplumber, pypdfium2"` in the Commands tab. No output means the parser is ready.
-- **Deploy commands.** Use `php artisan migrate --force`. Once staging has deployed cleanly, add `php artisan finances:import` and `php artisan metrics:refresh`. They write only to the database. Cloud keeps no file a deploy command writes.
+- **Deploy commands.** Once "Prove PostGIS and pgvector First" passes, use:
+
+  ```
+  php artisan migrate --force
+  php artisan db:seed --class=MunicipalitySeeder --force
+  php artisan db:seed --class=BarangaySeeder --force
+  php artisan db:seed --class=BusinessCategorySeeder --force
+  php artisan db:seed --class=BusinessTypeSeeder --force
+  php artisan towns:import
+  php artisan barangays:import
+  php artisan finances:import
+  php artisan metrics:refresh
+  ```
+
+  Every line is safe to rerun: the seeders update rows by key and the importers leave uploaded figures and sign-offs alone. They write only to the database. Cloud keeps no file a deploy command writes.
 
 ## Environment Variables
 
@@ -105,18 +127,7 @@ Leave every `DEMO_*` value unset. Quick sign in is local only and answers 404 el
 
 ## First Data Load
 
-Run these once per environment in the **Commands** tab, after "Prove PostGIS First":
-
-```
-php artisan db:seed --class=MunicipalitySeeder --force
-php artisan db:seed --class=BarangaySeeder --force
-php artisan db:seed --class=BusinessCategorySeeder --force
-php artisan db:seed --class=BusinessTypeSeeder --force
-php artisan towns:import
-php artisan barangays:import
-php artisan finances:import
-php artisan metrics:refresh
-```
+The deploy commands above load the data on every deploy, so the first deploy after the PostGIS proof fills the database.
 
 - Never run plain `db:seed`, `DemoAccountSeeder` or `WishSeeder` on Cloud. They create demo accounts and sample wishes.
 - Then create the first account and give it the Super Admin role with `php artisan workspace:role <email> super_admin`.

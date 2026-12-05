@@ -9,6 +9,7 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | Plan | Status | Scope |
 | :- | :- | :- |
 | [COA Parser Restructure, Findings, Print, Public API and Laravel Cloud](active/26-12-03-coa-restructure-findings-api-cloud.md) | In progress | Laravel Cloud guide (D50) done; Python restructure with one `cli.py`, blank-cell and new checks, Difference column and Print dialog, public API (D51), parser on Cloud |
+| [Ask the Reports (Retrieval Answers on Laravel Cloud)](active/26-12-05-ask-the-reports-rag.md) | Proposed | Draft, awaiting owner decisions: pgvector check on Cloud, report-page index, Capitol question box with cited PDF pages |
 | [Capitol Dashboard and Right Panel Refresh](active/26-11-10-capitol-dashboard-right-panels.md) | In verification | Dashboard tiles, rank movement, shared filters, review pagination and themed scrollbars |
 | [Live Finance Parsing](active/26-11-08-live-finance-parsing.md) | In progress | Faster shared Python readers, blur overlay live upload task, durable progress and failed-upload retry |
 | [Capitol Entry Redesign](active/26-11-09-capitol-entry-redesign.md) | In verification | Paginated review queue, full-screen Data Entry guide, shared entry controls, and Population barangay map |
