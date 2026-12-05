@@ -47,6 +47,7 @@ class DoctorCommand extends Command
         $this->check('COA parser tools', fn () => $this->checkCoaTools());
         $this->check('App can connect to the database', fn () => $this->checkDatabaseConnection());
         $this->check('PostGIS responds', fn () => $this->checkPostgis(), needsDatabase: true);
+        $this->check('pgvector is installed', fn () => $this->checkPgvector(), needsDatabase: true);
         $this->check('Test database exists', fn () => $this->checkTestDatabase(), needsDatabase: true);
         $this->check('No pending migrations', fn () => $this->checkMigrations(), needsDatabase: true);
         $this->check('Summary tables are up to date', fn () => $this->checkSummaryTables(), needsDatabase: true);
@@ -269,6 +270,20 @@ class DoctorCommand extends Command
         }
 
         return 'PostGIS '.strtok((string) $version, ' ');
+    }
+
+    private function checkPgvector(): string
+    {
+        $version = DB::scalar("SELECT default_version FROM pg_available_extensions WHERE name = 'vector'");
+
+        if ($version === null) {
+            throw new DoctorFailure(
+                'The database image has no pgvector.',
+                'Run `docker compose up -d --build --wait`. It rebuilds the image from docker/db/Dockerfile and keeps your data.',
+            );
+        }
+
+        return 'pgvector '.$version;
     }
 
     private function checkTestDatabase(): string

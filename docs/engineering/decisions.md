@@ -18,7 +18,7 @@ What the team decided and why. Change a decision only through a pull request tha
 
 ## D3. PostgreSQL 17 with PostGIS 3.5
 
-**Decided.** Image `postgis/postgis:17-3.5`. Two databases in one container: `cagayan_business` and `cagayan_business_test`. Tests always run on PostGIS, never SQLite.
+**Decided.** Image `postgis/postgis:17-3.5`, plus pgvector through `docker/db/Dockerfile` since 26-12-06 to match Laravel Cloud Postgres (Ask the Reports plan). Two databases in one container: `cagayan_business` and `cagayan_business_test`. Tests always run on PostGIS, never SQLite.
 
 **Why:** PostGIS is the standard for map systems, QGIS connects to it directly, and it has the spatial functions more towns and layers will need. Do not bump to PostgreSQL 18 without reading the image notes: its data volume path changed.
 

@@ -2,6 +2,7 @@
 # Only the database runs in Docker. PHP and Node run on your own machine.
 #
 # Start:  docker compose up -d --wait
+# Update: docker compose up -d --build --wait   (after docker/db/Dockerfile changes; keeps your data)
 # Stop:   docker compose stop
 # Reset:  docker compose down -v   (deletes all local data, then start again)
 #
@@ -9,7 +10,8 @@
 
 services:
   db:
-    image: postgis/postgis:17-3.5
+    build: ./docker/db
+    image: cagayan-db:17-3.5-pgvector
     restart: unless-stopped
     ports:
       - "${FORWARD_DB_PORT:-5432}:5432"
