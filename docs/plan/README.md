@@ -9,7 +9,7 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | Plan | Status | Scope |
 | :- | :- | :- |
 | [COA Parser Restructure, Findings, Print, Public API and Laravel Cloud](active/26-12-03-coa-restructure-findings-api-cloud.md) | In progress | Laravel Cloud guide (D50) done; Python restructure with one `cli.py`, blank-cell and new checks, Difference column and Print dialog, public API (D51), parser on Cloud |
-| [Ask the Reports (Retrieval Answers on Laravel Cloud)](active/26-12-05-ask-the-reports-rag.md) | Proposed | Draft, awaiting owner decisions: pgvector check on Cloud, report-page index, Capitol question box with cited PDF pages |
+| [Ask Kita Question Box](active/26-12-06-ask-kita.md) | In progress | Public question box with verified figures, Groq answers, feedback log, voice and Talk With Kita done; browser checks open |
 | [Capitol Dashboard and Right Panel Refresh](active/26-11-10-capitol-dashboard-right-panels.md) | In verification | Dashboard tiles, rank movement, shared filters, review pagination and themed scrollbars |
 | [Live Finance Parsing](active/26-11-08-live-finance-parsing.md) | In progress | Faster shared Python readers, blur overlay live upload task, durable progress and failed-upload retry |
 | [Capitol Entry Redesign](active/26-11-09-capitol-entry-redesign.md) | In verification | Paginated review queue, full-screen Data Entry guide, shared entry controls, and Population barangay map |
@@ -17,6 +17,12 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | [Business Registry Records](active/26-10-28-business-registry-records.md) | In progress | Staff prepare and Admins review, record profile, form with map pin and documents, BIR and permit badges, public directory, presentation trend seeder |
 
 ## Archive
+
+[Ask the Reports](archive/26-12-05-ask-the-reports-rag.md): superseded `26-12-06` by [Ask Kita Question Box](active/26-12-06-ask-kita.md). Only its pgvector database image slice was built.
+
+[Toast Stack Controls](archive/26-11-21-toast-stack-controls.md): completed `26-11-21`. The front card opens the stack, with keyboard and touch verification at desktop, phone, and short phone viewport sizes.
+
+[Kita Quality of Life](archive/26-11-21-kita-quality-of-life.md): completed `26-11-21`. Error recovery and approved mascot artwork, Business Search to Make a Wish, and a four-message toast stack. Targeted PostGIS and frontend checks, build, and desktop and phone browser checks passed.
 
 [Executive Summary Only and Faster Tests](archive/26-11-14-executive-summary-only.md): completed "26-11-14". Production build and full `composer ci:check` passed through the normal pre-push hook for `0d573dd`; fresh standalone runs passed 497 PHP tests / 3,678 assertions and 694 parser tests. All 520 workbook originals and six frozen-history files match checksums. Final visual comparison and screenshots remain PR-review limitations; no browser pass is claimed. [Current handoff](../engineering/executive-summary-handoff.md), [timings and verification](../engineering/executive-summary-verification.md).
 

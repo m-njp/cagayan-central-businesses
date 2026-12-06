@@ -456,3 +456,19 @@ Approved "26-12-03" by the owner. Amends D1 and D15, which ruled out a separate 
 - Errors are always JSON, including 404 and 429 from a browser address bar. Every 404 reads the same, so an answer never reveals that an unapproved record exists, and a business id must be a UUID.
 
 Why: the owner wants registered businesses reachable by other systems. Read-only data that the public pages already show needs no keys; throttling and edge caching protect the server.
+
+## D52. Ask Kita: Public Questions Answered by Groq, Upstash and the Browser
+
+Approved "26-12-06" by the owner. Amends D30's "no third-party runtime service" for this one server-side feature. Plan: `docs/plan/active/26-12-06-ask-kita.md`.
+
+- **Who can ask:** the public, with no login. A per-visitor limit each minute (`cagayan.ask.requests_per_minute`, questions and transcriptions in separate buckets), one daily cap for every Groq call (`daily_cap`), and an off switch (`ASK_ENABLED`).
+- **Knowledge:** JSON in `resources/content/ask/` plus the Government Finances Guide. `ask:index` copies it into Upstash Vector (index `kita-ask`, hosted `openai/text-embedding-3-small` embeddings); Upstash holds a derived copy only, and word matching takes over when it does not answer. Postgres is unchanged.
+- **Figures:** verified `stats_finance_year` rows only, read by `AskFigureIntent` in plain PHP; SQL computes spans and ranks (M26). Every number in an answer must appear in what the model was given, or the plain verified figures replace it. Sources list only the reports behind figures the answer quotes.
+- **Models:** text is Groq `openai/gpt-oss-120b`, one call per question. Speech to text is Groq `whisper-large-v3-turbo` (faster, "26-12-06"); the recording is sent once and stored nowhere. Answers are read aloud in Kita's voice, Groq `canopylabs/orpheus-v1-english` voice `autumn` (`ASK_SPEECH_VOICE`), one request per part of at most 200 characters, each counted in the daily cap and cached with the answer. The browser's `speechSynthesis` reads busy and off replies, answers longer than `speech_parts_max` parts, and every part after one that fails. No speech-to-speech model.
+- **Talk With Kita "26-12-06":** a spoken conversation on its own screen replaces Read Aloud and Voice Mode. A spoken question asks for at most two short sentences (`spoken.txt`), the first audio part is at most 90 characters, every part is fetched at once, and the browser plays Kita at 1.15x (`speech_rate`) because Orpheus has no speed setting. A realtime speech-to-speech model would be faster but is not available on Groq, and it would lose the number check.
+- **Voice amendment "26-12-06":** Orpheus was dropped earlier ("Too many models") and brought back by the owner: the browser voice is "more of a fallback". Orpheus is English only but reads Filipino and Taglish answers too (owner: "Keep Orpheus for all"). It needs the Groq org admin to accept its terms in the console before first use.
+- **Display:** answers are checked whole, then revealed sentence by sentence in the browser. No token streaming, because the number check needs the whole answer.
+- **Packages:** none. Laravel `Http`, the browser's MediaRecorder, Web Audio and speech APIs.
+- **"Kita":** the name means income and seen. A bare "Kita" is the app; only Filipino income phrasing ("kita ng", "ang kita", "kinita") reads the Income line.
+
+Why: the owner wants a question box that answers from Kita's own pages and verified figures, quick and free to run, with voice. Hosted search and models keep the server small; the checks keep every figure traceable to its COA page.

@@ -79,7 +79,7 @@ In the Report Differences Guide the three categories are tabs, each with its mea
 
 Use `components/ui/focus-dialog.tsx` for parsing progress, the report ZIP, the Home map and the Data Entry guide. Parsing and ZIP preparation also share `TaskProgress`.
 
-- Keep the page visible under a Gaussian blur: 45% background tint and 8 px in light mode, 75% and 16 px in dark mode. Fade in slowly and out quickly; skip motion when reduced motion is enabled. Center the bare content without a card, border or shadow. Give each dialog a title, which may be visually hidden.
+- Keep the page visible under a Gaussian blur: 70% background tint and 12 px in light mode, 85% and 24 px in dark mode ("26-12-06", owner: the overlay was "a bit too transparent"). Fade in slowly and out quickly; skip motion when reduced motion is enabled. Center the bare content without a card, border or shadow. Give each dialog a title, which may be visually hidden.
 - The Home view opens from the expand icon in the map controls. Its comparison grid pairs the map with the area's figures above, and the finance trend with the latest three fiscal years below. Keep the chart and table bare. Use the theme foreground for chart axes, the legend and source labels. The fullscreen table uses transparent rows and monochrome values and arrows. The Home hero keeps the compact snapshot beside the map.
 - With a municipality chosen, the map shows that municipality alone, drawn from its barangay file with its barangay boundaries and names on hover, and no figure per barangay (one shade, the municipality's). With none chosen it shows the province. It uses the same URL selection and cached data as the hero, so opening it requests nothing new, and it has no second style or year control.
 - Preserve the hero ink treatment within the Home map.
@@ -189,6 +189,8 @@ Inside a section: `gap-3` for a row of controls, `gap-4` for cards in a group, `
 
 Everything that moves sits behind `motion-safe:` or `motion-reduce:transition-none`.
 
+**Springs (Ask Kita only, "26-12-06").** Ask Kita's launcher and messages move on a damped spring (`lib/spring.ts`, `hooks/use-spring.ts`, no package): `pop` overshoots about 6% and settles under 450 ms, `settle` never overshoots and is used for exits. A new target keeps the current speed, so an interrupted open or close never jumps. Reduced motion jumps straight to the end. Everywhere else keeps the no-bounce rule.
+
 ### Halftone
 
 The default map treatment is taken from print. **Dots carry data, never decoration.** A solid-fill view uses the same boundaries, population shades, selection color, tooltips, and loading sequence. One icon-only toggle beside the main town selector controls both Home maps; the preference is shared and remembered in the browser. Each icon has an accessible name and a title.
@@ -196,6 +198,7 @@ The default map treatment is taken from print. **Dots carry data, never decorati
 - Constants live in `resources/js/lib/halftone.ts`: `DOT_STEP` (6 map units between dots), `DOT_RADIUS` (one size for every dot), `DOT_FILL` (the `fill-map-*` class per shade, index 0 is "no value").
 - **Every dot is the same size. Color depth carries the value:** a deeper shade means more. Size never changes, so small towns stay as visible as big ones.
 - All shapes share one grid, so dots line up across borders like a printed page.
+- **Exception, the Talk With Kita voice orb ("26-12-06", owner choice):** its dots show the live voice level of whoever is speaking, not a map value.
 - **Borders always show** as a thin line in the parent's color (45 percent), so every town and barangay reads as its own place. Hover or a choice makes the line full strength.
 - **Water** (`water` on `ProvinceMap`): smaller `fill-water` dots on the same grid, only where the coast meets the sea (north of the mainland and around the islands, east of the northeast coast), in a band a few dots wide. Neighboring provinces stay empty. Drawn as one path by `seaPath()`.
 - Dots are SVG circles. Never a CSS `radial-gradient` (gradients are banned) and never a dotted background pattern.
@@ -236,7 +239,7 @@ Page titles: pass only the page name to `<Head title="Home" />`. The app adds it
 | Layout | Build on the existing layout. Lead with the answer and let the next section peek in | Redesigning a page that only needed tweaks, empty hero padding, a sticky header, a top nav bar on public pages |
 | Map | Same-size dots shaded by value, a select that does the same job, details beside the map | Unrequested legends, dots that shrink until they vanish, a source line under every figure, a map as the only way to pick a place |
 | Copy | Title Case headings and buttons, sentences for text, one year and source per group | Repeated helper paragraphs, dangling statistics, sentence case buttons, separators in titles, "0" for missing (finance table cells read N/A, 26-11-13) |
-| Motion | Short fades and lifts behind `motion-safe:` | Bounce, parallax, motion that blocks reading |
+| Motion | Short fades and lifts behind `motion-safe:` | Bounce (Ask Kita's springs excepted), parallax, motion that blocks reading |
 | States | Loading skeleton, empty message, "Not available", "Hidden to protect individual businesses", error | A blank area, a spinner forever, `0` |
 | Access | Keyboard for every control, visible focus ring, `aria-label` on icon buttons and map places | Hover-only information, tiny targets under 40px |
 
@@ -361,7 +364,9 @@ Used by the business map (P1) and listing (P2), and by the Capitol directory (C1
 
 - **One primary button per screen or area.** Everything else is outline or ghost.
 - A feature not built yet is a muted card with a "Not Open Yet" badge.
-- The toast (`components/ui/sonner.tsx`) shows flashed messages, above the phone bottom bar.
+- The shared toast stack shows flashed messages above the phone bottom bar. Up to four are kept per tab. On the collapsed stack, the top edges of the rear cards are visible above the newest card. Tap the front card to slide the older cards out or back behind it. The fifth notification evicts the oldest. Clicking outside or pressing Escape also collapses the stack. After six seconds, the card reduces to a compact count. Hover, focus, expansion, and a hidden tab pause the preview timer. Reduced motion switches states immediately.
+- Use the light and dark halftone cat PNGs for 403, 404, 429, and 500. Give each error a safe next action. A guest's protected Capitol URL uses the same public 404 as an ordinary missing page.
+- In the public Businesses directory, a genuine name miss in a loaded town gives one action, Make a Wish, with the town selected in Suggestions. A filtered result, an unavailable directory, and a failed town load each retain their own state.
 
 ## States
 
@@ -695,3 +700,16 @@ Owner corrections on the Capitol Report Differences page ([plan](../plan/archive
 - **Difference column (26-12-03).** A report's findings show the printed amount less the expected one in exact pesos, negatives in accounting parentheses. A finding that compares no two amounts reads N/A, as does a finding without a year or a page.
 - **Print Findings (26-12-03).** The Print button in the page header opens a dialog with the selected Report Year locked, Municipality (All Municipalities or one) and the Within the Report and Between Reports checkboxes, both on. Extraction Limits are never printed. Print opens the printout in a new tab with no request from the page: one table per municipality (Finding, Line, Year, Detail, Difference, Page), without the workspace shell, always light, A4 landscape, and the browser's print dialog opens on load.
 - **Entry grids (26-12-03).** An entry reads grouped outside its field, amounts with two decimals and counts without, and as plain digits while focused; a pasted peso sign, separator or space is dropped.
+
+## Ask Kita "26-12-06"
+
+The public question box (D52, plan `26-12-06-ask-kita.md`). Revamped "26-12-06" after the owner heard the voice: the lens mascot and Read Aloud are gone, and talking is its own screen.
+
+- **Launcher:** one button at the bottom right of every public page, above the phone bar: the Kita mark and "Ask Kita", 2px corners. It pops in once the page is idle; toasts sit above it.
+- **Chat:** the shared Focus Overlay at full screen with one centered reading column (`max-w-3xl`). A header row holds the title "Ask Kita" and New Chat. Your questions are compact right-aligned bubbles on `bg-muted`; Kita's replies are full-width text under a small "Kita" name line with the mark. Before the first question, the four suggested questions sit centered above the composer.
+- **Composer:** one field with the dictation mic and Send inside it, Talk With Kita beside it (its label hides on phones), one error line, and "Do not share personal details." under it.
+- **Answers:** revealed sentence by sentence (about 0.2 s each) after the server has checked them; hidden sentences keep their space so the thread does not jump. Sources are one chip with the first title and "+N"; hover or focus opens the list with a mouse, a tap opens it on touch screens. Then Helpful and Not Helpful as icon buttons (with an optional "What was missing?" note) or Try Again.
+- **Waiting:** three pulsing dots beside "Looking through the reports", "Just a moment", "Whew, that is a hard question. Let me think more", then "Almost there", announced politely to screen readers.
+- **Talk With Kita:** a full-screen view in the same overlay: the voice orb, a state label (Listening, Thinking, Speaking, Tap to Talk), your words once written down, Kita's current sentence as she says it, the sources chip, then round Pause or Resume and End buttons. Your turn ends after 2 seconds of quiet once you have started speaking; quiet before the first words does not count. Kita answers in at most two short sentences, in Groq Orpheus voice `autumn` played at 1.15x with the pitch kept, then listens again. Tapping the orb interrupts Kita, ends your turn early, or starts again. Busy, off, failed or silent turns pause with the reason. The turns join the chat thread. Shown only where the browser can record.
+- **Voice orb:** a canvas disc of same-size halftone dots in the primary ink (`lib/voice-orb.ts`): idle breathes, listening sends rings out with your voice, thinking turns a sweep around the disc, speaking pulses with Kita's voice. No glow and no gradient. Reduced motion draws a still disc per state.
+- **Fallbacks:** every failure is a sentence under the field or a reply with Try Again; nothing fails silently. The browser's own voice reads only when Kita's voice cannot.

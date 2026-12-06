@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Data\AskKitaSettings;
 use App\Data\SessionUser;
 use App\Data\Workspace;
 use App\Queries\DemoLoginQuery;
@@ -48,6 +49,8 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user() ? SessionUser::from($request->user()) : null,
             ],
             'simulated' => (bool) config('cagayan.simulated'),
+            // Public pages show the Ask Kita button only while the box is switched on.
+            ...($request->routeIs('capitol.*') ? [] : ['askKita' => AskKitaSettings::fromConfig()]),
             ...($request->routeIs('capitol.*') && $request->user()?->canEnterWorkspace()
                 ? ['workspace' => Workspace::from($request->user(), $request)] : []),
             ...($request->routeIs('admin.login') ? ['notice' => $request->session()->get('notice'), 'demoLogins' => app(DemoLoginQuery::class)->options()] : []),

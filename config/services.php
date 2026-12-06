@@ -28,6 +28,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Ask Kita (plan 26-12-06): Groq writes answers, Upstash Vector embeds and searches the knowledge entries.
+    'groq' => [
+        'key' => env('GROQ_API_KEY'),
+        'url' => env('GROQ_API_URL', 'https://api.groq.com/openai/v1'),
+    ],
+
+    'upstash_vector' => [
+        'url' => env('UPSTASH_VECTOR_REST_URL'),
+        'token' => env('UPSTASH_VECTOR_REST_TOKEN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

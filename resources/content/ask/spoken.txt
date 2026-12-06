@@ -1,0 +1,1 @@
+SPOKEN: This answer is read aloud in a voice conversation. Answer in at most two short sentences, leading with the figure or the fact asked for. Do not repeat the question.

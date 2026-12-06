@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AnswerFeedbackController;
+use App\Http\Controllers\AskAnswerController;
 use App\Http\Controllers\EconomicPerformanceController;
 use App\Http\Controllers\EconomicPerformanceTownController;
 use App\Http\Controllers\FinanceSourceController;
@@ -9,6 +11,8 @@ use App\Http\Controllers\PublicFinanceArchiveController;
 use App\Http\Controllers\PublicReportController;
 use App\Http\Controllers\PublicSourcesController;
 use App\Http\Controllers\PublicWorkbookController;
+use App\Http\Controllers\SpokenAnswerController;
+use App\Http\Controllers\TranscriptionController;
 use App\Http\Controllers\WishController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,4 +37,10 @@ Route::name('public.')->group(function () {
     Route::get('wishes', [WishController::class, 'index'])->name('wishes.index');
     Route::post('wishes', [WishController::class, 'store'])->middleware('throttle:wishes')->name('wishes.store');
     Route::put('wishes/{wish}', [WishController::class, 'update'])->whereNumber('wish')->middleware('throttle:wishes')->name('wishes.update');
+    // Ask Kita: one answer per question, returned as JSON to the question box.
+    Route::post('answers', [AskAnswerController::class, 'store'])->middleware('throttle:ask')->name('answers.store');
+    Route::post('transcriptions', [TranscriptionController::class, 'store'])->middleware('throttle:transcribe')->name('transcriptions.store');
+    Route::get('spoken-answers/{spokenAnswer}/{part}', [SpokenAnswerController::class, 'show'])
+        ->where('spokenAnswer', '[a-f0-9]{40}')->whereNumber('part')->middleware('throttle:speak')->name('spoken-answers.show');
+    Route::post('answer-feedback', [AnswerFeedbackController::class, 'store'])->middleware('throttle:answer-feedback')->name('answer-feedback.store');
 });

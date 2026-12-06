@@ -437,6 +437,11 @@
     }
 }
 
+/* Toasts sit above the Ask Kita lens button (size-14 plus a gap) on pages that show it. */
+:root:has([data-ask-launcher]) [data-toast-stack] {
+    padding-bottom: calc(var(--spacing) * 17);
+}
+
 .toast-unfold {
     grid-template-rows: 0fr;
 }

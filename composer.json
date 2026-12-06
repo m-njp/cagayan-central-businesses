@@ -102,6 +102,9 @@
             "Composer\\Config::disableProcessTimeout",
             "python tools/coa/cli.py collect-workbooks"
         ],
+        "ask:index": [
+            "@php artisan ask:index"
+        ],
         "doctor": [
             "@php artisan app:doctor"
         ],

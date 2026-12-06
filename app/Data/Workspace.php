@@ -12,6 +12,7 @@ final readonly class Workspace
         public string $displayName,
         public string $role,
         public bool $canViewWishes,
+        public bool $canViewFeedback,
         public bool $canViewLogs,
         public bool $canManageCategories,
         public bool $isBirthday,
@@ -28,6 +29,7 @@ final readonly class Workspace
 
         return new self(
             $user->name, $user->role?->label() ?? '', $user->isCapitolAdmin(),
+            $user->can('answer-feedback'),
             $user->role === UserRole::SuperAdmin,
             $user->can('manage-categories'),
             $user->birthday_month === $today->month && $user->birthday_day === $today->day,

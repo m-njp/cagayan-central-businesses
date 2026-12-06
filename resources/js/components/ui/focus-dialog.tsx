@@ -41,7 +41,7 @@ export function FocusDialog({
                 }}
                 onCloseAutoFocus={onCloseAutoFocus}
                 overlayClassName={cn(
-                    'bg-background/45 backdrop-blur-sm dark:bg-background/75 dark:backdrop-blur-lg',
+                    'bg-background/70 backdrop-blur-md dark:bg-background/85 dark:backdrop-blur-xl',
                     FADE,
                 )}
                 className={cn(

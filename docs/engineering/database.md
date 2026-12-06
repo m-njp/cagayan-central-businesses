@@ -396,6 +396,23 @@ One row per edit of a wish, so the weekly edit limit can be counted. Insert only
 
 Index `(wish_id, edited_at)`.
 
+### answer_feedback
+
+Ask Kita's Helpful and Not Helpful votes (D52, P16). Insert only; there is no `updated_at`.
+
+| Column | Type | Notes |
+| :- | :- | :- |
+| `id` | bigint | |
+| `question` | varchar(300) | As the visitor asked it |
+| `answer` | text | The reply they rated |
+| `status` | enum `answered`, `not_found` | Only replies that can be rated |
+| `helpful` | boolean | |
+| `note` | varchar(300), nullable | Plain text, no links (`ask.feedback_note_max`) |
+| `visitor_hash` | varchar(64) | The anonymous browser hash of P12; never sent to a page |
+| `created_at` | timestamp | |
+
+Indexes: (`helpful`, `created_at`) for the rating filter and `created_at` for the newest-first list. No network address is stored.
+
 ### record_view_logs
 
 Written every time an administrator opens a full business record. Insert only.
@@ -481,6 +498,8 @@ One row per barangay per target year, including past target years for the backte
 ## Content outside the database
 
 The start-a-business checklist is content, kept in versioned files under `resources/content/checklists/` so every change is reviewed. Each item has `id`, `title`, `where`, `applies_when`, `order`, `source_url`, `verified_on`, `verified_by`. An item without `source_url` and `verified_on` is never shown, and a test enforces it.
+
+Ask Kita's knowledge is content too: `resources/content/ask/site.json` (entries with the page they answer from) and `instructions.txt` (the model's rules). `php artisan ask:index` copies the entries into Upstash Vector; the repository files stay the source.
 
 ## Seeder requirements
 

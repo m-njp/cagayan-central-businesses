@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Capitol\ActivityLogController;
 use App\Http\Controllers\Capitol\AnalyticsController;
+use App\Http\Controllers\Capitol\AnswerFeedbackController;
 use App\Http\Controllers\Capitol\BusinessCategoryController;
 use App\Http\Controllers\Capitol\BusinessController;
 use App\Http\Controllers\Capitol\BusinessDirectoryController;
@@ -31,6 +32,7 @@ Route::middleware([PreventIndexing::class, 'auth', 'can:capitol'])
         Route::post('population/{town:psgc_code}/{year}/reviews', [PopulationController::class, 'review'])->whereNumber('year')->middleware('can:finance-review')->name('population.reviews.store');
         Route::post('session-activity', SessionActivityController::class)->middleware('throttle:workspace-activity')->name('session.activity');
         Route::get('community-wishes', CommunityWishController::class)->middleware('can:community-wishes')->name('wishes.index');
+        Route::get('answer-feedback', AnswerFeedbackController::class)->middleware('can:answer-feedback')->name('answer-feedback.index');
         Route::get('activity-logs', ActivityLogController::class)->middleware('can:activity-logs')->name('logs.index');
         Route::middleware('can:manage-categories')->prefix('business-categories')->name('categories.')->group(function (): void {
             Route::get('/', [BusinessCategoryController::class, 'index'])->name('index');

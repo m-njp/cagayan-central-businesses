@@ -5,6 +5,7 @@ export type Workspace = {
     displayName: string;
     role: string;
     canViewWishes: boolean;
+    canViewFeedback: boolean;
     canViewLogs: boolean;
     canManageCategories: boolean;
     isBirthday: boolean;

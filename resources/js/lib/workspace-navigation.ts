@@ -6,6 +6,7 @@ import { index as population } from '@/routes/capitol/population';
 import { index as reportDifferences } from '@/routes/capitol/report-differences';
 import { index as wishes } from '@/routes/capitol/wishes';
 import { index as logs } from '@/routes/capitol/logs';
+import { index as answerFeedback } from '@/routes/capitol/answer-feedback';
 import { show as profile } from '@/routes/capitol/profile';
 import { icons } from '@/lib/icons';
 import { isCurrentSection } from '@/lib/navigation';
@@ -74,6 +75,13 @@ export function workspaceNavigation(workspace: Workspace) {
             href: wishes(),
             icon: icons.wishes,
             visible: workspace.canViewWishes,
+        },
+        {
+            label: 'Ask Kita Feedback',
+            group: 'Management',
+            href: answerFeedback(),
+            icon: icons.feedback,
+            visible: workspace.canViewFeedback,
         },
         {
             label: 'Business Categories',
