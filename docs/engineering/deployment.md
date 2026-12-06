@@ -38,7 +38,7 @@ Click **Add database** on the environment's canvas and create a new cluster:
 - **Postgres 17, not 18 or 19.** It matches local Docker and CI (`docker/db/Dockerfile`: `postgis/postgis:17-3.5` plus pgvector). Cloud defaults new clusters to 19.
 - **Not MySQL.** Business locations and barangay boundaries use PostGIS (`ST_MakePoint`, `ST_Covers`, `ST_X`, `ST_Y`).
 - **PostGIS is not a dialog option.** Cloud's Postgres runs on Neon, which lists PostGIS 3.5.7 for Postgres 17. It is turned on with `CREATE EXTENSION postgis`, which the app's first migration runs.
-- **pgvector is preinstalled** on every Cloud Postgres database ([Cloud Postgres docs](https://laravel.com/cloud/docs/resources/databases/postgres)). Nothing uses it yet. The Ask the Reports plan (`docs/plan/active/26-12-05-ask-the-reports-rag.md`) turns it on with `Schema::ensureVectorExtensionExists()` in a migration. Local Docker and CI carry the same extension, so that migration runs everywhere.
+- **pgvector is preinstalled** on every Cloud Postgres database ([Cloud Postgres docs](https://laravel.com/cloud/docs/resources/databases/postgres)). Nothing uses it. Ask Kita searches with Upstash Vector instead ([plan](../plan/active/26-12-06-ask-kita.md), D52); local Docker and CI still carry the extension.
 - **One cluster per environment,** so staging can sleep and never touches production data. `cagayan_business_test` is for Pest only; it stays on laptops and in CI.
 - **Use the pooler.** After attaching, set `DB_HOST` to the `-pooler` host: add `-pooler` to the first part of the host name Cloud injected.
 - **Sleeping.** Any open connection keeps a cluster awake, including the queue worker. Staging sleeps only when its application sleeps.

@@ -18,6 +18,7 @@ import {
 import { formatCount, formatDateTime } from '@/lib/format';
 import { index as wishes } from '@/routes/capitol/wishes';
 import { index as logs } from '@/routes/capitol/logs';
+import { index as answerFeedback } from '@/routes/capitol/answer-feedback';
 import type { WorkspaceTable as Data } from '@/types/workspace';
 
 export function WorkspaceTable({
@@ -26,7 +27,7 @@ export function WorkspaceTable({
     afterTable,
 }: {
     data: Data;
-    kind: 'wishes' | 'logs';
+    kind: 'wishes' | 'logs' | 'feedback';
     afterTable?: ReactNode;
 }) {
     const choose = (field: string, value: string) => {
@@ -35,26 +36,30 @@ export function WorkspaceTable({
             [field]: value === 'all' ? undefined : value,
         };
         router.get(
-            (kind === 'wishes' ? wishes : logs)({ query: filters }).url,
+            { wishes, logs, feedback: answerFeedback }[kind]({ query: filters })
+                .url,
             {},
             { preserveState: true, preserveScroll: true },
         );
     };
-    const columns =
-        kind === 'wishes'
-            ? ['Municipality', 'Business Type', 'Wishes']
-            : ['Event', 'Account', 'Date and Time'];
+    const columns = {
+        wishes: ['Municipality', 'Business Type', 'Wishes'],
+        logs: ['Event', 'Account', 'Date and Time'],
+        feedback: ['Question', 'Answer', 'Rating', 'Note', 'Date and Time'],
+    }[kind];
     const filters =
-        kind === 'wishes'
-            ? [
-                  { key: 'town', label: 'Municipality', options: data.towns },
-                  {
-                      key: 'category',
-                      label: 'Business Type',
-                      options: data.categories,
-                  },
-              ]
-            : [{ key: 'event', label: 'Event', options: data.categories }];
+        kind === 'feedback'
+            ? [{ key: 'rating', label: 'Rating', options: data.categories }]
+            : kind === 'wishes'
+              ? [
+                    { key: 'town', label: 'Municipality', options: data.towns },
+                    {
+                        key: 'category',
+                        label: 'Business Type',
+                        options: data.categories,
+                    },
+                ]
+              : [{ key: 'event', label: 'Event', options: data.categories }];
 
     const table = (
         <Surface footer={<Pagination data={data.pagination} />}>
@@ -79,7 +84,27 @@ export function WorkspaceTable({
                     {data.rows.length ? (
                         data.rows.map((row, i) => (
                             <TableRow key={String(row.id ?? i)}>
-                                {kind === 'wishes' ? (
+                                {kind === 'feedback' ? (
+                                    <>
+                                        <TableCell className="max-w-56 align-top whitespace-normal">
+                                            {row.question}
+                                        </TableCell>
+                                        <TableCell className="max-w-md align-top whitespace-pre-line">
+                                            {row.answer}
+                                        </TableCell>
+                                        <TableCell className="align-top">
+                                            {row.rating}
+                                        </TableCell>
+                                        <TableCell className="max-w-56 align-top whitespace-normal text-muted-foreground">
+                                            {row.note ?? 'No note'}
+                                        </TableCell>
+                                        <TableCell className="align-top font-mono tabular-nums">
+                                            {formatDateTime(
+                                                String(row.createdAt),
+                                            )}
+                                        </TableCell>
+                                    </>
+                                ) : kind === 'wishes' ? (
                                     <>
                                         <TableCell>{row.town}</TableCell>
                                         <TableCell>{row.category}</TableCell>
@@ -103,12 +128,17 @@ export function WorkspaceTable({
                     ) : (
                         <TableRow>
                             <TableCell
-                                colSpan={3}
+                                colSpan={columns.length}
                                 className="py-8 text-center text-muted-foreground"
                             >
-                                {kind === 'wishes'
-                                    ? 'No community wishes match these filters.'
-                                    : 'No activity events match these filters.'}
+                                {
+                                    {
+                                        wishes: 'No community wishes match these filters.',
+                                        logs: 'No activity events match these filters.',
+                                        feedback:
+                                            'No feedback matches these filters.',
+                                    }[kind]
+                                }
                             </TableCell>
                         </TableRow>
                     )}

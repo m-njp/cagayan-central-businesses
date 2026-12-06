@@ -48,6 +48,8 @@ class AppServiceProvider extends ServiceProvider
         // D9. Checked on the whole Capitol route group (routes/capitol.php).
         Gate::define('capitol', fn (User $user): bool => $user->canEnterWorkspace());
         Gate::define('community-wishes', fn (User $user): bool => $user->isCapitolAdmin());
+        // Visitors may type anything into Ask Kita, so its feedback log is read by Admins only (P16).
+        Gate::define('answer-feedback', fn (User $user): bool => $user->isCapitolAdmin());
         Gate::define('activity-logs', fn (User $user): bool => $user->canEnterWorkspace() && $user->role === UserRole::SuperAdmin);
         // D35. Admins sign off finance figures; FinanceSignOff also refuses a figure the reviewer entered.
         Gate::define('finance-review', fn (User $user): bool => $user->isCapitolAdmin());
@@ -83,6 +85,11 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('wishes', fn (Request $request) => Limit::perHour((int) config('cagayan.wishes.per_hour_per_ip'))->by((string) $request->ip()));
+        RateLimiter::for('ask', fn (Request $request) => Limit::perMinute((int) config('cagayan.ask.requests_per_minute'))->by((string) $request->ip()));
+        // Voice gets the same per-minute allowance as questions, in its own bucket, so Voice Mode is not halved.
+        RateLimiter::for('transcribe', fn (Request $request) => Limit::perMinute((int) config('cagayan.ask.requests_per_minute'))->by((string) $request->ip()));
+        RateLimiter::for('speak', fn (Request $request) => Limit::perMinute((int) config('cagayan.ask.speech_per_minute'))->by((string) $request->ip()));
+        RateLimiter::for('answer-feedback', fn (Request $request) => Limit::perMinute((int) config('cagayan.ask.feedback_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute((int) config('cagayan.api.requests_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('finance-sources', fn (Request $request) => Limit::perMinute((int) config('cagayan.finances.source_requests_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('finance-archives', fn (Request $request) => Limit::perMinute((int) config('cagayan.finances.source_archive_requests_per_minute'))->by((string) $request->ip()));

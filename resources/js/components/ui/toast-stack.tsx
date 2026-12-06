@@ -115,6 +115,7 @@ export function ToastStack({ initialPage }: { initialPage: ToastPage }) {
                 <section
                     ref={region}
                     aria-label="Notifications"
+                    data-toast-stack
                     className="pointer-events-none fixed inset-x-gutter bottom-[calc(3.5rem+var(--spacing)*4+env(safe-area-inset-bottom))] z-40 flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-w-0 flex-col items-end lg:right-4 lg:bottom-4 lg:left-auto lg:w-96 lg:max-h-[calc(100dvh-2rem)]"
                     onPointerEnter={(event) => {
                         if (event.pointerType === 'mouse') dispatch({ type: 'pause', reason: 'hover', active: true, now: performance.now() });

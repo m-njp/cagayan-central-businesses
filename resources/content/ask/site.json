@@ -1,0 +1,155 @@
+{
+    "about": "Ask Kita knowledge about Kita itself (plan 26-12-06). Each entry describes a public page and names the route it answers from (page) and the file it was written from (based_on). Words in braces are filled from config or the published finance years by ask:index, so limits and years have one source. Entries about outside requirements, such as permits, need source_url, verified_on and verified_by from a team member instead (.claude/rules/content.md).",
+    "entries": [
+        {
+            "id": "kita-about",
+            "title": "What Kita Is",
+            "text": "Kita is a map-based platform for the Provincial Government of Cagayan that brings Cagayan's economic information together in one place. The public can explore the province's 29 local governments, read audited government Income, Expenses and Net Income from {finance_first_year} to {finance_last_year} with a link to each source page, browse registered businesses by category and barangay, and tell the Capitol which businesses their area needs. Capitol personnel enter, verify and review the records. The name Kita carries two Filipino meanings: kita is income, and kita is seen. Kita makes the income of Cagayan's local governments seen, so anyone can read it, compare it and act on it.",
+            "asks": [
+                "What is Kita?",
+                "What is Project Kita?",
+                "What does the name Kita mean?",
+                "Why is it called Kita?",
+                "What can I do on this site?",
+                "Who made this website?",
+                "What is this app for?"
+            ],
+            "page": "home",
+            "based_on": "docs/product/kita-abstract.md"
+        },
+        {
+            "id": "kita-privacy",
+            "title": "How Kita Protects Business Information",
+            "text": "No single business's sales are ever shown. Owner names, contact details of owners and registration numbers are limited to authorized Capitol personnel. Government figures can be ranked by their published value, but Kita never scores or rates a town.",
+            "asks": [
+                "Can I see how much a business earns?",
+                "Is my business information public?",
+                "Can I see the sales of a store?",
+                "Who can see owner details?"
+            ],
+            "page": "home",
+            "based_on": "docs/product/kita-abstract.md"
+        },
+        {
+            "id": "page-home",
+            "title": "Using the Home Map",
+            "text": "Home shows a map of Cagayan. Choose a town from the selector beside the map, or click it on the map, to see that town's figures. The map style control switches between a dotted map and a solid map. Below the map you can see what businesses residents wish for in the town, share your own wish, and open the town's economy. The About the Data section lists where each figure comes from.",
+            "asks": [
+                "How do I use the map?",
+                "How do I choose a town?",
+                "How do I change the map style?",
+                "Where do I start?"
+            ],
+            "page": "home",
+            "based_on": "resources/js/pages/public/home/index.tsx"
+        },
+        {
+            "id": "page-economy",
+            "title": "Using the Economy Page",
+            "text": "The Cagayan Economy page shows the audited finances of each city and municipal government. Choose a town from the list or click it on the map. Government Finances opens on the Executive Summary: Financial Condition, Results of Operation and Budget Execution, with fiscal years as columns. You can switch between a table and charts, pick a single year, and open the Government Finances Guide for what each line means. The page also ranks the businesses residents wish for in that town.",
+            "asks": [
+                "Where can I see the town's income?",
+                "How do I compare years?",
+                "Where are the government finances?",
+                "How is my town doing?"
+            ],
+            "page": "public.economic-performance",
+            "based_on": "resources/js/pages/public/economic-performance/index.tsx"
+        },
+        {
+            "id": "page-businesses",
+            "title": "Finding Businesses",
+            "text": "The Businesses page lists registered businesses on a map. Choose a town, search by name, and filter by barangay or category. A business page shows its type, category, year established, renewal streak, business permit and BIR registration status, its public phone and email, and its location. Only records the Capitol has approved appear, and sales are never shown.",
+            "asks": [
+                "How do I find a business?",
+                "Is there a list of stores in Tuguegarao?",
+                "How do I search for a restaurant?",
+                "Can I see businesses in my barangay?"
+            ],
+            "page": "public.businesses.index",
+            "based_on": "resources/js/pages/public/businesses/index.tsx"
+        },
+        {
+            "id": "page-suggestions",
+            "title": "Suggesting a Business for Your Town",
+            "text": "On Suggestions you tell the Capitol which business you wish for in your town. Choose the town and a business type, or name a specific business if it is not on the list, and add your reason. You can send one new suggestion every {wish_cooldown_days} days and edit it up to {wish_edits} times in {wish_edit_window_days} days. Kita stores no name, contact or network address with a suggestion, and only you and Capitol administrators see your reason.",
+            "asks": [
+                "How do I suggest a business?",
+                "How do I share my wish?",
+                "Can I request a business in my town?",
+                "How often can I send a suggestion?",
+                "Can I edit my wish?"
+            ],
+            "page": "public.wishes.index",
+            "based_on": "resources/js/pages/public/wishes/index.tsx"
+        },
+        {
+            "id": "page-about-the-data",
+            "title": "Where the Figures Come From",
+            "text": "About the Data holds the library of Commission on Audit (COA) audit reports for each municipality, which you can open one by one or download all together. Government finance figures are reviewed before publication, and original reports keep their fiscal year. Population comes from the PSA 2024 Census of Population. Map boundaries are simplified 2023 PSGC boundaries from Philippines JSON Maps, with basemap data from OpenStreetMap contributors.",
+            "asks": [
+                "Where does the data come from?",
+                "Can I download the COA reports?",
+                "Where is the population from?",
+                "Are the figures official?",
+                "What is the source?"
+            ],
+            "page": "public.sources",
+            "based_on": "resources/js/pages/public/sources/index.tsx"
+        },
+        {
+            "id": "data-coverage",
+            "title": "What Kita Covers",
+            "text": "Kita covers Cagayan's 28 municipalities and Tuguegarao City. Barangay population is loaded for Tuguegarao City only. Official figures keep their source reference years. Map boundaries are for geographic comparison only, not for surveying or deciding legal boundaries.",
+            "asks": [
+                "Which towns are included?",
+                "Does Kita have barangay data?",
+                "Is my town on Kita?",
+                "Can I use the map for land boundaries?"
+            ],
+            "page": "public.sources",
+            "based_on": "resources/js/pages/public/home/index.tsx"
+        },
+        {
+            "id": "data-finance-review",
+            "title": "How Government Figures Are Checked",
+            "text": "Kita reads each COA Executive Summary report and flags differences between reports. A government figure appears only after it has been checked against its report, and every published figure links to the page of the report it came from. Figures still waiting for review are not shown.",
+            "asks": [
+                "Are these numbers verified?",
+                "How accurate are the figures?",
+                "Why is a figure missing?",
+                "Who checks the data?"
+            ],
+            "page": "public.sources",
+            "based_on": "docs/product/kita-abstract.md"
+        },
+        {
+            "id": "data-government-not-economy",
+            "title": "Government Finances Are Not the Whole Economy",
+            "text": "Income, Expenses and Net Income on Kita belong to the city or municipal government, not to private businesses. Income includes the government's share of national taxes, so it is not the town's GDP or business sales. A rise is not automatically an improvement, and Kita does not score or rate towns. To see how a town's government finances changed, compare its fiscal years on the Economy page.",
+            "asks": [
+                "How would you rate Tuguegarao?",
+                "Is Tuguegarao rich?",
+                "Which town has the best economy?",
+                "Is my town doing well?",
+                "What is the GDP of Tuguegarao?"
+            ],
+            "page": "public.economic-performance",
+            "based_on": "docs/engineering/metrics.md"
+        },
+        {
+            "id": "guide-start-a-business",
+            "title": "Starting a Business",
+            "text": "A start-a-business guide with permit steps from official sources is coming to Kita. Until it is published, Kita does not list permit requirements, fees or processing times, because each one must come from an official source that a team member has checked.",
+            "asks": [
+                "How do I get a business permit?",
+                "How do I start a business in Tuguegarao?",
+                "What are the requirements for a mayor's permit?",
+                "How much is a business permit?",
+                "Where do I register my business?"
+            ],
+            "page": "home",
+            "based_on": "docs/product/kita-abstract.md"
+        }
+    ]
+}

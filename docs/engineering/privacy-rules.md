@@ -123,6 +123,15 @@ Drafts, submitted and returned registry records never reach a public route, and 
 - Enforce: public queries filter `record_status = 'approved'`; the metric SQL does the same.
 - Test: a draft, a submitted and a returned record are absent from the public list and return 404 on their public profile.
 
+### P16. Ask Kita sends public text only
+
+Ask Kita (D52) sends Groq the visitor's question, the last answered turns from the same browser, public knowledge text and verified government figures. A spoken question sends Groq the recording, once. Read Aloud sends Groq the server's own answer text, in parts, and the audio is cached with the answer. Upstash receives the knowledge entries and the question.
+
+- Never sent: business records, sales, owner or contact fields, wishes, Staff or account data. Questions about a single business's sales, owner or contacts get a fixed refusal with no model call (`cagayan.ask.refuse_patterns`).
+- Never stored: questions, answers and recordings, except what a visitor sends with Helpful or Not Helpful. That log (`answer_feedback`) keeps the question, the answer, the vote, an optional note and the anonymous browser hash of P12, never a network address. Only Admin and Super Admin can read it.
+- The box says "Do not share personal details." under the question field.
+- Test: a business record and a wish are seeded and absent from every request to Upstash and Groq; the feedback row holds no address; the log is closed to Staff and visitors.
+
 ## The guard
 
 One service applies P2 through P7. Everything that shows a sales figure calls it.

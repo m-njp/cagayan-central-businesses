@@ -106,7 +106,7 @@ These are left out on purpose, and each has a reason the team can give if a judg
 - **Unregistered businesses.** The dashboard covers registered businesses only, and says so on screen.
 - **Black-box forecasts.** The outlook uses methods that can be explained in one sentence and tested against past years. A model that scores each business's chance of renewing comes after real data is available.
 - **Other municipalities.** The structure is ready for them; their data comes later.
-- **An AI assistant.** Asking the map questions in Filipino or Ilocano is a later addition, not part of the core.
+- **An AI assistant.** Brought into scope "26-12-06" as Ask Kita (D52): public questions in English, Filipino or Taglish about Kita's pages and verified government finances, typed or spoken, answered from Kita's own content with sources. It never answers about a single business. Ilocano is not tested.
 
 ## Data plan
 

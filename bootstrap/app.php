@@ -42,8 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             $status = $response->getStatusCode();
-            // The public API always answers in JSON (D51), even to a browser address bar.
+            // The public API always answers in JSON (D51), even to a browser address bar. Ask Kita's audio parts answer
+            // with the bare status, which the box reads as "use the browser voice".
             if (in_array($status, [403, 404, 419, 429, 500, 503], true) && ! $request->is('api/*')
+                && ! $request->routeIs('public.spoken-answers.show')
                 && (! $request->expectsJson() || $request->header('X-Inertia'))) {
                 $retryAfter = $status === 429 ? $response->headers->get('Retry-After') : null;
                 $retryAt = $retryAfter === null ? null : (ctype_digit($retryAfter)

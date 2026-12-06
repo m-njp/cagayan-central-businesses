@@ -44,7 +44,7 @@ Route::middleware(['auth', 'can:capitol'])
 - Constrain every id parameter to its format (`->whereUuid('business')` for a `public_id`, `->whereNumber('wish')` for a number), so a malformed id answers 404 instead of a database error. `ErrorRecoveryTest` fails for a `public_id` binding without one.
 - Use resource method names: `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`. A controller with one job uses `__invoke`.
 - Filters live in the query string (`?year=2026&type=pharmacy`), so a refresh, the back button, and a shared link all show the same screen. This does not require a server request per selection: loaded-data sorts, filters, views and cached map selections use local Inertia history. Queries return bounded public datasets with finished metrics; fetch only missing data. See frontend.md, "Local Selection Contract".
-- After any `POST`, `PUT`, `PATCH`, or `DELETE`, redirect. Never render a page from a write. Show the result with a toast: `Inertia::flash('toast', ['type' => 'success', 'message' => __('Wish recorded.')])`.
+- After any `POST`, `PUT`, `PATCH`, or `DELETE`, redirect. Never render a page from a write. Use `FlashToast::send(['type' => 'success', 'message' => __('Wish recorded.')])` for feedback. It assigns the event ID before passing the message to Inertia flash.
 
 ### Clean URLs
 
@@ -266,8 +266,22 @@ Route::post('wishes', [WishController::class, 'store'])->middleware('throttle:wi
 | Login | `admin.login_per_minute` per email and IP, `admin.login_per_hour_per_ip` per IP, `admin.login_per_hour_per_account` per account (lockout) | `FortifyServiceProvider` |
 | Wish form and edits (P3) | `wishes.per_hour_per_ip` per IP, per hour. The 3 day cooldown and weekly edit limit are separate rules in `WishAllowance` (privacy-rules.md, P12) | `AppServiceProvider` |
 | CSV and PDF exports (C14) | per user, per minute | add with the feature |
+| Ask Kita questions, transcriptions, voice and feedback (D52) | `ask.requests_per_minute` per IP for questions and, in its own bucket, transcriptions; `ask.speech_per_minute` for voice parts; `ask.feedback_per_minute` for votes. Every Groq call also counts in `ask.daily_cap` (`AskDailyCap`) | `AppServiceProvider` |
 
 Limits live in `AppServiceProvider` (or `FortifyServiceProvider` for login), named, and applied with `throttle:<name>`. The limiter key may use the IP. That is held briefly in the cache, never written to a table.
+
+## Ask Kita
+
+The public question box (D52) follows the usual flow with JSON instead of a page, because the box lives in a dialog:
+
+```
+POST /answers         AskQuestionRequest -> AnswerQuestion -> AskAnswer (JSON)
+POST /transcriptions  StoreTranscriptionRequest -> TranscribeQuestion -> AskTranscript (JSON)
+GET  /spoken-answers/{id}/{part}  SpeakAnswer -> WAV audio
+POST /answer-feedback StoreAnswerFeedbackRequest -> RecordAnswerFeedback -> 204
+```
+
+`AnswerQuestion` refuses private questions with no model call, reads the cache, finds knowledge (`UpstashVector`, or word matching through `AskKnowledge`), reads figures (`AskFigureIntent`, then `AskFinanceContextQuery` over `stats_finance_year`), makes one `GroqChat` call, checks every number against what it sent, and lists the sources the answer quotes. `TranscribeQuestion` sends one recording to `GroqSpeech` and stores nothing. Each answer carries an `AskVoice` from `SpokenAnswers`: the text in words a listener expects ("1.47 billion pesos", "fiscal year 2024"), cut into parts Orpheus takes, registered in the cache under a hash id so the audio route voices only text the server wrote. `SpeakAnswer` voices one part through `GroqSpeech` and caches the WAV with the answer; its errors are bare statuses, not the error page. All three take from `AskDailyCap`. `RefreshFinanceMetrics` and `ask:index` clear the answer cache.
 
 ## Errors and logs
 

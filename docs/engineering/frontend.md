@@ -215,6 +215,18 @@ async function downloadBrief(brief: BarangayBrief) {
 
 The exact words are in `privacy-rules.md`, "Words on screen".
 
+## Ask Kita "26-12-06"
+
+`components/ask-kita/` holds the launcher, the chat dialog, the thread pieces (`ask-kita-turn.tsx`), the Talk With Kita view (`talk-with-kita.tsx`) and the voice orb canvas (`voice-orb.tsx`). View rules that need no browser live in `lib/ask-kita.ts`, `lib/voice-orb.ts` and `lib/spring.ts` with Node tests. Hooks:
+
+- `use-ask-kita.ts`: the conversation in `sessionStorage`, one question in flight, every failure turned into a reply with Try Again. `ask(question, {spoken, replaceId})` resolves with the new turn, reading refs so the Talk loop never sends an old history; `spoken` asks the server for a two-sentence answer.
+- `use-spring.ts`: a damped spring that writes each frame straight to an element, so React does not render per frame. Reduced motion jumps to the end.
+- `use-voice-recorder.ts`: MediaRecorder plus a Web Audio level meter that stops after `silenceSeconds` of quiet once speech was heard, a tap or the limit, then posts to `public.transcriptions.store`. `cancel()` drops a recording without an error. Hidden where the browser cannot record or the page is not on HTTPS.
+- `use-talk.ts`: the Talk With Kita loop (listen, write down, ask with `spoken`, speak, listen again) and the orb's level. `start()` runs from the tap so the browser allows Kita's voice later.
+- `use-speech.ts`: fetches every part of an answer from `public.spoken-answers.show` at once and plays them in order through one audio element, unlocked by the Talk tap, at `speechRate` with the pitch kept, routed through an analyser for the orb. The browser's `speechSynthesis` reads replies with no server voice and every part from the first that fails, from the same server parts (`spokenParts`). Audio is the one place the box uses `fetch`, with the Wayfinder URL, because Inertia's client reads text.
+
+The box calls JSON routes with Inertia's `http` client (it sends the XSRF token), never Axios or fetch to a typed path.
+
 ## Files and names
 
 ### Shared Workspace Navigation and Forms

@@ -1,3 +1,4 @@
+import type { AskKitaSettings } from '@/lib/ask-kita';
 import type { Auth, DemoLoginOption } from '@/types/auth';
 
 declare module '@inertiajs/core' {
@@ -6,6 +7,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             simulated: boolean;
+            askKita?: AskKitaSettings | null;
             demoLogins?: DemoLoginOption[];
             [key: string]: unknown;
         };

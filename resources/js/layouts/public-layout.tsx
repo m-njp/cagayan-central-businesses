@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AppBottomBar } from '@/components/app-bottom-bar';
+import { AskKitaLauncher } from '@/components/ask-kita/ask-kita-launcher';
 import { AppearanceToggle } from '@/components/appearance-toggle';
 import { KitaLogo } from '@/components/kita-logo';
 import { isCurrentSection } from '@/lib/navigation';
@@ -144,6 +145,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                 </div>
             </footer>
             <AppBottomBar items={items} />
+            {props.askKita && <AskKitaLauncher settings={props.askKita} />}
         </div>
     );
 }

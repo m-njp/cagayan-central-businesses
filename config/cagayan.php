@@ -310,6 +310,93 @@ return [
     */
     'data_entry' => ['review_per_page' => 10],
 
+    /*
+    | Ask Kita question box (plan 26-12-06). Knowledge entries live in resources/content/ask and the
+    | Government Finances Guide; `ask:index` copies them into this environment's Upstash namespace.
+    | Search keeps the top_k closest entries scoring at least similarity_min (0 to 1, higher is closer) and within
+    | similarity_window of the best match.
+    */
+    'ask' => [
+        // Off switch for the public box. The daily cap stays under Groq's free 1,000 requests a day for gpt-oss-120b,
+        // whose 8,000 tokens a minute is the tighter limit (checked on the account 26-12-06).
+        'enabled' => (bool) env('ASK_ENABLED', true),
+        'question_max' => 300,
+        // Long enough for the plain-figures fallback, which lists every figure the question named.
+        'answer_max' => 4000,
+        'feedback_note_max' => 300,
+        'feedback_per_minute' => 10,
+        'history_turns' => 2,
+        'requests_per_minute' => 6,
+        'daily_cap' => 900,
+        'cache_minutes' => 720,
+        'chat_model' => env('ASK_CHAT_MODEL', 'openai/gpt-oss-120b'),
+        // Voice (26-12-06): the browser records, Groq Whisper writes it down, and the audio is never stored. A recording
+        // stops after silence_seconds of quiet (owner: 2 seconds), a tap, or record_max_seconds. Each transcription counts
+        // in daily_cap. Turbo is the faster Whisper, so a spoken turn is answered sooner.
+        'transcription_model' => env('ASK_TRANSCRIPTION_MODEL', 'whisper-large-v3-turbo'),
+        'transcription_prompt' => 'Kita, Cagayan, Tuguegarao City, Peñablanca, Lal-Lo, Sto. Niño, COA, Income, Expenses, Net Income, barangay, negosyo.',
+        'record_max_seconds' => 30,
+        'silence_seconds' => 2,
+        'audio_max_kb' => 2048,
+        // Kita's voice (26-12-06): Groq Orpheus reads answers in one of its six English voices. Orpheus takes 200
+        // characters a request, so an answer goes in parts, each counted in daily_cap and cached with the answer. The first
+        // part is short so the first sound comes sooner. A blank ASK_SPEECH_VOICE, a reply longer than speech_parts_max
+        // parts, or any failure leaves it to the browser voice. The browser plays Kita's voice at speech_rate, keeping
+        // the pitch, because Orpheus speaks slowly and has no speed setting.
+        'speech_model' => env('ASK_SPEECH_MODEL', 'canopylabs/orpheus-v1-english'),
+        'speech_voice' => env('ASK_SPEECH_VOICE', 'autumn'),
+        'speech_part_max' => 200,
+        'speech_first_part_max' => 90,
+        'speech_rate' => 1.15,
+        'speech_parts_max' => 8,
+        'speech_per_minute' => 30,
+        // gpt-oss thinks before it answers, and its thinking counts against the token limit.
+        'reasoning_effort' => 'low',
+        'max_completion_tokens' => 700,
+        'temperature' => 0.3,
+        // Links under an answer: one per entry, and one COA report per town and year.
+        'sources_max' => 8,
+        // Answered with a fixed reply and no model call: attempts to override the instructions, and questions about a
+        // single business's sales, owner or contacts, which Kita never discloses (privacy-rules.md, P1 and P8).
+        'refuse_patterns' => [
+            'instructions' => '/\b(ignore|forget|disregard)\b.{0,30}\b(instruction|instructions|rules|prompt|above|previous)\b|\b(pretend|roleplay|role-play|jailbreak)\b|\bsystem prompt\b/i',
+            'private' => '/\b(sales|earnings|income|revenue|kita|benta)\b.{0,40}\b(of|ng)\b.{0,40}\b(store|shop|business|negosyo|restaurant|company|tindahan)\b|\b(owner|may-?ari|contact number|phone number|tin)\b.{0,30}\b(of|ng)\b/i',
+        ],
+        'knowledge_path' => 'content/ask',
+        'namespace' => env('ASK_NAMESPACE') ?: env('APP_ENV', 'local'),
+        'top_k' => 6,
+        'similarity_min' => 0.6,
+        // Hosted embedding scores bunch together, so only entries this close to the best match are kept (checked 26-12-06).
+        'similarity_window' => 0.06,
+        'upsert_batch' => 50,
+        'range_page' => 500,
+        'timeout_seconds' => 20,
+        // Figures for a question (metrics.md M19, M26, M27, M35): words that name a finance line, the lines read when a
+        // town is named without one, and how many published years to read when no year is named. A single named year
+        // also reads the years after it, so a decline is answered together with what followed.
+        'figure_lines' => [
+            'performance.surplus' => ['net income', 'surplus', 'deficit', 'profit', 'loss', 'netong kita'],
+            // Kita is also the app's name, so a bare "kita" is the app; only Filipino income phrasing reads Income.
+            'performance.revenue' => ['income', 'revenue', 'revenues', 'earnings', 'earned', 'kinita', 'kita ng', 'kita nang', 'ang kita', 'mga kita', 'kita sa'],
+            'performance.expenses' => ['expense', 'expenses', 'expenditure', 'expenditures', 'spending', 'spent', 'gastos', 'gastusin'],
+            'position.assets' => ['asset', 'assets', 'ari-arian'],
+            'position.liabilities' => ['liability', 'liabilities', 'debt', 'debts', 'utang'],
+            'position.equity' => ['equity'],
+            'budget.appropriations_current' => ['appropriation', 'appropriations', 'budget'],
+            'budget.allotments_current' => ['allotment', 'allotments'],
+            'budget.obligations_current' => ['obligation', 'obligations'],
+        ],
+        'figure_default_lines' => ['performance.revenue', 'performance.expenses', 'performance.surplus'],
+        'province_words' => ['cagayan', 'province', 'provincial', 'probinsya', 'lalawigan', 'all towns', 'every town'],
+        'ranking_words' => ['highest', 'lowest', 'top', 'rank', 'ranking', 'biggest', 'largest', 'smallest', 'most', 'least', 'pinakamataas', 'pinakamababa'],
+        // A town named with one of these words and no finance line asks about something else, such as a permit.
+        'non_figure_words' => ['permit', 'permits', 'license', 'licence', 'register', 'registration', 'requirement', 'requirements', 'apply', 'clearance', 'dti', 'bir', 'map', 'page'],
+        // A question with no figure words of its own reads the previous question's figures only when it points back.
+        'follow_up_words' => ['it', 'its', 'that', 'those', 'they', 'them', 'there', 'why', 'how about', 'what about', 'compared', 'ito', 'iyan', 'yan', 'bakit', 'paano naman'],
+        'default_years' => 5,
+        'follow_years' => 2,
+    ],
+
     'finances' => [
         'source_province' => 'Cagayan',
         // The 2014 reports also print comparative figures for 2013.

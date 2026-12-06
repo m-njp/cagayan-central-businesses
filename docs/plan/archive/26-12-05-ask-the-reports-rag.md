@@ -2,7 +2,7 @@
 title: "Ask the Reports (Retrieval Answers on Laravel Cloud)"
 created: "26-12-05"
 updated: "26-12-06"
-status: proposed
+status: superseded
 branch: "Not created yet. Cut from staging as feat/ask-reports when approved."
 base: staging
 predecessor: null
@@ -75,6 +75,7 @@ Slice 3: ask
 | Date | Change | Reason / Reference |
 | :- | :- | :- |
 | "26-12-05" | Draft created | Owner asked whether retrieval answers work on Laravel Cloud and how the vector table is filled. |
+| "26-12-06" | Superseded by [Ask Kita Question Box](../active/26-12-06-ask-kita.md). Slice 1 (pgvector in the database image) stays; nothing else was built. | Owner chose a public FAQ and figures box, with Upstash Vector holding a copy of repository JSON. |
 | "26-12-06" | Slice 1 done ahead of approval: `docker/db/Dockerfile` adds pgvector 0.8.6 to `postgis/postgis:17-3.5` (from apt-archive.postgresql.org, since the image is Debian 11), CI installs it into the service container, the test database creates it, doctor checks it. Slice 0 commands added to `deployment.md`. | Owner asked to update the Postgres container for the RAG plan alongside the first Cloud deploy. Image build and a vector similarity query verified locally. |
 
 ## Verification and Handoff
