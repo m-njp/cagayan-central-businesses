@@ -25,7 +25,7 @@ Before a long run, state the scope and why a smaller selection is insufficient. 
 | Finance review diagnostics | `FinanceReviewEvidenceTest` and the directly affected review cases | Review/sign-off authorization or publication rules changed |
 | Pure frontend helper | Its existing `composer test:*` command, such as `test:analytics` or `test:sources` | Shared serialization, navigation or page behavior changed |
 | React, CSS or Vite | Relevant frontend tests, plus mandatory `npm run check`, `npm run types:check`, `npm run build` | Shared layout, routing, privacy or backend prop contracts changed |
-| Python COA intake or parser module | Its pytest file or named case through the Composer command below | Common readers, number matching, cross-report checks or parser output changed |
+| Python COA parser module | Its pytest file or named case through the Composer command below | Common readers, number matching, cross-report checks or parser output changed |
 | Migration, shared test infrastructure, dependencies or broad feature integration | Affected groups first, then full CI at the integration checkpoint | Follow-up application edits invalidate that checkpoint |
 
 Use one path argument with `php artisan test`. Use `--filter` for one behavior or a related selection. Examples, run individually:
@@ -36,7 +36,7 @@ php artisan test --parallel --filter=FinanceReviewEvidenceTest
 php artisan test --parallel --filter=FinanceSourceTest
 composer test:analytics
 composer test:sources
-composer data:finances:test -- tests/test_intake.py -n 0
+composer data:finances:test -- tests/test_upload.py -n 0
 ```
 
 `-n 0` avoids starting every pytest worker for a small selection. A full parser run retains its parallel default. `composer test:fast` runs **all Pest tests**; its name does not make it a targeted command. `composer ci:check` is the aggregate integration gate and does not replace selecting tests while working.

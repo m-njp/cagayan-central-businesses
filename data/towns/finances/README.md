@@ -57,7 +57,7 @@ See the [extraction plan](../../../docs/plan/archive/26-11-12-historical-finance
 | `lines.csv` | The line catalog: code, label, group, source, whether it is displayed, and the source-label aliases the parser matches | People. Change it with a metric definition change |
 | `documents.csv` | One row per town, fiscal year, and document kind: `available` with its file, URL, and SHA-256, or `not_published` when COA had no report on the date checked | Parser |
 | `extracted/<year>.csv` | Every stored figure read from the reports and workbooks for that year, including the prior-year column | Parser |
-| `issues/<year>.csv` | Every failed check, unreadable header, or missing line, with severity | Parser |
+| `issues/<year>.csv` | Every failed check, unreadable header, or missing line, with severity and family. Since 1.8.0 arithmetic, restatement, budget and blank-cell findings also carry `printed`, `expected` and `difference` (printed less expected) | Parser |
 | `reviews.csv` | Sign-offs of parsed figures: the report, line, year, basis, the value signed off, `verified` or `rejected`, the date, a note | `php artisan finances:export` |
 | `manual-figures.csv` | Figures entered by hand in the Capitol, with their status | `php artisan finances:export` |
 
@@ -128,7 +128,7 @@ composer data:finances:test
 composer data:finances:extract
 ```
 
-The first run creates `tools/coa/.venv` and installs the pinned `tools/coa/requirements.txt`. The tests read the committed PDFs. Their expected values were read from the PDFs by hand, and they include the four 2024 pairs verified against COA workbooks (`../verified-finances-2024.md`) and every cell of the six Tuguegarao City highlights tables (`tools/coa/tests/test_tuguegarao.py`).
+The first run creates `tools/coa/.venv` and installs the pinned `tools/coa/requirements-dev.txt` (`cli.py` does this itself). The tests read the committed PDFs. Their expected values were read from the PDFs by hand, and they include the four 2024 pairs verified against COA workbooks (`../verified-finances-2024.md`) and every cell of the six Tuguegarao City highlights tables (`tools/coa/tests/test_tuguegarao.py`).
 
 Python in `tools/coa/` names variables, parameters, fields and functions in camelCase (user rule, 26-10-29). Constants stay UPPER_CASE, and CSV column names stay snake_case because the PHP import reads them.
 

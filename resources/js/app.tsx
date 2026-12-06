@@ -1,7 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { ComponentType } from 'react';
-import { Toaster } from '@/components/ui/sonner';
+import { ToastStack } from '@/components/ui/toast-stack';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import PublicLayout from '@/layouts/public-layout';
@@ -18,18 +18,19 @@ void createInertiaApp({
         return page.default;
     },
     title: (title) => (title ? `${title} - ${appName}` : appName),
+    // A printout is printed on its own, without the workspace sidebar and header.
     layout: (name) =>
         name.startsWith('public/')
             ? PublicLayout
-            : name.startsWith('capitol/')
+            : name.startsWith('capitol/') && !name.endsWith('/printout/index')
               ? CapitolLayout
               : null,
     strictMode: true,
-    withApp(app) {
+    withApp(app, { page }) {
         return (
             <TooltipProvider delayDuration={0}>
                 {app}
-                <Toaster />
+                <ToastStack initialPage={page} />
             </TooltipProvider>
         );
     },

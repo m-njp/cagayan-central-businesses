@@ -11,6 +11,7 @@ use App\Models\Municipality;
 use App\Queries\FinanceReportQuery;
 use App\Queries\FinanceReviewListQuery;
 use App\Queries\FinanceUploadQuery;
+use App\Services\FlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,7 +49,7 @@ final class FinanceReviewController extends Controller
         if ($result['skipped'] > 0) {
             $message .= sprintf(' %d you entered %s for another reviewer.', $result['skipped'], $result['skipped'] === 1 ? 'needs' : 'need');
         }
-        Inertia::flash('toast', ['type' => $result['skipped'] > 0 ? 'warning' : 'success', 'message' => $message]);
+        FlashToast::send(['type' => $result['skipped'] > 0 ? 'warning' : 'success', 'message' => $message]);
 
         return to_route('capitol.finances.show', ['town' => $town->psgc_code, 'year' => $request->reportYear()]);
     }

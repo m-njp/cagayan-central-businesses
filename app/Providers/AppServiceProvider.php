@@ -83,6 +83,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('wishes', fn (Request $request) => Limit::perHour((int) config('cagayan.wishes.per_hour_per_ip'))->by((string) $request->ip()));
+        RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute((int) config('cagayan.api.requests_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('finance-sources', fn (Request $request) => Limit::perMinute((int) config('cagayan.finances.source_requests_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('finance-archives', fn (Request $request) => Limit::perMinute((int) config('cagayan.finances.source_archive_requests_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('registry-documents', fn (Request $request) => Limit::perMinute((int) config('cagayan.registry.document_requests_per_minute'))->by((string) $request->user()?->getAuthIdentifier()));

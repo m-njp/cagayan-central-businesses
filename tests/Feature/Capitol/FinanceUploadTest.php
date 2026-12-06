@@ -32,7 +32,7 @@ function uploadReport(User $user, Municipality $town, string $contents = '%PDF-1
     ]);
 }
 
-/** What `python -m coa.intake` prints for one Executive Summary. */
+/** What `cli.py upload` prints for one Executive Summary. */
 function intakeOutput(string $value = '99846291.10'): string
 {
     return json_encode(['type' => 'result', 'result' => ['parser_version' => '1.1.0', 'issues' => [], 'figures' => [[
@@ -110,7 +110,7 @@ it('reads one uploaded report into pending figures the uploader cannot sign off'
         ->and($figure->inputs)->toHaveCount(2)
         ->and($figure->document->file)->toBe($upload->path)
         ->and($figure->document->sha256)->toBe($upload->sha256);
-    Process::assertRan(fn ($process) => in_array('coa.intake', $process->command, true) && in_array('2025', $process->command, true));
+    Process::assertRan(fn ($process) => array_slice($process->command, 2, 2) === ['cli.py', 'upload'] && in_array('2025', $process->command, true));
 
     $this->actingAs($uploader)->post(route('capitol.finances.reviews.store', ['town' => $this->town->psgc_code, 'year' => 2025]), [
         'decision' => 'verified', 'figures' => [$figure->public_id],

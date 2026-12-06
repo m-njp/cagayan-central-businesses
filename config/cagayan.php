@@ -296,6 +296,15 @@ return [
     'categories' => ['colors' => 10, 'max_types' => 300, 'page_size' => 10],
 
     /*
+    | Public read-only API v1 (D51): approved businesses only, public fields only,
+    | no keys. Rows per page and requests per minute per network address.
+    */
+    'api' => [
+        'per_page' => 50,
+        'requests_per_minute' => 60,
+    ],
+
+    /*
     | Finance ledger entry and review (D35, metrics.md M19 to M27). Fiscal years
     | the forms accept, the largest peso amount, and the note length.
     */
@@ -315,7 +324,7 @@ return [
         'writes_per_minute' => 20,
         'note_max' => 500,
         'location_max' => 255,
-        // Reports uploaded on Capitol Finances (26-11-03). One file is read at a time by tools/coa (coa.intake) on the
+        // Reports uploaded on Capitol Finances (26-11-03). One file is read at a time by tools/coa (`cli.py upload`) on the
         // queue, never the repository-wide extraction. Only an Executive Summary PDF is read (D49).
         'uploads' => [
             'file_max_kb' => 30720,

@@ -13,6 +13,8 @@ final readonly class ReportDifferenceItem
         public ?string $line,
         public ?int $fiscalYear,
         public string $message,
+        /** Printed less expected, a decimal string, for findings that compare two amounts. */
+        public ?string $difference,
         public ?string $sourceUrl,
     ) {}
 }

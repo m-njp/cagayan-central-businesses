@@ -72,7 +72,9 @@ it('keeps audit records append only at the database boundary', function () {
 it('updates a unicode display name and private birthday without exposing the birth date in shared props', function () {
     $user = User::factory()->create();
     $this->actingAs($user)->patch(route('capitol.profile.update'), ['display_name' => 'Niño O’Connor', 'birthday_month' => 2, 'birthday_day' => 29])
-        ->assertRedirect(route('capitol.profile.show'));
+        ->assertRedirect(route('capitol.profile.show'))
+        ->assertInertiaFlash('toast.type', 'success')->assertInertiaFlash('toast.message', 'Profile updated.')
+        ->assertInertiaFlash('toast.id');
     expect($user->fresh()->name)->toBe('Niño O’Connor')->and($user->fresh()->birthday_day)->toBe(29);
     $this->assertDatabaseHas('activity_logs', ['actor_id' => $user->id, 'event' => 'profile_updated']);
     $this->get(route('capitol.dashboard'))->assertInertia(fn (Assert $page) => $page->missing('workspace.birthdayDay')->missing('workspace.email'));
@@ -107,7 +109,8 @@ it('uses an explicit console command to grant super admin and records the change
 
 it('keeps profile validation feedback on its own page without a Referer header', function () {
     $this->actingAs(User::factory()->create())->patch(route('capitol.profile.update'), ['display_name' => '<invalid>'])
-        ->assertRedirect(route('capitol.profile.show'))->assertSessionHasErrors('display_name');
+        ->assertRedirect(route('capitol.profile.show'))->assertSessionHasErrors('display_name')
+        ->assertInertiaFlashMissing('toast');
 });
 
 it('loads the selected towns real census barangays without business or wish data', function () {

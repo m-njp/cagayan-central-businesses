@@ -72,12 +72,34 @@ export function visibleBusinesses(
     rows: PublicBusinessRow[],
     view: BusinessView,
 ): PublicBusinessRow[] {
-    const term = view.q.trim().toLocaleLowerCase();
     return rows.filter(
         (row) =>
-            (!term || row.name.toLocaleLowerCase().includes(term)) &&
+            matchesBusinessName(row, view.q) &&
             (!view.barangay || row.barangay === view.barangay) &&
             (!view.category || row.category === view.category) &&
             (!view.bir || row.bir),
     );
+}
+
+export function matchesBusinessName(
+    row: PublicBusinessRow,
+    query: string,
+): boolean {
+    return row.name
+        .toLocaleLowerCase()
+        .includes(query.trim().toLocaleLowerCase());
+}
+
+export function businessEmptyState(
+    rows: PublicBusinessRow[],
+    view: BusinessView,
+): 'unavailable' | 'name-miss' | 'filtered' {
+    if (rows.length === 0) return 'unavailable';
+    if (
+        view.q.trim() &&
+        !rows.some((row) => matchesBusinessName(row, view.q))
+    ) {
+        return 'name-miss';
+    }
+    return 'filtered';
 }

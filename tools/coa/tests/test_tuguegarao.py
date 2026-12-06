@@ -9,12 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from coa import summary
-from coa.lines import load
-from coa.summary import Figure, Result, confirmDigits, parseSummary, parseText, readLines
+from parsing import reader
+from parsing.table import loadCatalog
+from parsing.report import confirmDigits
+from parsing.report import readExecutiveSummary
+from parsing.models import Figure, ParseResult
+from parsing.table import readHighlights
 
 ROOT = Path(__file__).resolve().parents[3]
-LINES, ALIASES = load(ROOT / "data" / "towns" / "finances" / "lines.csv")
+LINES, ALIASES = loadCatalog(ROOT / "data" / "towns" / "finances" / "lines.csv")
+
+
+def readLines(path, engine):
+    return reader.textLines(reader.readPages(path, engine))
+
 
 TABLES = {
     2020: {
@@ -104,13 +112,13 @@ def pdfPath(year: int) -> Path:
     return ROOT / "data" / "towns" / "executive-summaries" / str(year) / "Tuguegarao-City" / f"Tuguegarao-City-Executive-Summary-{year}.pdf"
 
 
-def cells(result: Result, year: int) -> dict[tuple[str, str], Decimal | None]:
-    readValues = {(figure.code, figure.fiscalYear): figure.value for figure in result.figures}
+def cells(result: ParseResult, year: int) -> dict[tuple[str, str], Decimal | None]:
+    readValues = {(figure.lineCode, figure.fiscalYear): figure.value for figure in result.figures}
     found = {}
     for code in TABLES[year]:
         found[(code, "current")] = readValues.get((code, year))
         found[(code, "prior")] = readValues.get((code, year - 1))
-        found[(code, "change")] = result.changes.get(code)
+        found[(code, "change")] = result.printedChanges.get(code)
     return found
 
 
@@ -124,44 +132,44 @@ def expectedCells(year: int) -> dict[tuple[str, str], Decimal | None]:
 
 @pytest.mark.parametrize("year", TABLES)
 def testReadsEveryCellOfTheHighlightsTable(year):
-    result = parseSummary(pdfPath(year), year, LINES, ALIASES)
+    result = readExecutiveSummary(pdfPath(year), year, LINES, ALIASES)
 
     assert cells(result, year) == expectedCells(year)
-    assert [issue for issue in result.issues if issue.severity in ("error", "warning")] == []
+    assert [issue for issue in result.findings if issue.severity in ("error", "warning")] == []
 
 
 @pytest.mark.parametrize("year", TABLES)
 def testBothPdfEnginesReadTheSameFigures(year):
-    readings = [parseText(readLines(pdfPath(year), engine), year, LINES, ALIASES) for engine in summary.ENGINES]
+    readings = [readHighlights(readLines(pdfPath(year), engine), year, LINES, ALIASES) for engine in reader.ENGINES]
 
     assert cells(readings[0], year) == cells(readings[1], year) == expectedCells(year)
 
 
 @pytest.mark.parametrize("year", [2021, 2022])
 def testAppropriationsWrappedOntoTwoLinesAreCurrentNotUnspecified(year):
-    variants = {figure.variant for figure in parseSummary(pdfPath(year), year, LINES, ALIASES).figures if figure.code == "budget.appropriations_current"}
+    variants = {figure.variant for figure in readExecutiveSummary(pdfPath(year), year, LINES, ALIASES).figures if figure.lineCode == "budget.appropriations_current"}
 
     assert variants == {None}
 
 
 def testFallsBackToPdfiumWhenPdfplumberFails(monkeypatch):
-    original = summary.readPages
+    original = reader.readPages
 
     def brokenPdfplumber(path, engine):
         if engine == "pdfplumber":
             raise OSError("simulated unreadable file")
         return original(path, engine)
 
-    monkeypatch.setattr(summary, "readPages", brokenPdfplumber)
-    result = parseSummary(pdfPath(2025), 2025, LINES, ALIASES)
+    monkeypatch.setattr(reader, "readPages", brokenPdfplumber)
+    result = readExecutiveSummary(pdfPath(2025), 2025, LINES, ALIASES)
 
     assert cells(result, 2025) == expectedCells(2025)
-    assert {issue.kind for issue in result.issues} >= {"engine_failed", "read_with_fallback_engine"}
+    assert {issue.kind for issue in result.findings} >= {"engine_failed", "read_with_fallback_engine"}
 
 
 def testFlagsAValueThatTheOtherEngineDoesNotSeeOnThePage():
     misread = Figure("performance.revenue", 2025, Decimal("1679019437.60"), None, "Income", 2)
 
-    issues = confirmDigits(Result([misread], [], {}), pdfPath(2025), "pdfium").issues
+    issues = confirmDigits(ParseResult([misread], [], {}), pdfPath(2025), "pdfium").findings
 
     assert [(issue.severity, issue.kind) for issue in issues] == [("error", "engine_disagreement")]

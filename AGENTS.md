@@ -6,7 +6,7 @@ MVP: Tuguegarao City's 49 barangays. Real boundaries, population and COA finance
 
 ## Stack
 
-Laravel 13 (PHP 8.3), Inertia 3, React 19 with TypeScript, Vite 8 (through vite-plus, `vp`), Tailwind CSS 4, shadcn/ui on Radix, Fortify for login, Wayfinder for typed routes, PostgreSQL 17 with PostGIS 3.5 in Docker, Pest 4. There is no separate API: controllers render React pages through Inertia.
+Laravel 13 (PHP 8.3), Inertia 3, React 19 with TypeScript, Vite 8 (through vite-plus, `vp`), Tailwind CSS 4, shadcn/ui on Radix, Fortify for login, Wayfinder for typed routes, PostgreSQL 17 with PostGIS 3.5 in Docker, Pest 4. Controllers render React pages through Inertia. The one JSON API is the public read-only `/api/v1` with no keys (decisions.md, D51).
 
 ## Start every session like this
 
@@ -61,6 +61,7 @@ Details and examples: `docs/engineering/architecture.md` (back end) and `docs/en
 - **Trace before deleting.** Check actual consumers, including Laravel conventions, registrations, dynamic imports, build entries, and published asset paths. A text search can locate candidates.
 - **Comments only when the reason is not obvious from the code.** One short line, saying why, not what. No commented-out code. PHPDoc only where PHPStan needs types (array shapes, generics).
 - **Python in `tools/` uses camelCase** for variables, parameters, fields and functions (user rule, 26-10-29). Constants stay UPPER_CASE; CSV column names stay snake_case.
+- **Python layout (26-12-03):** `tools/coa/cli.py` is the only entry point; never add `__main__.py` or `if __name__` blocks elsewhere. Module names are one lowercase word naming the job. Classes are PascalCase. snake_case appears only in CSV and JSON keys, written at the boundary (`findingRow()`, `figureJson()`). Return a dataclass, never a positional tuple, across a function boundary. A finding comes from `finding(kind, ...)`, so its severity and family come from the catalogue in `parsing/models.py`. Run `composer data:finances:lint` after editing.
 - **Follow sibling files** for naming and structure. Use `php artisan make:*` with `--no-interaction` to create files.
 - **Login remains Fortify for the prototype. The approved workspace profile is separate from the removed starter settings.** The rest of the starter kit was removed (decisions.md, O8). Do not add public registration or new identity providers without a decision. Future Microsoft/Google sign-in must identify existing local users without granting roles.
 - **No new packages** without asking. A new package needs a line in `docs/engineering/decisions.md`.

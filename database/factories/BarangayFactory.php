@@ -20,7 +20,8 @@ class BarangayFactory extends Factory
     {
         return [
             'municipality_id' => Municipality::factory(),
-            'psgc_code' => '0201529'.fake()->unique()->numerify('###'),
+            // 500 to 999: Tuguegarao's real barangays are 001 to 049, which tests create by code.
+            'psgc_code' => '0201529'.fake()->unique()->numberBetween(500, 999),
             'name' => fake()->unique()->streetName(),
             'urban_rural' => null,
             'population' => null,

@@ -1,6 +1,6 @@
 import { SimulatedLabel } from '@/components/privacy/simulated-label';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BirMark, MilestoneMark } from '@/components/business-badges';
 import { CategoryIcon } from '@/components/category-icon';
 import { LazyBusinessMap } from '@/components/map/lazy-business-map';
@@ -19,6 +19,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { pageSearchParams } from '@/lib/navigation';
 import {
     businessQuery,
+    businessEmptyState,
     PAGE_SIZE,
     parseBusinessView,
     visibleBusinesses,
@@ -54,7 +55,8 @@ export default function PublicBusinesses({
     const [search, setSearch] = useState(view.q);
     const [highlight, setHighlight] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState<string | null>(null);
+    const pendingTown = useRef<string | null>(null);
     const categories = Object.fromEntries(
         directory.categories.map((c) => [c.code, c]),
     );
@@ -62,6 +64,16 @@ export default function PublicBusinesses({
         (town?.barangays ?? []).map((b) => [b.value, b.label]),
     );
     const rows = town ? visibleBusinesses(town.rows, view) : [];
+    const empty =
+        town && !rows.length ? businessEmptyState(town.rows, view) : null;
+    const emptyMessage =
+        empty === 'name-miss'
+            ? `No listings match “${view.q.trim()}” in ${town?.townName}.`
+            : empty === 'filtered'
+              ? 'No businesses match these filters.'
+              : empty === 'unavailable'
+                ? 'No listings are available for this town yet.'
+                : '';
 
     if (businesses) towns.set(businesses.town, businesses);
 
@@ -88,8 +100,10 @@ export default function PublicBusinesses({
         const target = index({ query: businessQuery(next) }).url;
         const cached = towns.get(code);
         setSearch('');
-        setFailed(false);
+        setFailed(null);
+        pendingTown.current = code;
         if (cached) {
+            setLoading(false);
             router.push({
                 url: target,
                 preserveState: true,
@@ -106,10 +120,19 @@ export default function PublicBusinesses({
                 only: ['businesses'],
                 preserveState: true,
                 preserveScroll: true,
-                onError: () => setFailed(true),
-                onNetworkError: () => setFailed(true),
-                onHttpException: () => setFailed(true),
-                onFinish: () => setLoading(false),
+                onError: () => {
+                    if (pendingTown.current === code) setFailed(code);
+                },
+                onNetworkError: () => {
+                    if (pendingTown.current === code) setFailed(code);
+                },
+                onHttpException: () => {
+                    if (pendingTown.current === code) setFailed(code);
+                    return false;
+                },
+                onFinish: () => {
+                    if (pendingTown.current === code) setLoading(false);
+                },
             },
         );
     };
@@ -236,11 +259,10 @@ export default function PublicBusinesses({
                     </Surface>
                 </div>
 
-                {!view.town || (!town && !loading && !failed) ? (
-                    <p className="rounded-sm border bg-card p-6 type-body text-muted-foreground">
-                        Choose a town to see its registered businesses.
-                    </p>
-                ) : failed ? (
+                <p className="sr-only" role="status">
+                    {!loading && !failed ? emptyMessage : ''}
+                </p>
+                {failed ? (
                     <div
                         role="alert"
                         className="flex flex-wrap items-center gap-3 rounded-sm border bg-card p-6 type-body"
@@ -249,11 +271,15 @@ export default function PublicBusinesses({
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => chooseTown(view.town as string)}
+                            onClick={() => chooseTown(failed)}
                         >
                             Try Again
                         </Button>
                     </div>
+                ) : !town && !loading ? (
+                    <p className="rounded-sm border bg-card p-6 type-body text-muted-foreground">
+                        Choose a town to see its registered businesses.
+                    </p>
                 ) : (
                     // From lg the list and the map share one fixed-height panel: the list scrolls inside it, so both edges line up.
                     <div className="grid gap-3 lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem] lg:grid-cols-2">
@@ -276,12 +302,28 @@ export default function PublicBusinesses({
                                         />
                                     ))}
                                 </div>
-                            ) : rows.length === 0 ? (
-                                <p className="rounded-sm border bg-card p-4 type-body text-muted-foreground">
-                                    {town.rows.length === 0
-                                        ? 'No registered businesses here yet.'
-                                        : 'No businesses match these filters.'}
-                                </p>
+                            ) : empty ? (
+                                <Surface className="flex-1 justify-center p-panel text-center">
+                                    {empty === 'name-miss' && (
+                                        <h2 className="type-heading">
+                                            No Listings Found
+                                        </h2>
+                                    )}
+                                    <p className="type-body text-muted-foreground">
+                                        {emptyMessage}
+                                    </p>
+                                    {empty === 'name-miss' && (
+                                        <Button asChild className="mt-4">
+                                            <Link
+                                                href={suggestions({
+                                                    query: { town: town.town },
+                                                })}
+                                            >
+                                                Make a Wish
+                                            </Link>
+                                        </Button>
+                                    )}
+                                </Surface>
                             ) : (
                                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-sm border bg-card">
                                     <div className="flex justify-end px-3 pt-3">

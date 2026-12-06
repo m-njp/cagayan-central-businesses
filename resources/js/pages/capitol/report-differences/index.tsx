@@ -35,6 +35,7 @@ import type {
 } from '@/types/finance';
 import { DifferenceDetail } from './difference-detail';
 import { FAMILY_LABELS } from './finding-guide';
+import { PrintDialog } from './print-dialog';
 import { ReportDifferencesGuide } from './report-differences-guide';
 
 type Selection = { town: string; year: number } | null;
@@ -76,6 +77,7 @@ export default function ReportDifferencesPage({
     const [guide, setGuide] = useState<{ open: boolean; focus: string | null }>(
         { open: false, focus: null },
     );
+    const [printing, setPrinting] = useState(false);
     const key = selection ? `${selection.town}|${selection.year}` : null;
     const matches = (item: ReportDifferenceDetail | null | undefined) =>
         item?.townCode === selection?.town && item?.year === selection?.year;
@@ -142,6 +144,15 @@ export default function ReportDifferencesPage({
         <>
             <Head title="Report Differences" />
             <PageHeader title="Report Differences">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={years.length === 0}
+                    onClick={() => setPrinting(true)}
+                >
+                    <icons.print aria-hidden="true" />
+                    Print
+                </Button>
                 <Button
                     variant="outline"
                     size="sm"
@@ -301,6 +312,14 @@ export default function ReportDifferencesPage({
                 }}
                 onExplain={(kind) => setGuide({ open: true, focus: kind })}
             />
+            {year !== undefined && (
+                <PrintDialog
+                    open={printing}
+                    onOpenChange={setPrinting}
+                    year={year}
+                    towns={differences.rows.filter((row) => row.cells[year])}
+                />
+            )}
             <ReportDifferencesGuide
                 open={guide.open}
                 focus={guide.focus}

@@ -63,12 +63,22 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - name: Create the test database with PostGIS
+      - name: Add pgvector to the database container
+        # Locally, docker/db/Dockerfile adds it. A service container cannot be
+        # built, so CI installs the same package into the running one.
+        run: >-
+          docker exec ${{ job.services.db.id }} sh -c
+          "sed -i 's#http://apt.postgresql.org/#http://apt-archive.postgresql.org/#' /etc/apt/sources.list.d/pgdg.list
+          && apt-get update -qq
+          && apt-get install -y -qq --no-install-recommends postgresql-17-pgvector"
+
+      - name: Create the test database with PostGIS and pgvector
         # Locally, docker/db/init/ does this. A service container cannot mount
         # that file, so CI creates the second database here.
         run: |
           psql -d cagayan_business -v ON_ERROR_STOP=1 -c "CREATE DATABASE cagayan_business_test"
           psql -d cagayan_business_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS postgis"
+          psql -d cagayan_business_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
           psql -d cagayan_business_test -tAc "SELECT PostGIS_Version()"
 
       - name: Setup PHP
@@ -117,6 +127,9 @@ jobs:
       - name: Prepare and test the COA parser
         # The queued report integration test needs the pinned Python environment.
         run: composer data:finances:test
+
+      - name: Check COA parser formatting and lint
+        run: composer data:finances:lint -- --check
 
       - name: Run CI checks
         run: composer ci:check

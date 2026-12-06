@@ -5,8 +5,10 @@ namespace App\Queries;
 use App\Data\ReportDifferenceCell;
 use App\Data\ReportDifferenceDetail;
 use App\Data\ReportDifferenceItem;
+use App\Data\ReportDifferencePrintoutTown;
 use App\Data\ReportDifferenceRow;
 use App\Data\ReportDifferences;
+use App\Data\ReportDifferencesPrintout;
 use App\Enums\FinanceAvailability;
 use App\Enums\FinanceDocumentKind;
 use App\Enums\FinanceFigureStatus;
@@ -16,6 +18,7 @@ use App\Models\Municipality;
 use App\Services\FinanceReportIssues;
 use App\Services\PublicExecutiveSummaries;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -71,6 +74,59 @@ final class ReportDifferencesQuery
         if ($documents->isEmpty()) {
             return null;
         }
+        $sources = $this->sources($documents);
+        $status = $this->statusCounts($town->id, $year)[$town->id.'|'.$year] ?? [];
+        $rows = array_filter($this->findings($year), fn (array $row): bool => $row['psgc_code'] === $town->psgc_code);
+
+        return new ReportDifferenceDetail(
+            townCode: $town->psgc_code,
+            town: $town->name,
+            year: $year,
+            sourceUrl: $sources[FinanceDocumentKind::ExecutiveSummary->value]['url'] ?? null,
+            sources: array_values(array_filter($sources, fn (array $source) => $source['url'] !== null)),
+            pending: $status[FinanceFigureStatus::Pending->value] ?? 0,
+            verified: ($status[FinanceFigureStatus::Verified->value] ?? 0) + ($status[FinanceFigureStatus::Superseded->value] ?? 0),
+            corroborated: $status['corroborated'] ?? 0,
+            items: $this->items($rows, $sources, FinanceLine::query()->pluck('label', 'code')->all()),
+        );
+    }
+
+    /**
+     * Every municipality with a report for the year, or the one given, with its findings in the chosen families.
+     *
+     * @param  list<string>  $families
+     */
+    public function printout(int $year, ?Municipality $town, array $families): ReportDifferencesPrintout
+    {
+        $documents = $this->documents()->where('fiscal_year', $year)
+            ->when($town, fn (Builder $query) => $query->where('municipality_id', $town?->id))
+            ->with('municipality:id,psgc_code,name')->get();
+        $labels = FinanceLine::query()->pluck('label', 'code')->all();
+        $rows = [];
+        foreach ($this->findings($year) as $row) {
+            if (in_array($this->family($row), $families, true)) {
+                $rows[$row['psgc_code']][] = $row;
+            }
+        }
+        $towns = array_values($documents->groupBy('municipality_id')
+            ->map(fn (Collection $held): ReportDifferencePrintoutTown => new ReportDifferencePrintoutTown(
+                townCode: $held->first()->municipality->psgc_code,
+                town: $held->first()->municipality->name,
+                items: $this->items($rows[$held->first()->municipality->psgc_code] ?? [], $this->sources($held), $labels),
+            ))
+            ->sortBy('town')->all());
+
+        return new ReportDifferencesPrintout($year, $families, $towns);
+    }
+
+    /**
+     * Each document of one report that can be opened, keyed by its kind.
+     *
+     * @param  Collection<int, FinanceDocument>  $documents
+     * @return array<string, array{label: string, url: ?string}>
+     */
+    private function sources(Collection $documents): array
+    {
         $sources = [];
         foreach ($documents->sortBy(fn (FinanceDocument $document) => array_search($document->kind, FinanceDocumentKind::cases(), true)) as $document) {
             $key = hash('sha256', (string) $document->file);
@@ -81,15 +137,22 @@ final class ReportDifferencesQuery
             };
             $sources[$document->kind->value] = ['label' => $document->kind->label(), 'url' => $url];
         }
-        $sourceUrl = $sources[FinanceDocumentKind::ExecutiveSummary->value]['url'] ?? null;
-        $labels = FinanceLine::query()->pluck('label', 'code')->all();
-        $status = $this->statusCounts($town->id, $year)[$town->id.'|'.$year] ?? [];
 
+        return $sources;
+    }
+
+    /**
+     * One report's findings, by family and then errors first, each linked to its page in the stored PDF.
+     *
+     * @param  array<int, array<string, string>>  $rows
+     * @param  array<string, array{label: string, url: ?string}>  $sources
+     * @param  array<string, string>  $labels
+     * @return list<ReportDifferenceItem>
+     */
+    private function items(array $rows, array $sources, array $labels): array
+    {
         $items = [];
-        foreach ($this->findings($year) as $row) {
-            if ($row['psgc_code'] !== $town->psgc_code) {
-                continue;
-            }
+        foreach ($rows as $row) {
             $page = preg_match('/^page ([1-9][0-9]*)$/', $row['location'], $match) ? $match[1] : null;
             $kind = ($row['document_kind'] ?? '') !== '' ? $row['document_kind'] : FinanceDocumentKind::ExecutiveSummary->value;
             $url = $sources[$kind]['url'] ?? null;
@@ -101,23 +164,14 @@ final class ReportDifferencesQuery
                 line: $labels[$row['line_code']] ?? null,
                 fiscalYear: ($row['fiscal_year'] ?? '') !== '' ? (int) $row['fiscal_year'] : null,
                 message: $row['message'],
+                difference: ($row['difference'] ?? '') !== '' ? $row['difference'] : null,
                 sourceUrl: $url !== null && $page !== null && $kind === FinanceDocumentKind::ExecutiveSummary->value ? $url.'#page='.$page : $url,
             );
         }
         usort($items, fn (ReportDifferenceItem $a, ReportDifferenceItem $b) => [array_search($a->family, self::FAMILIES, true), $a->severity === 'error' ? 0 : 1]
             <=> [array_search($b->family, self::FAMILIES, true), $b->severity === 'error' ? 0 : 1]);
 
-        return new ReportDifferenceDetail(
-            townCode: $town->psgc_code,
-            town: $town->name,
-            year: $year,
-            sourceUrl: $sourceUrl,
-            sources: array_values(array_filter($sources, fn (array $source) => $source['url'] !== null)),
-            pending: $status[FinanceFigureStatus::Pending->value] ?? 0,
-            verified: ($status[FinanceFigureStatus::Verified->value] ?? 0) + ($status[FinanceFigureStatus::Superseded->value] ?? 0),
-            corroborated: $status['corroborated'] ?? 0,
-            items: $items,
-        );
+        return $items;
     }
 
     /** @return Builder<FinanceDocument> */

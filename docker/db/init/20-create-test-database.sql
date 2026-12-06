@@ -7,3 +7,4 @@ CREATE DATABASE cagayan_business_test;
 \connect cagayan_business_test
 
 CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS vector;

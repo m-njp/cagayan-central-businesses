@@ -1,0 +1,471 @@
+"""Reads one Executive Summary PDF into figures and findings, with the fallback ladder:
+
+1. pdfplumber reads the table, and pdfium confirms every amount.
+2. When pdfplumber misses a core line or fails, pdfium reads the table instead, and pdfplumber confirms it.
+3. Whatever neither reader can prove stays a finding for a reviewer.
+
+Every amount one reader takes must be found by the other reader too, and the report must name the local
+government and province its source register entry expects."""
+
+import logging
+import re
+import unicodedata
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from functools import partial
+from pathlib import Path
+
+from parsing import reader
+from parsing.models import Finding, ParseResult, Progress, TableRow, emit, family, finding
+from parsing.reader import formatPeso, joinSplitDigits, lineAmounts, parseAmount
+from parsing.settings import LABEL_LINES
+from parsing.table import (
+    CORE,
+    Alias,
+    CatalogLine,
+    defaultCatalog,
+    heldBack,
+    matchLabel,
+    matchWrappedLabel,
+    readHighlights,
+    withheldKind,
+)
+
+GOVERNMENT_NAME = re.compile(r"(?=\b(?:municipality|(?:municipal|city)\s+government|city)\s+of\s+(.{1,250}))", re.I)
+AUDIT_SCOPE = re.compile(r"audit covered|accounts and operations|financial statements of", re.I)
+
+
+@dataclass(frozen=True)
+class NamedGovernment:
+    page: int
+    # The text after "Municipality of", up to 250 characters.
+    text: str
+    # True when the name follows the audit scope sentence ("the audit covered ... the Municipality of X").
+    inAuditScope: bool
+
+
+def normalizeTownName(text: str) -> str:
+    """Lowercase ASCII words, with Sta. and Sto. spelled out, so "Sto. Niño" matches "Santo Niño"."""
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    text = re.sub(r"\bsta\b", "santa", text)
+    text = re.sub(r"\bsto\b", "santo", text)
+    return re.sub(r"[^a-z]+", " ", text).strip()
+
+
+def checkIdentity(
+    pages: list[tuple[int, str]], expectedTown: str | None, expectedProvince: str | None = None
+) -> list[Finding]:
+    if not expectedTown:
+        return []
+    earlyPages = [(number, text[:8000]) for number, text in pages if number <= 3]
+    identities = _namedGovernments(earlyPages)
+    words = normalizeTownName(expectedTown).removesuffix(" city").split()
+    pattern = r"^" + r"\s*".join(re.escape(word) for word in words) + r"\b"
+
+    def names(item: NamedGovernment) -> bool:
+        return bool(words) and re.match(pattern, normalizeTownName(item.text)) is not None
+
+    auditIdentities = [item for item in identities if item.inAuditScope]
+    conflict = []
+    if auditIdentities:
+        matched = [item for item in auditIdentities if names(item)]
+        # Lasam 2017 opens "The Municipality of Lasam", then says "the audit covered ... the Municipality of Abulug".
+        # Only the introduction's own subject counts, never a neighbor it mentions later.
+        introduction = next((item for item in identities if not item.inAuditScope), None)
+        others = [introduction] if introduction and names(introduction) else []
+        if not matched and others:
+            other = re.split(r"[.;,\r\n]| for the year", auditIdentities[0].text, maxsplit=1)[0].strip()
+            conflict = [
+                finding(
+                    "identity_text_conflict",
+                    f"The title and introduction describe {expectedTown}, but the audit scope paragraph names {other}. The "
+                    f"figures are kept under {expectedTown}; the scope paragraph appears to be carried over from another "
+                    "report.",
+                    page=auditIdentities[0].page,
+                )
+            ]
+            matched = others
+        if not conflict:
+            identities = auditIdentities
+    else:
+        matched = [item for item in identities if names(item)]
+    if matched:
+        return conflict + _checkProvince(earlyPages, matched, expectedProvince)
+    # Some city reports print the municipality as a standalone title before Executive Summary.
+    firstPage = next((text for number, text in pages if number == 1), "")
+    title = " ".join(firstPage.splitlines()[:12])
+    titled = re.search(r"\b" + pattern.removeprefix("^"), normalizeTownName(title))
+    if not identities and words and titled and re.search(r"executive summary", title, re.I):
+        if expectedProvince and not re.search(
+            r"\b" + re.escape(normalizeTownName(expectedProvince)) + r"\b", normalizeTownName(title)
+        ):
+            return [
+                finding(
+                    "province_unconfirmed",
+                    f"The report title names the municipality but not the Province of {expectedProvince}. The report was "
+                    "matched by municipality name and its entry in the source register.",
+                    page=1,
+                )
+            ]
+        return []
+    if identities:
+        return [
+            finding(
+                "municipality_mismatch",
+                f"The opening pages name a different local government, not {expectedTown}. The figures are held back until "
+                "the source is confirmed.",
+                page=identities[0].page,
+            )
+        ]
+    return [
+        finding(
+            "municipality_unconfirmed",
+            f"The opening pages do not name {expectedTown}. The report was matched by its entry in the source register; "
+            "confirm the municipality on the page.",
+            page=1,
+        )
+    ]
+
+
+def _namedGovernments(earlyPages: list[tuple[int, str]]) -> list[NamedGovernment]:
+    found = []
+    for number, text in earlyPages:
+        header = re.sub(r"\s+", " ", text)
+        for match in GOVERNMENT_NAME.finditer(header):
+            before = header[max(0, match.start() - 100) : match.start()]
+            found.append(NamedGovernment(number, match[1], AUDIT_SCOPE.search(before) is not None))
+    return found
+
+
+def _checkProvince(
+    earlyPages: list[tuple[int, str]], matched: list[NamedGovernment], expectedProvince: str | None
+) -> list[Finding]:
+    if not expectedProvince:
+        return []
+    provincePattern = r"\b" + re.escape(normalizeTownName(expectedProvince)) + r"\b"
+    # Province headers precede the government; later geographic neighbors are not its identity.
+    identityHeaders = []
+    for _, text in earlyPages:
+        headerLines = text.splitlines()
+        governmentLine = next(
+            (
+                index
+                for index, line in enumerate(headerLines)
+                if re.search(r"\b(?:municipality|city|government)\s+of\b", line, re.I)
+            ),
+            0,
+        )
+        identityHeaders.extend(headerLines[:governmentLine])
+    identityText = "\n".join(identityHeaders)
+    identityText += "\n" + "\n".join(re.split(r"[.;\r\n]", item.text, maxsplit=1)[0] for item in matched)
+    explicit = re.search(r"\bprovince\s+of\s+([^\r\n,;.]{1,80})", identityText, re.I)
+    if explicit and not re.match(provincePattern, normalizeTownName(explicit[1])):
+        return [
+            finding(
+                "province_mismatch",
+                f"The report names a province other than {expectedProvince}. A municipality of the same name may exist "
+                "elsewhere; the figures are held back until the source is confirmed.",
+                page=matched[0].page,
+            )
+        ]
+    if explicit is None and not any(re.search(provincePattern, normalizeTownName(item.text)) for item in matched):
+        return [
+            finding(
+                "province_unconfirmed",
+                f"The opening pages name the municipality but not the Province of {expectedProvince}. The report was "
+                "matched by municipality name and its entry in the source register.",
+                page=matched[0].page,
+            )
+        ]
+    return []
+
+
+# Where the label ends on a printed row: the first digit, currency mark or opening parenthesis.
+LABEL_END = re.compile(r"[0-9₱$€£(]|P=?\s*[(−-]?[0-9]")
+
+log = logging.getLogger("coa")
+
+
+def confirmDigits(
+    result: ParseResult,
+    path: Path,
+    engine: str,
+    pageReader: Callable[[str], list[tuple[int, str]]] | None = None,
+    reportYear: int | None = None,
+    catalog: dict[str, CatalogLine] | None = None,
+    aliases: list[Alias] | None = None,
+) -> ParseResult:
+    """The other reader must agree on line, fiscal column, sign, definition and page wherever it reads a row whole: its
+    label and amounts on one line. Where it splits a row instead (pdfium prints Iguig 2017's amounts on the lines below
+    each label, and ends Gattaran 2020's section early), the row's signed amounts must still be printed within three
+    lines of that page, starting at a line whose label, with any wrapped lines above it, names the same catalog line."""
+    if catalog is None or aliases is None:
+        catalog, aliases = defaultCatalog()
+    try:
+        sourcePages = pageReader(engine) if pageReader else reader.readPages(path, engine)
+        reportYear = reportYear or max((figure.fiscalYear for figure in result.figures), default=0)
+        reference = readHighlights(reader.textLines(sourcePages), reportYear, catalog, aliases)
+    except Exception:
+        log.exception("%s: %s could not confirm the digits", path.name, engine)
+        result.findings.append(
+            finding(
+                "digits_unconfirmed",
+                "The second PDF reader could not open the report, so no amount on it could be confirmed independently.",
+            )
+        )
+        return result
+    result.findings = _confirmBlankCells(result.findings, result.rows, reference.rows)
+    result.rows += [replace(row, engine=engine) for row in reference.rows]
+    pageLines = {number: [line.strip() for line in text.splitlines() if line.strip()] for number, text in sourcePages}
+    wholeRows = {
+        row.lineCode for row in reference.rows if row.status == "candidate" and _readWhole(row, catalog, aliases)
+    }
+    otherReading = {
+        (figure.lineCode, figure.fiscalYear): figure for figure in reference.figures if figure.lineCode in wholeRows
+    }
+    rowValues = defaultdict(set)
+    for figure in result.figures:
+        rowValues[(figure.lineCode, figure.page)].add(figure.value)
+    for figure in result.figures:
+        other = otherReading.get((figure.lineCode, figure.fiscalYear))
+        if other is not None:
+            if (other.value, other.variant, other.page) == (figure.value, figure.variant, figure.page):
+                continue
+            if other.value == figure.value:
+                problem = (
+                    f"the second reader finds a different description in the line label on page {other.page} (for "
+                    "example, whether subsidies are included)"
+                )
+            else:
+                problem = f"the second reader reads {formatPeso(other.value)} on page {other.page}"
+        elif _printedRow(
+            pageLines.get(figure.page, []), figure.lineCode, rowValues[(figure.lineCode, figure.page)], catalog, aliases
+        ):
+            continue
+        else:
+            problem = (
+                f"the second reader does not find this amount on the {catalog[figure.lineCode].label} line of that page"
+            )
+        result.findings.append(
+            finding(
+                "engine_disagreement",
+                f"{catalog[figure.lineCode].label} for {figure.fiscalYear}: the first PDF reader reads "
+                f"{formatPeso(figure.value)} on page {figure.page}, but {problem}. The PDF text may be damaged or misaligned; "
+                "confirm the amount on the page.",
+                lineCode=figure.lineCode,
+                page=figure.page,
+                fiscalYear=figure.fiscalYear,
+            )
+        )
+    return result
+
+
+def _confirmBlankCells(findings: list[Finding], rows: list[TableRow], reference: list[TableRow]) -> list[Finding]:
+    """A blank cell needs both readers to print the same lone amount on the row. Otherwise the text is damaged or split
+    (Rizal 2018 overlaps its assets amounts, and pdfium keeps only the first), so the row is held as an ordinary
+    withheld row."""
+    otherLone = {
+        row.lineCode: parseAmount(row.tokens[0])
+        for row in reference
+        if row.status == "withheld" and len(row.tokens) == 1
+    }
+    ownLone = {row.lineCode: row for row in rows if row.status == "withheld" and len(row.tokens) == 1}
+    confirmed = []
+    for item in findings:
+        own = ownLone.get(item.lineCode)
+        if item.kind == "blank_cell" and own is not None and otherLone.get(item.lineCode) != item.printed:
+            item = finding(
+                withheldKind(own.raw), heldBack(item.lineCode, own.raw), lineCode=item.lineCode, page=item.page
+            )
+        confirmed.append(item)
+    return confirmed
+
+
+def _readWhole(row: TableRow, catalog: dict[str, CatalogLine], aliases: list[Alias]) -> bool:
+    """The other reader's row carries its own label on the line with its amounts."""
+    number = LABEL_END.search(row.raw)
+    label = row.raw[: number.start()].rstrip(" (−–—-") if number else ""
+    match = matchLabel(label, catalog, aliases) if label else None
+    return match is not None and match.lineCode == row.lineCode
+
+
+def _printedRow(
+    pageText: list[str], code: str, values: set[Decimal], catalog: dict[str, CatalogLine], aliases: list[Alias]
+) -> bool:
+    for index, line in enumerate(pageText):
+        if not values <= set().union(*(lineAmounts(nearby) for nearby in pageText[index : index + 3])):
+            continue
+        number = LABEL_END.search(line)
+        label = line[: number.start()] if number else line
+        match = matchWrappedLabel(
+            label.rstrip(" (−–—-"),
+            pageText[max(0, index - LABEL_LINES) : index],
+            pageText[index + 1 : index + 2],
+            catalog,
+            aliases,
+        )
+        # An "Appropriations" line without its qualifier still carries the Current or Continuing amounts.
+        if match is not None and (
+            match.lineCode == code
+            or match.variant == "unspecified_period"
+            and match.lineCode.rsplit("_", 1)[0] == code.rsplit("_", 1)[0]
+        ):
+            return True
+    return False
+
+
+class PageCache:
+    """Each engine reads the file at most once. A failure is remembered and raised again on the next request."""
+
+    def __init__(self, path: Path, progress: Progress) -> None:
+        self.path = path
+        self.progress = progress
+        self.read: dict[str, list[tuple[int, str]] | Exception] = {}
+
+    def raw(self, engine: str) -> list[tuple[int, str]]:
+        if engine not in self.read:
+            try:
+                # Tests replace reader.readPages with a two-argument stand-in.
+                self.read[engine] = (
+                    reader.readPages(self.path, engine)
+                    if self.progress is None
+                    else reader.readPages(self.path, engine, self.progress)
+                )
+            except Exception as error:
+                self.read[engine] = error
+        cached = self.read[engine]
+        if isinstance(cached, Exception):
+            raise cached
+        return cached
+
+    def joined(self, engine: str) -> list[tuple[int, str]]:
+        """A digit spaced off its group is joined only where the other reader prints the joined amount on that page."""
+        try:
+            other = dict(self.raw(reader.otherEngine(engine)))
+        except Exception:
+            other = {}
+        return [(number, joinSplitDigits(text, other.get(number, ""))) for number, text in self.raw(engine)]
+
+
+def readExecutiveSummary(
+    path: Path,
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+    progress: Progress = None,
+    expectedTown: str | None = None,
+    expectedProvince: str | None = None,
+) -> ParseResult:
+    """Read with pdfplumber; reread with pdfium only when pdfplumber misses a core line or fails outright."""
+    pages = PageCache(path, progress)
+    first, second = reader.ENGINES
+    readWith = partial(
+        _readWith,
+        pages,
+        reportYear=reportYear,
+        catalog=catalog,
+        aliases=aliases,
+        progress=progress,
+        expectedTown=expectedTown,
+        expectedProvince=expectedProvince,
+    )
+    try:
+        primary = readWith(first)
+    except Exception as error:
+        log.exception("%s: %s failed", path.name, first)
+        primary = ParseResult(findings=[finding("engine_failed", f"{first}: {type(error).__name__}: {error}")])
+    # A printing error in the report (Alcala 2018 "101,724,726,81") is not a reading failure; another engine cannot fix it.
+    if not missingCore(primary, reportYear) and not readingErrors(primary):
+        emit(progress, "stage", stage="checking", message="Confirming digits with the second PDF reader.")
+        return confirmDigits(primary, path, second, pages.joined, reportYear, catalog, aliases)
+
+    log.warning(
+        "%s: %s missed %s, retrying with %s",
+        path.name,
+        first,
+        ", ".join(missingCore(primary, reportYear)) or "the table",
+        second,
+    )
+    emit(progress, "stage", stage="checking", message="Checking missing lines with the fallback PDF reader.")
+    try:
+        fallback = readWith(second)
+    except Exception as error:
+        log.exception("%s: %s failed", path.name, second)
+        primary.findings.append(finding("engine_failed", f"{second}: {type(error).__name__}: {error}"))
+        return primary
+    if readingQuality(fallback, reportYear) >= readingQuality(primary, reportYear):
+        log.warning("%s: %s found no more core lines; keeping the %s reading", path.name, second, first)
+        return confirmDigits(primary, path, second, pages.joined, reportYear, catalog, aliases)
+    log.warning("%s: read with the fallback engine %s", path.name, second)
+    fallback.findings += [item for item in primary.findings if item.kind == "engine_failed"]
+    fallback.findings.append(
+        finding(
+            "read_with_fallback_engine",
+            "The first PDF reader could not read the full financial highlights table, so the amounts were taken from the "
+            "second reader and confirmed against the first.",
+        )
+    )
+    return confirmDigits(fallback, path, first, pages.joined, reportYear, catalog, aliases)
+
+
+def _readWith(
+    pages: PageCache,
+    engine: str,
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+    progress: Progress,
+    expectedTown: str | None,
+    expectedProvince: str | None,
+) -> ParseResult:
+    joined = pages.joined(engine)
+    if not any(text.strip() for _, text in joined):
+        return ParseResult(
+            findings=[
+                finding(
+                    "no_text_layer",
+                    "The PDF has no readable text; it appears to be a scanned image. The amounts must be entered by a reviewer "
+                    "from the page.",
+                    page=1,
+                )
+            ]
+        )
+    # Only the first reader reports figures as they are found; the second only confirms.
+    result = readHighlights(
+        reader.textLines(joined), reportYear, catalog, aliases, progress if engine == reader.ENGINES[0] else None
+    )
+    result.findings += [
+        finding(
+            "page_without_text",
+            f"Page {number} has no readable text. It may be blank or a scanned image; check the page for any amounts.",
+            page=number,
+        )
+        for number, text in joined
+        if not text.strip()
+    ]
+    identityFindings = checkIdentity(joined, expectedTown, expectedProvince)
+    result.findings += identityFindings
+    if any(item.severity == "error" for item in identityFindings):
+        result.figures = []
+    result.rows = [replace(row, engine=engine) for row in result.rows]
+    return result
+
+
+def missingCore(result: ParseResult, reportYear: int | None = None) -> list[str]:
+    found = {(figure.lineCode, figure.fiscalYear) for figure in result.figures}
+    if reportYear is None:
+        foundCodes = {code for code, _ in found}
+        return [code for code in CORE if code not in foundCodes]
+    return [f"{code} {year}" for code in CORE for year in (reportYear, reportYear - 1) if (code, year) not in found]
+
+
+def readingErrors(result: ParseResult) -> int:
+    return sum(item.severity == "error" and family(item.kind) == "reading" for item in result.findings)
+
+
+def readingQuality(result: ParseResult, reportYear: int) -> tuple[int, int, int]:
+    """Lower is better: missing core lines, then fewer figures read, then reading errors (Alcala 2022: one split row
+    must not swap 16 figures for the other reader's 10)."""
+    return (len(missingCore(result, reportYear)), -len(result.figures), readingErrors(result))
