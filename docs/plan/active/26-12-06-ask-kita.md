@@ -97,6 +97,24 @@ Slice 8: Talk With Kita and the chat revamp ("26-12-06", after the owner heard t
 Slice 7: Docs
 - [x] D52, privacy rule P16, the `mvp-scope.md` scope change, the `design.md` Ask Kita section and Springs entry, the architecture flow, and the roadmap.
 
+Slice 9: Wider knowledge and better answers ("26-12-06", owner: "improve our RAG and cater to larger questions"; amendments below)
+- [x] Knowledge: entries carry a topic and a section prefix in the embedded text. `AskGeneratedKnowledgeQuery` builds one entry per displayed finance line (its COA group and coverage), one for the 29 governments Kita covers, and one per Business Category with its types. `glossary.json` (18 terms: COA, Annual Audit Report, Executive Summary, LGU, Fiscal Year, NTA and IRA, the finance lines, budget steps, Sum of Reporting Towns, Percent Change, Business Category) worded from the Government Finances Guide and metrics.md. `start-business.json` holds DTI, BIR and SEC pointers, skipped until a team member verifies them (only bnrs.dti.gov.ph could be read; bir.gov.ph returned its title only, sec.gov.ph refused, and tuguegaraocity.gov.ph is a launch placeholder, so the city permit office has no entry).
+- [x] `ask:index --fresh` wipes the namespace through Upstash `reset` and sends every entry; `--optional` skips quietly without Upstash. `composer db:reset`, `data:towns` and `data:finances` end with it.
+- [x] A question naming a glossary term or alias searches with the term's names and, when it is not a figure question, always gets the definition.
+- [x] Tables: `AskTables` builds `AskTable` data from the SQL rows (one town reads lines by year; several towns or a ranking read one table per line, Sum of Reporting Towns last; business counts read Active, New, Closed with the "Simulated data" note). The box draws them with `components/ui/table.tsx`, `ExactAmount`, `TrendMark`, N/A for a missing year.
+- [x] Writing: base instructions plus one shape file per kind of question (`resources/content/ask/shapes/`), about 110 words, about 250 and 1,200 tokens on "explain", "why", "bakit" and similar. Pesos in words through `PesoFormat` (also used by `CorroborateFinanceFigures`), exact on request. Model text keeps bold, bullets and steps; a line in bold from end to end, non-breaking hyphens and other markdown are cleaned.
+- [x] Model math with `AskNumberCheck` (difference, sum, percent change, share, ratio, average, runs of three or more); years and counts up to 10 never operands. metrics.md M26 and D52 record it.
+- [x] Signed thread (`AskThread`) replaces the posted history; a follow-up merges towns, lines and years with the previous turn. A changed or expired token starts over.
+- [x] Fixed replies with no model call: greeting, unpublished years, ranking with no line (`clarify`), not found naming the town, personal details. Format-only follow-ups rebuild the table with no model call.
+- [x] Business counts from `stats_area_year` only while simulated records are on, ending with the simulated sentence; never sales.
+- [x] Up to three server suggestions per answer, shown above the composer.
+- [x] Upstash results cached per normalized search; answers cached as plain arrays on the database store.
+- [x] Docs: D52 answers amendment, metrics.md M26 arithmetic, P16, design.md answer format, architecture flow, deployment env and deploy command.
+
+Slice 10: Router ("26-12-06", built, then removed the same day by the owner)
+- [x] Removed: `AskRouter`, `router.txt`, `GroqChat::structured`, the router config and daily counter, its tests and docs. The word lists read questions again; `AskReading` and `AskFigureIntent::reading` stay as their shape.
+- [x] Talk: a message mid-conversation with no knowledge, figures or counts, and a greeting after the first turn, gets one answer-model call from the conversation alone (`shapes/talk.txt`), keeping the thread's figures. Test written, not run.
+
 ## Deferred or Excluded
 
 - Permit and start-a-business answers until the team supplies entries with `source_url`, `verified_on` and `verified_by` (`.claude/rules/content.md`). Until then Kita says the guide is coming.
@@ -146,6 +164,17 @@ Slice 7: Docs
 | "26-12-06" | Talk With Kita replaces Read Aloud and Voice Mode; the chat is revamped into one centered column; the lens mascot is removed for a halftone voice orb | Owner: "instead of this weird read aloud stuff, a new ui for STS", "let's overhaul this current UI", "we may remove the kita magnifying glass". Chose the halftone orb, the centered column and the name "Talk With Kita" |
 | "26-12-06" | Faster turns and voice: 2 s of silence (was 3), playback at 1.15x, two-sentence spoken answers, Whisper turbo, short first part | Owner: "make it 2second of silence", "the model speaking faster, because it kinda speaks slow", "we have to be performant". A realtime voice model was preferred but is not available on Groq |
 | "26-12-06" | Launcher and Talk With Kita buttons keep 2px corners, not the pill in the plan | design.md "Shape" forbids pill buttons |
+| "26-12-06" | Slice 9: wider knowledge, glossary, start-business pointers, structured tables, signed thread, follow-ups, suggestions, peso words, guardrails, fresh reseed | Owner: "improve our RAG and cater to larger questions", "no conversation continuity", "format things better like currency", tables; plan `let-us-improve` approved after three revisions |
+| "26-12-06" | Owing reads Liabilities; a model reply marked MISSING drops its tables and figures; fixed not found replies vary from the reply before | Owner report: "how much more did Tuguegarao owe than Lal-Lo?" said Kita did not have it and still showed Income tables, and three off-topic questions got the same sentence |
+| "26-12-06" | No hybrid search, no Redis, no semantic cache; cache stays on the database store | Owner: "we can skip hybrid search totally", "are we overengineering" |
+| "26-12-06" | Tables are SQL-built data, never model markdown; model text allows bold, bullets and steps only | Owner asked whether markdown was the most token-efficient way to show tables |
+| "26-12-06" | No place data: no town profiles, barangays, population, poverty, boundaries or income class | Owner: "we are not gonna add boundaries or whatsoever. Just more on finances, businesses, economy" |
+| "26-12-06" | The model may do basic math; the server checks it. Supersedes "Calculations in SQL" from the same day | Owner: "I think the models can compute at this point, since it is just basic math" |
+| "26-12-06" | Business counts while simulated, with a simulated sentence in every such answer | Owner: "for demo, we can add simulated data but include in response that it is simulated for now" |
+| "26-12-06" | Concise but complete answers that expound when asked | Owner: "short ones that answers the questions but not overly short, and can expound when asked to" |
+| "26-12-06" | A model router (`AskRouter`, gpt-oss-20b, strict JSON schema) reads each message before retrieval: its act (question, format change, greeting, thanks, praise, correction, small talk, off topic), topic, towns, lines, categories, years, glossary terms, ranking, follow-up and format. The server checks every field against the database. The word lists become the fallback. Conversation acts get a short router-written reply that leads to a next question and keeps the thread's figures | Owner: "are we seriously hand writing specific words for that to trigger?", then "Build the router" |
+| "26-12-06" | Router removed; supersedes the row above. Greetings are fixed text again; thanks, praise, corrections and small talk get the not found replies | Owner, after a real English question about a new mall's effect on Tuguegarao got "Pasensya na, hindi ito saklaw ng Kita.": "can we remove this router?" |
+| "26-12-06" | Talk mid-conversation goes to the answer model (gpt-oss-120b) with the conversation alone and the `talk` shape; a first message with nothing to answer keeps the free fixed reply | Owner: "Yes, use 120b" |
 
 ## Lessons
 
@@ -163,6 +192,8 @@ These are rules for the next session, learned in this one.
 
 10. **Hearing it changes the requirement.** Read Aloud and Voice Mode passed every test, but the owner found them slow and awkward once they heard Kita speak. Put the real experience in front of the owner before polishing a control.
 11. **A silence timer needs a start.** The recorder counted quiet from the moment it opened, so a visitor who paused before speaking was cut off. Count silence only after the first words.
+12. **The Bash tool can collapse doubled backslashes in a heredoc.** Python edit scripts lost `\n` and `\d` escapes twice in Slice 9. Edit regex and escape-heavy lines with the Edit tool, and test them.
+13. **A guard should test the shape it promises.** `is_numeric` let `1.2e9` through to bcmath; the unit test for "decimal strings only" found it.
 
 ## Verification and Handoff
 
@@ -189,3 +220,20 @@ These are rules for the next session, learned in this one.
   - A real spoken turn, timed after the 2 s of silence: Whisper turbo 1.4 s, spoken answer 2.4 s ("Tuguegarao City had the highest income in FY2024 with ₱1.47 B, rank 1 of 29 reporting towns."), first audio part (84 characters) 2.1 s: about 6 s until Kita speaks. Under the 3 to 5 s estimate only when the first part is shorter (a 31 character part took 1.3 s).
   - Whisper turbo was checked on English only. The Filipino sample was Orpheus reading Filipino, which turbo could not follow; real Filipino speech is untested.
 - Not run: further browser checks (owner: "no need browser test"), so voice recording, Read Aloud, Voice Mode, the sources chip hover and tap, phone layout and the "Project Kita" answer after the instruction change were not seen working in a browser; `composer ci:check` (pre-push).
+- "26-12-06" Slice 9, wider knowledge and better answers:
+  - `composer ci:check` passed: frontend check and lint, TypeScript, 60 Node frontend tests, Pint, PHPStan with no errors, and Pest 617 tests (4,397 assertions, about 6.5 minutes), Privacy and Arch included.
+  - Targeted Pest while building: 87 Ask tests (`AskAnswerTest` 36, `AskKnowledgeIndexTest` 8, `AskNumberCheckTest`, `PesoFormatTest`, `SpokenAnswerTest`, `AnswerFeedbackTest`, `TranscriptionTest`, `AskFinanceContextTest`). `npm run check`, `npm run types:check` and `npm run build` passed.
+  - `ask:index --fresh` on the local namespace sent 84 entries (finances 42, glossary 18, business categories 13, using Kita 11) and skipped 3 start-business pointers that are not yet verified.
+  - Real questions against Groq and Upstash: the Aparri span answer with its table; "Show Exact Amounts" rebuilt the table in 0.6 s with no model call; "what about Lal-Lo?" followed the thread; the NTA definition; the Liabilities ranking named the highest and the lowest; a Filipino Aparri question; business counts with a Total row, the "Simulated data" note and the simulated sentence; an off-topic question got not found; "explain" gave the longer answer; a spoken ranking was two sentences plus "I put the table in the chat."
+  - Live failures that were fixed: the number check passed an invented "₱1.00 billion more" (anchor rule) and failed a correct "₱761.96 million" (rounding ranges); "bilyon" was not read; a `USED:` remnant leaked after a comma; "the province's total" wording; ranked answers listed every town or misordered them (leaders only).
+  - Browser: the answer blocks, the table, arrows, sources and suggestions shown at desktop width. At 375 px the table scrolls sideways inside its frame (560 of 338 px) and the page does not overflow.
+  - `/design-check`: one fix, "Show as a Table". `/privacy-check`: P1, P8, P10, P12 to P16 hold. P2 to P7, P9 and P11 do not apply, because Ask Kita sends counts and never sales.
+- Not checked: light mode, the Talk With Kita table line heard in a browser, and the start-business pointers, which wait for a team member to verify them.
+- "26-12-06" Owing and not found replies:
+  - Cause: "owe" named no finance line, so the default Income, Expenses and Net Income were read; the model said Kita did not have the answer while the tables showed. The answer cache was not involved (its key holds the thread).
+  - `php artisan tinker` read the reported question as `position.liabilities`. Pint and PHPStan passed. The answer cache was cleared.
+  - New tests (intent reads owing as Liabilities; MISSING keeps tables and sources out; consecutive not found replies differ) were written but not run, at the owner's request (26-12-06). Run them before push.
+- "26-12-06" Router (Slice 10), built and removed:
+  - One real message went through it: an English question about a new mall's effect on Tuguegarao got a Filipino off-topic reply from gpt-oss-20b. The owner removed it.
+  - After the removal Pint and PHPStan (whole app) passed. Not run, at the owner's request: the Ask tests, including the three from the owing fix. Run them before push.
+- "26-12-06" Talk mid-conversation: Pint and PHPStan passed. The talk test (thanks, praise, small talk; no tables or sources; exact amounts still rebuilt after it) and the updated varied-reply test are written, not run, at the owner's request. No real message sent.

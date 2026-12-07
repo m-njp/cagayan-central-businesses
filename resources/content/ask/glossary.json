@@ -1,0 +1,208 @@
+{
+    "about": "Ask Kita glossary (plan 26-12-06). Terms and acronyms a question may use, written to match the Government Finances Guide (resources/content/analytics-guide.json) and docs/engineering/metrics.md. aliases are the other names a question may use; a question naming any of them also searches for the term and always gets its definition. Words in braces are filled by ask:index.",
+    "topic": "glossary",
+    "section": "Glossary",
+    "entries": [
+        {
+            "id": "glossary-coa",
+            "title": "COA",
+            "text": "COA is the Commission on Audit, the national agency that audits government offices. Each year it publishes an Annual Audit Report for each city and municipal government. Kita reads its government finance figures from the Executive Summary of those reports.",
+            "aliases": ["Commission on Audit"],
+            "asks": ["What is COA?", "Where do the figures come from?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-aar",
+            "title": "Annual Audit Report",
+            "text": "The report COA writes each year on one government's accounts. Kita takes its figures from the report's Executive Summary, and the COA Sources list on the Economy page opens each report at the cited page. Kita does not show audit opinions or audit findings.",
+            "aliases": ["AAR", "audit report", "audit reports"],
+            "asks": ["What is an AAR?", "Can I read the audit report?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-executive-summary",
+            "title": "Executive Summary",
+            "text": "The opening part of a COA Annual Audit Report. It prints the government's Financial Condition, Results of Operation and Budget Execution totals, which are the figures Kita shows.",
+            "aliases": ["COA Executive Summary"],
+            "asks": ["What is the Executive Summary?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-lgu",
+            "title": "LGU",
+            "text": "LGU means local government unit: a province, city, municipality or barangay with its own government. Kita shows the accounts of Cagayan's 29 city and municipal governments, which are 28 municipalities and Tuguegarao City.",
+            "aliases": [
+                "local government unit",
+                "local government units",
+                "LGUs"
+            ],
+            "asks": [
+                "What is an LGU?",
+                "How many governments does Kita cover?"
+            ],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-fiscal-year",
+            "title": "Fiscal Year",
+            "text": "The year a government's accounts cover. Kita writes it as FY with the year, so FY2024 is the accounts for 2024, and Financial Condition is what the government owned and owed on December 31 of that year. Kita has figures from FY{finance_first_year} to FY{finance_last_year}.",
+            "aliases": ["FY", "fiscal years"],
+            "asks": ["What does FY mean?", "Which years does Kita have?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-nta",
+            "title": "National Tax Allotment",
+            "text": "The National Tax Allotment, or NTA, is a local government's share of national taxes. It was called the Internal Revenue Allotment, or IRA, before 2022. It is part of a government's Income, so Income can rise or fall without any change in local business activity.",
+            "aliases": [
+                "NTA",
+                "IRA",
+                "Internal Revenue Allotment",
+                "share of national taxes"
+            ],
+            "asks": [
+                "What is the NTA?",
+                "What is the IRA?",
+                "Why did Income go up?"
+            ],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-income",
+            "title": "Income",
+            "text": "All income of a government for the year, as COA reports it under Results of Operation, including its share of national taxes. It is not the income of businesses, the size of the local economy or a rating of the government.",
+            "aliases": [
+                "government income",
+                "revenue",
+                "revenues",
+                "kita ng gobyerno"
+            ],
+            "asks": [
+                "What is Income?",
+                "Is Income the same as business sales?"
+            ],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-expenses",
+            "title": "Expenses",
+            "text": "The costs a government recorded for the year, including salaries, operations, depreciation and transfers. It is not the same as cash paid.",
+            "aliases": ["government expenses", "spending", "gastos"],
+            "asks": ["What are Expenses?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-net-income",
+            "title": "Net Income",
+            "text": "Income minus Expenses. A surplus means the year's income covered its expenses; a loss means it did not. Kita shows a loss in parentheses, such as (₱12 million).",
+            "aliases": ["surplus", "deficit", "net loss", "loss"],
+            "asks": [
+                "What is Net Income?",
+                "What does a number in parentheses mean?"
+            ],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-assets",
+            "title": "Assets",
+            "text": "Everything a government owns on December 31, such as cash, amounts owed to it, land, buildings and roads. COA reports it under Financial Condition.",
+            "aliases": ["total assets", "ari-arian"],
+            "asks": ["What are Assets?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-liabilities",
+            "title": "Liabilities",
+            "text": "Everything a government owes on December 31, such as unpaid bills, loans and money it holds for others. COA reports it under Financial Condition. Compared with Assets, it shows how much of what the government holds is owed to others.",
+            "aliases": ["total liabilities", "debt", "debts", "utang"],
+            "asks": ["What are Liabilities?", "How much does a town owe?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-equity",
+            "title": "Government Equity",
+            "text": "Assets minus Liabilities. No one owns shares in a government; this is what remains after its debts.",
+            "aliases": ["equity", "net assets"],
+            "asks": ["What is Government Equity?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-appropriation",
+            "title": "Appropriation",
+            "text": "The most a government may spend in the year and for what, approved by the Sangguniang Bayan or Sangguniang Panlungsod in the annual appropriation ordinance. It is permission to spend, not spending.",
+            "aliases": [
+                "appropriations",
+                "Current Appropriations",
+                "approved budget"
+            ],
+            "asks": ["What is an appropriation?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-allotment",
+            "title": "Allotment",
+            "text": "The part of the approved appropriations released to offices so they can start committing it. Continuing Allotments are budget approved in an earlier year that remains available.",
+            "aliases": [
+                "allotments",
+                "Current Allotments",
+                "Continuing Allotments"
+            ],
+            "asks": ["What is an allotment?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-obligation",
+            "title": "Obligation",
+            "text": "Money an office has committed through a contract, a salary or a purchase order, so the government is bound to pay. Compared with appropriations, it shows how much of the approved budget was put to work.",
+            "aliases": [
+                "obligations",
+                "Current Obligations",
+                "Continuing Obligations"
+            ],
+            "asks": ["What is an obligation?"],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-sum-of-reporting-towns",
+            "title": "Sum of Reporting Towns",
+            "text": "The total of the city and municipal governments that reported for a year. It is not the accounts of the Provincial Government. A change compares only governments that reported in both years.",
+            "aliases": ["reporting towns", "province total", "all towns total"],
+            "asks": [
+                "What is the Sum of Reporting Towns?",
+                "Is this the Provincial Government's money?"
+            ],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-percent-change",
+            "title": "Percent Change",
+            "text": "The change from the year before divided by the size of the earlier amount, times 100, to one decimal. There is none when the earlier amount is zero. An up or down arrow says only which way a figure moved, not whether the change is good or bad.",
+            "aliases": [
+                "percentage change",
+                "percent increase",
+                "percent decrease",
+                "growth rate"
+            ],
+            "asks": [
+                "How is the percent change computed?",
+                "Is an increase good?"
+            ],
+            "page": "public.economic-performance"
+        },
+        {
+            "id": "glossary-business-category",
+            "title": "Business Category",
+            "text": "Kita groups registered businesses into Business Categories, and each Business Type belongs to exactly one Category. The Businesses page lists registered businesses with public fields only. Kita never shows a single business's sales.",
+            "aliases": [
+                "Business Categories",
+                "Business Type",
+                "Business Types"
+            ],
+            "asks": [
+                "What is a Business Category?",
+                "What kinds of businesses does Kita track?"
+            ],
+            "page": "public.businesses.index"
+        }
+    ]
+}

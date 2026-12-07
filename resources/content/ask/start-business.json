@@ -1,0 +1,48 @@
+{
+    "about": "Ask Kita pointers for starting a business (plan 26-12-06). Kita is still gathering the steps, so each entry says which office's official site to read and nothing more. Drafted 26-12-06 from the official pages as they loaded that day: bnrs.dti.gov.ph described business name registration; bir.gov.ph returned only its title and sec.gov.ph refused the request, so those two say only where to look. The Tuguegarao City site (tuguegaraocity.gov.ph) was a launch placeholder, so the city permit office has no entry yet. A team member checks each text against its source and fills verified_on and verified_by; until then ask:index skips the entry (.claude/rules/content.md).",
+    "topic": "start-business",
+    "section": "Start a Business",
+    "entries": [
+        {
+            "id": "start-business-dti-bnrs",
+            "title": "Business Name Registration With DTI",
+            "text": "A business name, a name other than the owner's true name used for the business, is registered with the Department of Trade and Industry (DTI) through its Business Name Registration System, which also handles renewal, cancellation and name search. Kita is still gathering the steps for starting a business in Cagayan, so read the official DTI site for the current requirements.",
+            "aliases": [
+                "DTI",
+                "Department of Trade and Industry",
+                "BNRS",
+                "business name"
+            ],
+            "asks": [
+                "How do I register a business name?",
+                "Where do I register with DTI?"
+            ],
+            "source_url": "https://bnrs.dti.gov.ph/",
+            "verified_on": "",
+            "verified_by": ""
+        },
+        {
+            "id": "start-business-bir",
+            "title": "Bureau of Internal Revenue",
+            "text": "Kita is still gathering the steps for registering a business with the Bureau of Internal Revenue (BIR). Read the official BIR site for the current requirements.",
+            "aliases": ["BIR", "Bureau of Internal Revenue"],
+            "asks": ["How do I register with BIR?"],
+            "source_url": "https://www.bir.gov.ph/",
+            "verified_on": "",
+            "verified_by": ""
+        },
+        {
+            "id": "start-business-sec",
+            "title": "Securities and Exchange Commission",
+            "text": "Kita is still gathering the steps for registering a corporation or partnership with the Securities and Exchange Commission (SEC). Read the official SEC site for the current requirements.",
+            "aliases": ["SEC", "Securities and Exchange Commission"],
+            "asks": [
+                "How do I register a corporation?",
+                "How do I register with SEC?"
+            ],
+            "source_url": "https://www.sec.gov.ph/",
+            "verified_on": "",
+            "verified_by": ""
+        }
+    ]
+}

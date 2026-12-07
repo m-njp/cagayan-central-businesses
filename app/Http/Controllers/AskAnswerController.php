@@ -11,6 +11,6 @@ final class AskAnswerController extends Controller
 {
     public function store(AskQuestionRequest $request, AnswerQuestion $answerQuestion): JsonResponse
     {
-        return response()->json(['data' => $answerQuestion->handle($request->question(), $request->history(), $request->spoken())]);
+        return response()->json(['data' => $answerQuestion->handle($request->question(), $request->thread(), $request->spoken())]);
     }
 }

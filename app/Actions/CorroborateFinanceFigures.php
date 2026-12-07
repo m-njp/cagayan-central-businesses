@@ -12,6 +12,7 @@ use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
 use App\Services\FinanceReportIssues;
 use App\Services\FinanceSignOff;
+use App\Services\PesoFormat;
 use App\Services\RefreshFinanceMetrics;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,7 @@ final class CorroborateFinanceFigures
         private readonly FinanceSignOff $signOff,
         private readonly RefreshFinanceMetrics $metrics,
         private readonly FinanceReportIssues $issues,
+        private readonly PesoFormat $pesos,
     ) {}
 
     /** @return array{corroborated: array<int, int>, newest: array<int, int>, reopened: int} Pending figures signed off, by fiscal year */
@@ -171,19 +173,9 @@ final class CorroborateFinanceFigures
 
         return sprintf(
             'Corroborated within ₱1.00: the %d report prints %s and the %d report %s, a difference of %s; the %d report prevails',
-            $years[0], $this->peso((string) $current->value), $years[1], $this->peso((string) $prior->value),
-            $this->peso(ltrim($difference, '-')), $years[1],
+            $years[0], $this->pesos->exact((string) $current->value), $years[1], $this->pesos->exact((string) $prior->value),
+            $this->pesos->exact(ltrim($difference, '-')), $years[1],
         );
-    }
-
-    /** ₱1,234,567.89 from a decimal string, grouping digits without converting money to a float. */
-    private function peso(string $amount): string
-    {
-        $negative = str_starts_with($amount, '-');
-        [$whole, $cents] = array_pad(explode('.', ltrim($amount, '-')), 2, '00');
-        $grouped = strrev(implode(',', str_split(strrev($whole), 3)));
-
-        return ($negative ? '-' : '').'₱'.$grouped.'.'.str_pad(substr($cents, 0, 2), 2, '0');
     }
 
     /** One line of one government in one kind of report. */

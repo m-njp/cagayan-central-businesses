@@ -1,0 +1,1 @@
+SHAPE: Start with who is highest or how the towns differ, with the amounts. Then at most three bullets: the gap or percent difference, the Sum of Reporting Towns when given, and any town that moved against the trend.

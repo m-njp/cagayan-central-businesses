@@ -15,7 +15,7 @@ import { prefersReducedMotion } from '@/hooks/use-spring';
 import { useTalk } from '@/hooks/use-talk';
 import { useVoiceRecorder } from '@/hooks/use-voice-recorder';
 import type { AskKitaSettings } from '@/lib/ask-kita';
-import { SUGGESTED_QUESTIONS, waitStep } from '@/lib/ask-kita';
+import { SUGGESTED_QUESTIONS, plainText, waitStep } from '@/lib/ask-kita';
 import { icons } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
@@ -105,11 +105,19 @@ export function AskKitaDialog({
         });
     }, [turns.length, pending, talking]);
 
-    const showSuggestions =
-        pending === null &&
-        (latest === null ||
-            latest.reply.status === 'not_found' ||
-            latest.reply.status === 'refused');
+    // The server suggests follow-ups for each answer; the opening questions stand in before the first one, and for a
+    // reply kept from before suggestions existed.
+    const suggestions =
+        pending !== null
+            ? []
+            : latest === null
+              ? SUGGESTED_QUESTIONS
+              : latest.reply.suggestions?.length
+                ? latest.reply.suggestions
+                : latest.reply.status === 'not_found' ||
+                    latest.reply.status === 'refused'
+                  ? SUGGESTED_QUESTIONS
+                  : [];
 
     const send = (question: string) => {
         if (question.trim() === '' || pending !== null) return;
@@ -220,14 +228,14 @@ export function AskKitaDialog({
                                 </div>
                             </Rise>
                         )}
-                        {showSuggestions && (
+                        {suggestions.length > 0 && (
                             <div
                                 className={cn(
                                     'flex flex-wrap gap-2',
                                     latest === null && 'mt-auto justify-center',
                                 )}
                             >
-                                {SUGGESTED_QUESTIONS.map((question) => (
+                                {suggestions.map((question) => (
                                     <Button
                                         key={question}
                                         variant="outline"
@@ -247,7 +255,7 @@ export function AskKitaDialog({
                               ? 'Writing down your question'
                               : pending !== null
                                 ? wait.line
-                                : (latest?.reply.text ?? '')}
+                                : plainText(latest?.reply.text ?? '')}
                     </div>
                     <form
                         className="flex flex-col gap-2"

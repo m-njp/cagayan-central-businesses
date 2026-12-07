@@ -1,0 +1,1 @@
+SHAPE: Start with the total of active businesses for the place and year, then the largest Business Categories or towns, and new against closed businesses. Counts only; never sales or a single business.

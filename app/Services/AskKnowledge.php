@@ -3,18 +3,23 @@
 namespace App\Services;
 
 use App\Data\AskKnowledgeEntry;
+use App\Queries\AskGeneratedKnowledgeQuery;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use RuntimeException;
 
 /**
- * Reads the Ask Kita knowledge from its single sources: the entry files in resources/content/ask and the Government
- * Finances Guide the Economy page already shows. Braced words are filled from config or the published finance
- * years, so no limit or year is copied into the text.
+ * Reads the Ask Kita knowledge from its single sources: the entry files in resources/content/ask, the Government
+ * Finances Guide the Economy page already shows, and entries written from the database (finance lines, coverage,
+ * Business Categories). Braced words are filled from config or the published finance years, so no limit or year is
+ * copied into the text.
  */
 final class AskKnowledge
 {
-    public function __construct(private readonly FinanceYears $financeYears) {}
+    public function __construct(
+        private readonly FinanceYears $financeYears,
+        private readonly AskGeneratedKnowledgeQuery $generated,
+    ) {}
 
     /**
      * Entries ready to index, and the ids left out with the reason.
@@ -23,11 +28,50 @@ final class AskKnowledge
      */
     public function load(): array
     {
+        return $this->build([...$this->fileEntries(), ...$this->guideEntries(), ...$this->generated->get()]);
+    }
+
+    /**
+     * The glossary terms with the other names a question may use ("NTA", "National Tax Allotment", "IRA"), so a
+     * question naming one also searches for the term and always has its definition in the context.
+     *
+     * @return list<array{entry: AskKnowledgeEntry, aliases: list<string>}>
+     */
+    public function glossary(): array
+    {
+        $path = resource_path(config('cagayan.ask.knowledge_path').'/glossary.json');
+
+        if (! File::exists($path)) {
+            return [];
+        }
+
+        $file = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
+        $raws = array_values(array_map(fn (array $raw): array => $raw + ['topic' => $file['topic'] ?? 'glossary', 'section' => $file['section'] ?? 'Glossary'], $file['entries'] ?? []));
+        $entries = collect($this->build($raws)['entries'])->keyBy('id');
+        $terms = [];
+
+        foreach ($raws as $raw) {
+            $entry = $entries->get((string) ($raw['id'] ?? ''));
+
+            if ($entry !== null) {
+                $terms[] = ['entry' => $entry, 'aliases' => array_values(array_map('strval', [$entry->title, ...($raw['aliases'] ?? [])]))];
+            }
+        }
+
+        return $terms;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $raws
+     * @return array{entries: list<AskKnowledgeEntry>, skipped: array<string, string>}
+     */
+    private function build(array $raws): array
+    {
         $entries = [];
         $skipped = [];
         $tokens = $this->tokens();
 
-        foreach ([...$this->fileEntries(), ...$this->guideEntries()] as $raw) {
+        foreach ($raws as $raw) {
             $id = (string) ($raw['id'] ?? '');
             $reason = $this->missing($raw);
 
@@ -48,6 +92,8 @@ final class AskKnowledge
                 asks: array_values(array_map('strval', $raw['asks'] ?? [])),
                 page: $raw['page'] ?? null,
                 sourceUrl: $raw['source_url'] ?? null,
+                topic: (string) ($raw['topic'] ?? 'using-kita'),
+                section: isset($raw['section']) ? (string) $raw['section'] : null,
             );
         }
 
@@ -89,8 +135,9 @@ final class AskKnowledge
         foreach (File::glob(resource_path(config('cagayan.ask.knowledge_path').'/*.json')) as $path) {
             $file = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
 
+            // A file names its topic and section once; an entry may name its own.
             foreach ($file['entries'] ?? [] as $entry) {
-                $entries[] = $entry;
+                $entries[] = $entry + array_filter(['topic' => $file['topic'] ?? null, 'section' => $file['section'] ?? null]);
             }
         }
 
@@ -142,7 +189,7 @@ final class AskKnowledge
             }
         }
 
-        return $entries;
+        return array_map(fn (array $entry): array => $entry + ['topic' => 'finances', 'section' => 'Government Finances Guide'], $entries);
     }
 
     /** @return array<string, string> */

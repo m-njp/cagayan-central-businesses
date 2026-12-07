@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    blocks,
     canRetry,
-    historyOf,
     keepsTalking,
     orbStateFor,
     parseAnswer,
     sentences,
     spokenParts,
+    threadOf,
     waitStep,
 } from '../../resources/js/lib/ask-kita.ts';
 
@@ -29,10 +30,20 @@ void test('only busy and failed offer Try Again, and only replies Kita could giv
     const reply = (status) => ({ status, text: 'x', sources: [], voice: null });
 
     assert.deepEqual(
-        ['answered', 'not_found', 'refused', 'busy', 'off', 'failed'].map(
-            (status) => [canRetry(reply(status)), keepsTalking(reply(status))],
-        ),
         [
+            'answered',
+            'clarify',
+            'not_found',
+            'refused',
+            'busy',
+            'off',
+            'failed',
+        ].map((status) => [
+            canRetry(reply(status)),
+            keepsTalking(reply(status)),
+        ]),
+        [
+            [false, true],
             [false, true],
             [false, true],
             [false, true],
@@ -52,23 +63,69 @@ void test('the orb shows thinking while the words are written down and rests whe
     );
 });
 
-void test('a follow-up sends only the last answered turns', () => {
-    const turn = (question, status) => ({
-        id: question,
-        question,
-        reply: { status, text: `${question} answer`, sources: [] },
+void test('a follow-up sends the latest sealed thread, and a retry the one before the retried turn', () => {
+    const turn = (id, thread) => ({
+        id,
+        question: id,
+        reply: { status: 'answered', text: 'x', sources: [], thread },
     });
     const turns = [
-        turn('one', 'answered'),
-        turn('two', 'answered'),
-        turn('three', 'failed'),
-        turn('four', 'answered'),
+        turn('one', 'sealed-1'),
+        turn('two', 'sealed-2'),
+        turn('three', null),
     ];
 
-    assert.deepEqual(historyOf(turns, 2), [
-        { question: 'two', answer: 'two answer' },
-        { question: 'four', answer: 'four answer' },
-    ]);
+    assert.equal(threadOf(turns), 'sealed-2');
+    assert.equal(threadOf(turns, 'two'), 'sealed-1');
+    assert.equal(threadOf(turns, 'one'), null);
+    assert.equal(threadOf([]), null);
+});
+
+void test('an answer reads as paragraphs, bullets and steps with bold, and nothing else is markup', () => {
+    assert.deepEqual(
+        blocks(
+            [
+                'Income was **₱1.33 billion** in FY2025.',
+                '',
+                '- Up **₱20 million**',
+                '- Down 2.1%',
+                '1. Open Economy',
+                '2. Pick a town',
+                '<b>x</b> # not a heading',
+            ].join('\n'),
+        ),
+        [
+            {
+                kind: 'paragraph',
+                spans: [
+                    { text: 'Income was ', bold: false },
+                    { text: '₱1.33 billion', bold: true },
+                    { text: ' in FY2025.', bold: false },
+                ],
+            },
+            {
+                kind: 'bullets',
+                items: [
+                    [
+                        { text: 'Up ', bold: false },
+                        { text: '₱20 million', bold: true },
+                    ],
+                    [{ text: 'Down 2.1%', bold: false }],
+                ],
+            },
+            {
+                kind: 'steps',
+                items: [
+                    [{ text: 'Open Economy', bold: false }],
+                    [{ text: 'Pick a town', bold: false }],
+                ],
+            },
+            {
+                kind: 'paragraph',
+                spans: [{ text: '<b>x</b> # not a heading', bold: false }],
+            },
+        ],
+    );
 });
 
 void test('only a well formed answer is read from the response', () => {
@@ -81,6 +138,23 @@ void test('only a well formed answer is read from the response', () => {
             text: 'Hi',
             sources: [{ title: 'Home', url: '/' }],
             voice: null,
+            tables: [],
+            suggestions: [],
+            thread: null,
+        },
+    );
+    assert.deepEqual(
+        parseAnswer(
+            '{"data":{"status":"clarify","text":"Rank by what?","sources":[],"suggestions":["Highest Income",3],"thread":"sealed"}}',
+        ),
+        {
+            status: 'clarify',
+            text: 'Rank by what?',
+            sources: [],
+            voice: null,
+            tables: [],
+            suggestions: ['Highest Income'],
+            thread: 'sealed',
         },
     );
     assert.deepEqual(
@@ -127,5 +201,13 @@ void test('read aloud speaks the server parts, or the sentences of a reply writt
             sources: [],
         }),
         ['Kita is busy.', 'Try again in a minute.'],
+    );
+    assert.deepEqual(
+        spokenParts({
+            status: 'failed',
+            text: 'It was **high**.\n- Up a lot',
+            sources: [],
+        }),
+        ['It was high.', 'Up a lot'],
     );
 });

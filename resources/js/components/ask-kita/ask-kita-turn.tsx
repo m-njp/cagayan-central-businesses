@@ -1,6 +1,8 @@
 import { http } from '@inertiajs/react';
 import type { PointerEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { ExactAmount } from '@/components/charts/exact-amount';
+import { TrendMark } from '@/components/charts/trend-mark';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -8,10 +10,28 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { prefersReducedMotion, useSpring } from '@/hooks/use-spring';
-import type { AskSource, AskTurn } from '@/lib/ask-kita';
-import { REVEAL_STEP_MS, canRetry, sentences } from '@/lib/ask-kita';
+import type {
+    AskBlock,
+    AskSource,
+    AskSpan,
+    AskTable,
+    AskTableCell,
+    AskTurn,
+} from '@/lib/ask-kita';
+import { REVEAL_STEP_MS, blocks, canRetry } from '@/lib/ask-kita';
+import { NOT_AVAILABLE, formatCount } from '@/lib/format';
+import { formatExactPesos, formatShortPesos } from '@/lib/performance-format';
+import { trendOf } from '@/lib/trend';
 import { icons } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { store as storeFeedback } from '@/routes/public/answer-feedback';
@@ -69,7 +89,7 @@ export function KitaLabel() {
     );
 }
 
-// How many sentences of a new answer are showing. The server checked the whole answer before it arrived; this only
+// How many blocks of a new answer are showing. The server checked the whole answer before it arrived; this only
 // paces it, so a long answer does not land as one wall of text.
 function useReveal(count: number, animate: boolean): number {
     const [shown, setShown] = useState(animate ? 0 : count);
@@ -108,32 +128,35 @@ export function Turn({
     onRetry: () => void;
 }) {
     const { reply } = turn;
-    const pieces = sentences(reply.text);
+    const pieces = blocks(reply.text);
     const shown = useReveal(pieces.length, fresh);
     const revealed = shown >= pieces.length;
     const rateable =
         reply.status === 'answered' || reply.status === 'not_found';
+    const tables = reply.tables ?? [];
 
     return (
         <div className="flex flex-col gap-3">
             <Question text={turn.question} />
             <KitaLabel />
-            {/* Hidden sentences keep their space, so the thread does not jump while the answer appears. */}
-            <p className="type-body break-words whitespace-pre-line">
-                {pieces.map((piece, index) => (
-                    <span
+            {/* Hidden blocks keep their space, so the thread does not jump while the answer appears. */}
+            <div className="flex flex-col gap-2 type-body break-words">
+                {pieces.map((block, index) => (
+                    <AnswerBlock
                         key={index}
+                        block={block}
                         className={cn(
                             'motion-safe:transition-opacity motion-safe:duration-(--duration-base) motion-safe:ease-out-soft',
                             index < shown ? 'opacity-100' : 'opacity-0',
                         )}
-                    >
-                        {piece}
-                    </span>
+                    />
                 ))}
-            </p>
+            </div>
             {revealed && (
                 <>
+                    {tables.map((table, index) => (
+                        <AnswerTable key={index} table={table} />
+                    ))}
                     {reply.sources.length > 0 && (
                         <SourcesChip sources={reply.sources} />
                     )}
@@ -158,6 +181,151 @@ export function Turn({
                 </>
             )}
         </div>
+    );
+}
+
+function Spans({ spans }: { spans: AskSpan[] }) {
+    return spans.map((span, index) =>
+        span.bold ? (
+            <strong key={index} className="font-semibold">
+                {span.text}
+            </strong>
+        ) : (
+            <span key={index}>{span.text}</span>
+        ),
+    );
+}
+
+function AnswerBlock({
+    block,
+    className,
+}: {
+    block: AskBlock;
+    className: string;
+}) {
+    if (block.kind === 'paragraph') {
+        return (
+            <p className={className}>
+                <Spans spans={block.spans} />
+            </p>
+        );
+    }
+
+    const List = block.kind === 'steps' ? 'ol' : 'ul';
+
+    return (
+        <List
+            className={cn(
+                'flex flex-col gap-1 pl-5',
+                block.kind === 'steps' ? 'list-decimal' : 'list-disc',
+                className,
+            )}
+        >
+            {block.items.map((item, index) => (
+                <li key={index}>
+                    <Spans spans={item} />
+                </li>
+            ))}
+        </List>
+    );
+}
+
+// A figure as the Economy table shows it: shortened pesos with the exact amount and its change on hover, or the
+// exact amount when the visitor asked for it. A year with no published figure reads N/A, never 0.
+function TableFigure({
+    cell,
+    unit,
+    exact,
+}: {
+    cell: AskTableCell | null;
+    unit: 'peso' | 'count';
+    exact: boolean;
+}) {
+    if (cell === null) {
+        return (
+            <span className="text-muted-foreground" title={NOT_AVAILABLE}>
+                N/A
+            </span>
+        );
+    }
+
+    if (unit === 'count') {
+        return <>{formatCount(Number(cell.value))}</>;
+    }
+
+    const trend = trendOf(cell.change);
+    const change =
+        cell.change === null
+            ? null
+            : `${formatExactPesos(cell.change)}${cell.percentChange === null ? '' : ` (${Number(cell.percentChange) > 0 ? '+' : ''}${Number(cell.percentChange).toFixed(1)}%)`} from the year before`;
+
+    return (
+        <span className="inline-flex items-center gap-1">
+            {exact ? (
+                formatExactPesos(cell.value)
+            ) : (
+                <ExactAmount
+                    exact={formatExactPesos(cell.value)}
+                    detail={change}
+                >
+                    {formatShortPesos(cell.value)}
+                </ExactAmount>
+            )}
+            {trend && (
+                <span className={trend.tone}>
+                    <TrendMark trend={trend} />
+                </span>
+            )}
+        </span>
+    );
+}
+
+function AnswerTable({ table }: { table: AskTable }) {
+    return (
+        <figure className="flex flex-col gap-2">
+            <figcaption className="type-label">{table.title}</figcaption>
+            <Table data-striped>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead />
+                        {table.columns.map((column) => (
+                            <TableHead
+                                key={column.label}
+                                className="text-right"
+                            >
+                                {column.label}
+                            </TableHead>
+                        ))}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {table.rows.map((row) => (
+                        <TableRow key={row.label}>
+                            <TableHead scope="row" className="font-normal">
+                                {row.label}
+                            </TableHead>
+                            {row.cells.map((cell, index) => (
+                                <TableCell
+                                    key={index}
+                                    className="text-right font-mono tabular-nums"
+                                >
+                                    <TableFigure
+                                        cell={cell}
+                                        unit={
+                                            table.columns[index]?.unit ?? 'peso'
+                                        }
+                                        exact={table.exact}
+                                    />
+                                </TableCell>
+                            ))}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+            {table.note && (
+                <p className="type-meta text-muted-foreground">{table.note}</p>
+            )}
+        </figure>
     );
 }
 

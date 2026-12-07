@@ -1,0 +1,1 @@
+SHAPE: Start with the latest figure asked for and its change from the year before, the key amount in bold. Then at most three bullets on the largest changes or turning points in the years given.

@@ -13,7 +13,8 @@ class AskQuestionRequest extends FormRequest
     }
 
     /**
-     * The conversation lives in the visitor's browser only; it sends back its last turns so a follow-up can be read.
+     * The conversation lives in the visitor's browser as a token the server sealed (AskThread); it is sent back so a
+     * follow-up can be read, and the server ignores one it cannot open.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -22,9 +23,7 @@ class AskQuestionRequest extends FormRequest
         return [
             'question' => ['required', 'string', 'max:'.config('cagayan.ask.question_max')],
             'spoken' => ['sometimes', 'boolean'],
-            'history' => ['nullable', 'array', 'max:'.config('cagayan.ask.history_turns')],
-            'history.*.question' => ['required', 'string', 'max:'.config('cagayan.ask.question_max')],
-            'history.*.answer' => ['required', 'string', 'max:'.config('cagayan.ask.answer_max')],
+            'thread' => ['nullable', 'string', 'max:'.config('cagayan.ask.thread_max')],
         ];
     }
 
@@ -42,15 +41,9 @@ class AskQuestionRequest extends FormRequest
     /** Plain text only: tags and control characters are removed and spaces collapsed before the length rules run. */
     protected function prepareForValidation(): void
     {
-        $history = $this->input('history');
-
-        $this->merge(array_filter([
-            'question' => is_string($this->input('question')) ? $this->plain($this->input('question')) : null,
-            'history' => is_array($history) ? array_map(fn (mixed $turn): mixed => is_array($turn) ? array_map(
-                fn (mixed $value): mixed => is_string($value) ? $this->plain($value) : $value,
-                $turn,
-            ) : $turn, $history) : null,
-        ], fn (mixed $value): bool => $value !== null));
+        if (is_string($this->input('question'))) {
+            $this->merge(['question' => $this->plain($this->input('question'))]);
+        }
     }
 
     public function question(): string
@@ -64,13 +57,11 @@ class AskQuestionRequest extends FormRequest
         return $this->boolean('spoken');
     }
 
-    /** @return list<array{question: string, answer: string}> */
-    public function history(): array
+    public function thread(): ?string
     {
-        return array_values(array_map(fn (array $turn): array => [
-            'question' => (string) $turn['question'],
-            'answer' => (string) $turn['answer'],
-        ], (array) $this->validated('history', [])));
+        $thread = $this->validated('thread');
+
+        return is_string($thread) ? $thread : null;
     }
 
     private function plain(string $value): string

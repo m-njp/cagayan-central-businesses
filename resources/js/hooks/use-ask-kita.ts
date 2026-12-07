@@ -5,13 +5,11 @@ import {
     ASK_TIMEOUT_SECONDS,
     BUSY_TEXT,
     FAILED_TEXT,
-    historyOf,
     parseAnswer,
+    threadOf,
 } from '@/lib/ask-kita';
 import { store as storeAnswer } from '@/routes/public/answers';
 
-// Matches cagayan.ask.history_turns: the server reads a follow-up from the last two answered turns.
-const HISTORY_TURNS = 2;
 const STORAGE_KEY = 'ask-kita-thread';
 
 function storedTurns(): AskTurn[] {
@@ -62,10 +60,7 @@ export function useAskKita() {
         inFlight.current = true;
         setError(null);
         setPending(text);
-        const history = historyOf(
-            latestTurns.current.filter((turn) => turn.id !== replaceId),
-            HISTORY_TURNS,
-        );
+        const thread = threadOf(latestTurns.current, replaceId);
         const request = new AbortController();
         controller.current = request;
         const timeout = window.setTimeout(
@@ -83,7 +78,7 @@ export function useAskKita() {
             const response = await http.getClient().request({
                 method: 'post',
                 url: storeAnswer().url,
-                data: { question: text, history, spoken },
+                data: { question: text, thread, spoken },
                 headers: { Accept: 'application/json' },
                 signal: request.signal,
             });
@@ -101,6 +96,9 @@ export function useAskKita() {
                     text: BUSY_TEXT,
                     sources: [],
                     voice: null,
+                    tables: [],
+                    suggestions: [],
+                    thread: null,
                 };
             } else if (status === 422) {
                 const body = parseErrors(response?.data ?? '');
@@ -163,7 +161,7 @@ function parseErrors(body: string): string | null {
             JSON.parse(body) as { errors?: Record<string, string[]> }
         ).errors;
 
-        return errors?.question?.[0] ?? errors?.history?.[0] ?? null;
+        return errors?.question?.[0] ?? null;
     } catch {
         return null;
     }
