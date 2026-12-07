@@ -1,1 +1,1 @@
-SHAPE: Start with the total of active businesses for the place and year, then the largest Business Categories or towns, and new against closed businesses. Counts only; never sales or a single business.
+SHAPE: Answer the business question from the counts: the active total, or the fastest-moving Business Category or industry, with one supporting figure (new against closed, or the change over the years). At most three sentences. Counts only; never sales or a single business.

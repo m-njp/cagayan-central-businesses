@@ -14,5 +14,11 @@ final readonly class AskBusinessQuestion
         public array $categoryIds,
         public ?int $year,
         public bool $ranking,
+        public string $groupBy = 'category',
+        public bool $trends = false,
+        public ?string $industry = null,
+        public ?int $fromYear = null,
+        public ?int $toYear = null,
+        public string $sortBy = 'active',
     ) {}
 }

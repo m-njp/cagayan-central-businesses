@@ -7,7 +7,8 @@ use App\Enums\AskTopic;
 
 /**
  * What one message to Ask Kita asks for, read by the word lists (AskFigureIntent::reading): the towns, lines, Business
- * Categories, years and glossary terms it names, whether it ranks or follows the previous turn, and how to show it.
+ * Categories, years and glossary terms it names, whether it ranks or follows the previous turn, and how to show it:
+ * `list` asks for the whole list (a table), `heading` asks where a figure is going (the trend in words, no forecast).
  */
 final readonly class AskReading
 {
@@ -32,5 +33,14 @@ final readonly class AskReading
         public bool $table,
         public bool $exact,
         public bool $expound,
+        public bool $allYears = false,
+        public bool $bottom = false,
+        public bool $growth = false,
+        public bool $deficit = false,
+        public bool $businessTrends = false,
+        public bool $byIndustry = false,
+        public bool $wishes = false,
+        public bool $list = false,
+        public bool $heading = false,
     ) {}
 }

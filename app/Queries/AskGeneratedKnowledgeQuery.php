@@ -24,7 +24,7 @@ final class AskGeneratedKnowledgeQuery
     /** @return list<array<string, mixed>> */
     public function get(): array
     {
-        return [...$this->financeLines(), $this->coverage(), ...$this->categories()];
+        return [...$this->financeLines(), $this->coverage(), ...$this->categories(), ...$this->industries()];
     }
 
     /** @return list<array<string, mixed>> */
@@ -97,6 +97,34 @@ final class AskGeneratedKnowledgeQuery
                     'section' => 'Business Categories',
                 ];
             })->all());
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function industries(): array
+    {
+        $rows = DB::table('business_types as t')
+            ->join('business_categories as c', 'c.id', '=', 't.business_category_id')
+            ->whereNotNull('t.psic_section')
+            ->whereNotNull('t.psic_section_name')
+            ->orderBy('t.psic_section')->orderBy('t.name')
+            ->get(['t.psic_section', 't.psic_section_name', 't.name as type_name', 'c.name as category_name']);
+
+        return array_values($rows->groupBy('psic_section')->map(function ($group, string $section): array {
+            $name = (string) $group->first()->psic_section_name;
+            $categories = $group->pluck('category_name')->unique()->values()->implode(', ');
+            $types = $group->pluck('type_name')->unique()->values()->implode(', ');
+            $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $section) ?? $section);
+
+            return [
+                'id' => "industry-{$slug}",
+                'title' => $name,
+                'text' => "{$name} (PSIC Section {$section}) is an official industry tracked on Kita's Economy page under Business Activity Over Time. On Kita it covers Business Categories {$categories}, including Business Types {$types}.",
+                'asks' => ["What businesses are in the {$name} industry?", "{$name} industry trend", "PSIC section {$section}"],
+                'page' => 'public.economic-performance',
+                'topic' => 'business-categories',
+                'section' => 'Official Industries (PSIC)',
+            ];
+        })->all());
     }
 
     private function governments(): int

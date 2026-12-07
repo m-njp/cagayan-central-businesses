@@ -6,8 +6,10 @@ namespace App\Enums;
 enum AskQuestionKind: string
 {
     case Figures = 'figures';
+    case Trend = 'trend';
     case Compare = 'compare';
     case Business = 'business';
+    case Wishes = 'wishes';
     case Glossary = 'glossary';
     case StartBusiness = 'start-business';
     case Greeting = 'greeting';

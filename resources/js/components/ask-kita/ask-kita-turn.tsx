@@ -10,6 +10,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Surface } from '@/components/ui/surface';
 import {
     Table,
     TableBody,
@@ -22,19 +23,28 @@ import { Textarea } from '@/components/ui/textarea';
 import { prefersReducedMotion, useSpring } from '@/hooks/use-spring';
 import type {
     AskBlock,
+    AskFeedbackVote,
     AskSource,
     AskSpan,
     AskTable,
     AskTableCell,
     AskTurn,
 } from '@/lib/ask-kita';
-import { REVEAL_STEP_MS, blocks, canRetry } from '@/lib/ask-kita';
+import {
+    REVEAL_STEP_MS,
+    blocks,
+    canRetry,
+    plainText,
+    tableToTsv,
+} from '@/lib/ask-kita';
 import { NOT_AVAILABLE, formatCount } from '@/lib/format';
+import { icons } from '@/lib/icons';
 import { formatExactPesos, formatShortPesos } from '@/lib/performance-format';
 import { trendOf } from '@/lib/trend';
-import { icons } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 import { store as storeFeedback } from '@/routes/public/answer-feedback';
+
+const COLLAPSE_ROWS_AFTER = 10;
 
 // New messages rise into place; turns already in the thread when the dialog opened appear as they are.
 export function Rise({
@@ -59,12 +69,16 @@ export function Rise({
         { from: animate ? 0 : 1 },
     );
 
-    return <div ref={element}>{children}</div>;
+    return (
+        <div ref={element} className="min-w-0">
+            {children}
+        </div>
+    );
 }
 
 export function Question({ text }: { text: string }) {
     return (
-        <p className="ml-auto max-w-[85%] rounded-sm bg-muted px-3 py-2 type-body break-words whitespace-pre-line">
+        <p className="ml-auto max-w-[85%] rounded-sm border bg-card px-3.5 py-2.5 type-body break-words whitespace-pre-line">
             {text}
         </p>
     );
@@ -117,15 +131,27 @@ function useReveal(count: number, animate: boolean): number {
 export function Turn({
     turn,
     fresh,
+    first,
     noteMax,
     busy,
+    latest,
+    onAsk,
     onRetry,
+    onReveal,
+    onFeedback,
+    onNavigate,
 }: {
     turn: AskTurn;
     fresh: boolean;
+    first: boolean;
     noteMax: number;
     busy: boolean;
+    latest: boolean;
+    onAsk: (question: string) => void;
     onRetry: () => void;
+    onReveal?: () => void;
+    onFeedback: (vote: AskFeedbackVote) => void;
+    onNavigate?: (url: string) => void;
 }) {
     const { reply } = turn;
     const pieces = blocks(reply.text);
@@ -134,13 +160,36 @@ export function Turn({
     const rateable =
         reply.status === 'answered' || reply.status === 'not_found';
     const tables = reply.tables ?? [];
+    const links = reply.links ?? [];
+    // Kita's next steps answer the question its latest reply ends with; older turns drop theirs.
+    const offers = latest && !busy ? (reply.offers ?? []) : [];
+    const noticeTone =
+        reply.status === 'failed' || reply.status === 'busy'
+            ? 'border-l-2 border-destructive/50 pl-3'
+            : reply.status === 'clarify'
+              ? 'border-l-2 border-primary/50 pl-3'
+              : '';
+
+    useEffect(() => {
+        if (fresh && revealed) onReveal?.();
+    }, [fresh, revealed, onReveal]);
 
     return (
-        <div className="flex flex-col gap-3">
+        <div
+            className={cn(
+                'flex min-w-0 flex-col gap-3',
+                !first && 'border-t border-border/60 pt-6',
+            )}
+        >
             <Question text={turn.question} />
             <KitaLabel />
             {/* Hidden blocks keep their space, so the thread does not jump while the answer appears. */}
-            <div className="flex flex-col gap-2 type-body break-words">
+            <div
+                className={cn(
+                    'flex flex-col gap-2 type-body break-words',
+                    noticeTone,
+                )}
+            >
                 {pieces.map((block, index) => (
                     <AnswerBlock
                         key={index}
@@ -157,8 +206,40 @@ export function Turn({
                     {tables.map((table, index) => (
                         <AnswerTable key={index} table={table} />
                     ))}
-                    {reply.sources.length > 0 && (
-                        <SourcesChip sources={reply.sources} />
+                    {offers.length > 0 && (
+                        <div className="flex flex-wrap gap-x-5 gap-y-1">
+                            {offers.map((offer) => (
+                                <button
+                                    key={offer.question}
+                                    type="button"
+                                    title={offer.question}
+                                    onClick={() => onAsk(offer.question)}
+                                    className="cursor-pointer rounded-sm text-left type-body text-primary underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                >
+                                    {offer.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {(reply.sources.length > 0 || links.length > 0) && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {reply.sources.length > 0 && (
+                                <SourcesChip sources={reply.sources} />
+                            )}
+                            {links.map((link) => (
+                                <a
+                                    key={link.url}
+                                    {...sourceLink(link)}
+                                    onClick={() => onNavigate?.(link.url)}
+                                    className={CHIP}
+                                >
+                                    <span className="truncate underline underline-offset-4">
+                                        {link.title}
+                                    </span>
+                                    <icons.breadcrumb aria-hidden="true" />
+                                </a>
+                            ))}
+                        </div>
                     )}
                     {canRetry(reply) ? (
                         <Button
@@ -172,15 +253,54 @@ export function Turn({
                             Try Again
                         </Button>
                     ) : (
-                        rateable && (
-                            <div className="-ml-2 flex flex-wrap items-center gap-1">
-                                <AnswerFeedback turn={turn} noteMax={noteMax} />
-                            </div>
-                        )
+                        <div className="-ml-2 flex flex-wrap items-center gap-1">
+                            <CopyButton
+                                label="Copy Answer"
+                                text={plainText(reply.text)}
+                            />
+                            {rateable && (
+                                <AnswerFeedback
+                                    turn={turn}
+                                    noteMax={noteMax}
+                                    onFeedback={onFeedback}
+                                />
+                            )}
+                        </div>
                     )}
                 </>
             )}
         </div>
+    );
+}
+
+function CopyButton({ label, text }: { label: string; text: string }) {
+    const [copied, setCopied] = useState(false);
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1800);
+        } catch {
+            /* Clipboard may be unavailable in insecure contexts. */
+        }
+    };
+
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={copied ? 'Copied' : label}
+            title={copied ? 'Copied' : label}
+            onClick={() => void copy()}
+        >
+            {copied ? (
+                <icons.parsed aria-hidden="true" />
+            ) : (
+                <icons.copy aria-hidden="true" />
+            )}
+        </Button>
     );
 }
 
@@ -230,8 +350,8 @@ function AnswerBlock({
     );
 }
 
-// A figure as the Economy table shows it: shortened pesos with the exact amount and its change on hover, or the
-// exact amount when the visitor asked for it. A year with no published figure reads N/A, never 0.
+// A figure as the Economy table shows it: shortened pesos with exact amount and change on hover, exact when toggled,
+// or integer counts with YoY TrendMark arrows on multi-year business trends. Missing years always read N/A.
 function TableFigure({
     cell,
     unit,
@@ -249,11 +369,32 @@ function TableFigure({
         );
     }
 
+    const trend = trendOf(cell.change);
+
     if (unit === 'count') {
-        return <>{formatCount(Number(cell.value))}</>;
+        const countText = formatCount(Number(cell.value));
+
+        if (cell.change === null) {
+            return <>{countText}</>;
+        }
+
+        const delta = Number(cell.change);
+        const detail = `${delta > 0 ? '+' : ''}${formatCount(delta)}${cell.percentChange === null ? '' : ` (${Number(cell.percentChange) > 0 ? '+' : ''}${Number(cell.percentChange).toFixed(1)}%)`} from the year before`;
+
+        return (
+            <span className="inline-flex items-center gap-1">
+                <ExactAmount exact={countText} detail={detail}>
+                    {countText}
+                </ExactAmount>
+                {trend && (
+                    <span className={trend.tone}>
+                        <TrendMark trend={trend} />
+                    </span>
+                )}
+            </span>
+        );
     }
 
-    const trend = trendOf(cell.change);
     const change =
         cell.change === null
             ? null
@@ -280,14 +421,88 @@ function TableFigure({
     );
 }
 
+// Answer tables sit inside Surface (design.md, "Surfaces and Page Headers") so solid bg-card prevents backdrop bleed,
+// and expose zero-request client-side Short/Exact toggling, TSV copy, Rank numbers, and Top-10 collapse on long lists.
 function AnswerTable({ table }: { table: AskTable }) {
+    const [exact, setExact] = useState(table.exact);
+    const [expanded, setExpanded] = useState(false);
+    const hasPesos = table.columns.some((column) => column.unit === 'peso');
+    const summaryRows = table.rows.filter(
+        (row) => row.label === 'Sum of Reporting Towns',
+    );
+    const itemRows = table.rows.filter(
+        (row) => row.label !== 'Sum of Reporting Towns',
+    );
+    const collapsible = itemRows.length > COLLAPSE_ROWS_AFTER;
+    const visibleItems =
+        collapsible && !expanded
+            ? itemRows.slice(0, COLLAPSE_ROWS_AFTER)
+            : itemRows;
+    const displayedRows = [...visibleItems, ...summaryRows];
+
+    const wideTable = table.columns.length >= 4;
+
     return (
-        <figure className="flex flex-col gap-2">
-            <figcaption className="type-label">{table.title}</figcaption>
-            <Table data-striped>
+        <Surface
+            title={table.title}
+            className="max-w-full [&_[data-slot=table-container]]:scrollbar-quiet"
+            toolbar={
+                <>
+                    {hasPesos && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-pressed={exact}
+                            onClick={() => setExact((current) => !current)}
+                        >
+                            {exact ? 'Short Amounts' : 'Exact Amounts'}
+                        </Button>
+                    )}
+                    <CopyButton label="Copy Table" text={tableToTsv(table)} />
+                </>
+            }
+            footer={
+                collapsible || table.note ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        {table.note ? (
+                            <p className="type-meta text-muted-foreground">
+                                {table.note}
+                            </p>
+                        ) : (
+                            <span />
+                        )}
+                        {collapsible && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                    setExpanded((current) => !current)
+                                }
+                            >
+                                {expanded
+                                    ? `Show Top ${COLLAPSE_ROWS_AFTER}`
+                                    : `Show All ${itemRows.length} Rows`}
+                            </Button>
+                        )}
+                    </div>
+                ) : undefined
+            }
+        >
+            <Table data-striped className={cn(wideTable && 'type-data')}>
                 <TableHeader>
                     <TableRow>
-                        <TableHead />
+                        {table.ranked && (
+                            <TableHead className="w-10 text-right">#</TableHead>
+                        )}
+                        <TableHead
+                            className={cn(
+                                wideTable &&
+                                    !table.ranked &&
+                                    'sticky left-0 z-10 bg-card shadow-[1px_0_0_var(--border)]',
+                            )}
+                        />
                         {table.columns.map((column) => (
                             <TableHead
                                 key={column.label}
@@ -299,33 +514,63 @@ function AnswerTable({ table }: { table: AskTable }) {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {table.rows.map((row) => (
-                        <TableRow key={row.label}>
-                            <TableHead scope="row" className="font-normal">
-                                {row.label}
-                            </TableHead>
-                            {row.cells.map((cell, index) => (
-                                <TableCell
-                                    key={index}
-                                    className="text-right font-mono tabular-nums"
+                    {displayedRows.map((row, rowIndex) => {
+                        const isSummary =
+                            row.label === 'Sum of Reporting Towns';
+                        const stickyCellBg = isSummary
+                            ? 'bg-muted'
+                            : rowIndex % 2 === 1
+                              ? 'bg-muted'
+                              : 'bg-card';
+
+                        return (
+                            <TableRow
+                                key={row.label}
+                                data-plain={isSummary ? '' : undefined}
+                                className={cn(
+                                    isSummary &&
+                                        'border-t-2 bg-muted/60 font-medium',
+                                )}
+                            >
+                                {table.ranked && (
+                                    <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
+                                        {isSummary ? '' : rowIndex + 1}
+                                    </TableCell>
+                                )}
+                                <TableHead
+                                    scope="row"
+                                    className={cn(
+                                        isSummary
+                                            ? 'font-medium'
+                                            : 'font-normal',
+                                        wideTable &&
+                                            !table.ranked &&
+                                            `sticky left-0 z-10 ${stickyCellBg} shadow-[1px_0_0_var(--border)]`,
+                                    )}
                                 >
-                                    <TableFigure
-                                        cell={cell}
-                                        unit={
-                                            table.columns[index]?.unit ?? 'peso'
-                                        }
-                                        exact={table.exact}
-                                    />
-                                </TableCell>
-                            ))}
-                        </TableRow>
-                    ))}
+                                    {row.label}
+                                </TableHead>
+                                {row.cells.map((cell, index) => (
+                                    <TableCell
+                                        key={index}
+                                        className="text-right font-mono tabular-nums"
+                                    >
+                                        <TableFigure
+                                            cell={cell}
+                                            unit={
+                                                table.columns[index]?.unit ??
+                                                'peso'
+                                            }
+                                            exact={exact}
+                                        />
+                                    </TableCell>
+                                ))}
+                            </TableRow>
+                        );
+                    })}
                 </TableBody>
             </Table>
-            {table.note && (
-                <p className="type-meta text-muted-foreground">{table.note}</p>
-            )}
-        </figure>
+        </Surface>
     );
 }
 
@@ -342,8 +587,7 @@ function sourceLink(source: AskSource) {
 const CHIP =
     'inline-flex h-control-compact max-w-full items-center gap-1.5 self-start rounded-sm border bg-card px-2 type-meta outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:transition-colors motion-safe:duration-(--duration-quick) [&_svg]:size-3.5 [&_svg]:shrink-0';
 
-// One chip per answer: the first source and "+N". The full list opens on hover or focus with a mouse, and on a tap on
-// touch screens, as a menu of links.
+// One chip per answer: only real data-backed sources (COA reports, system datasets, verified official URLs).
 export function SourcesChip({
     sources,
     className,
@@ -380,7 +624,6 @@ export function SourcesChip({
                 onPointerEnter={hover(true)}
                 onPointerLeave={hover(false)}
                 onPointerDown={(event) => {
-                    // A hover already opened it; a click should not close it again.
                     if (event.pointerType === 'mouse' && open)
                         event.preventDefault();
                 }}
@@ -409,11 +652,19 @@ export function SourcesChip({
     );
 }
 
-// Helpful or Not Helpful, with an optional short note after Not Helpful. Confirmed in place: the dialog stays open.
-function AnswerFeedback({ turn, noteMax }: { turn: AskTurn; noteMax: number }) {
+// Helpful or Not Helpful, with an optional note and Cancel option, persisted on the turn across dialog reopens.
+function AnswerFeedback({
+    turn,
+    noteMax,
+    onFeedback,
+}: {
+    turn: AskTurn;
+    noteMax: number;
+    onFeedback: (vote: AskFeedbackVote) => void;
+}) {
     const [state, setState] = useState<
         'idle' | 'note' | 'sending' | 'sent' | 'failed'
-    >('idle');
+    >(turn.feedback ? 'sent' : 'idle');
     const [note, setNote] = useState('');
 
     const send = async (helpful: boolean) => {
@@ -433,12 +684,13 @@ function AnswerFeedback({ turn, noteMax }: { turn: AskTurn; noteMax: number }) {
                 headers: { Accept: 'application/json' },
             });
             setState('sent');
+            onFeedback(helpful ? 'helpful' : 'not_helpful');
         } catch {
             setState('failed');
         }
     };
 
-    if (state === 'sent') {
+    if (state === 'sent' || turn.feedback) {
         return (
             <p className="px-2 type-meta text-muted-foreground">
                 Thanks for the feedback.
@@ -449,7 +701,7 @@ function AnswerFeedback({ turn, noteMax }: { turn: AskTurn; noteMax: number }) {
     if (state === 'note' || (state === 'sending' && note !== '')) {
         return (
             <form
-                className="flex basis-full flex-col gap-2"
+                className="mt-1 flex basis-full flex-col gap-2 pl-2"
                 onSubmit={(event) => {
                     event.preventDefault();
                     void send(false);
@@ -464,15 +716,28 @@ function AnswerFeedback({ turn, noteMax }: { turn: AskTurn; noteMax: number }) {
                     className="resize-none bg-card"
                     onChange={(event) => setNote(event.target.value)}
                 />
-                <Button
-                    type="submit"
-                    variant="outline"
-                    size="sm"
-                    className="self-start"
-                    disabled={state === 'sending'}
-                >
-                    Send Feedback
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        size="sm"
+                        disabled={state === 'sending'}
+                    >
+                        Send Feedback
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={state === 'sending'}
+                        onClick={() => {
+                            setNote('');
+                            setState('idle');
+                        }}
+                    >
+                        Cancel
+                    </Button>
+                </div>
             </form>
         );
     }

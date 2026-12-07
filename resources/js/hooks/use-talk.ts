@@ -15,9 +15,11 @@ type Ask = (
 export function useTalk({
     settings,
     ask,
+    apiError = null,
 }: {
     settings: AskKitaSettings;
     ask: Ask;
+    apiError?: string | null;
 }) {
     const mic = useRef(0);
     const recorder = useVoiceRecorder({
@@ -108,7 +110,7 @@ export function useTalk({
         heard,
         turn,
         caption: speech.caption,
-        notice: recorder.error,
+        notice: apiError ?? recorder.error,
         supported: recorder.supported,
         start,
         pause,

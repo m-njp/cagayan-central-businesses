@@ -8,6 +8,7 @@ import {
     parseAnswer,
     sentences,
     spokenParts,
+    tableToTsv,
     threadOf,
     waitStep,
 } from '../../resources/js/lib/ask-kita.ts';
@@ -16,10 +17,10 @@ void test('the wait line warms up as the answer takes longer', () => {
     assert.deepEqual(
         [0, 3.9, 4, 9, 16, 40].map((seconds) => waitStep(seconds).line),
         [
-            'Looking through the reports',
-            'Looking through the reports',
+            'Looking through the data',
+            'Looking through the data',
             'Just a moment',
-            'Whew, that is a hard question. Let me think more',
+            'Checking the numbers carefully',
             'Almost there',
             'Almost there',
         ],
@@ -131,29 +132,41 @@ void test('an answer reads as paragraphs, bullets and steps with bold, and nothi
 void test('only a well formed answer is read from the response', () => {
     assert.deepEqual(
         parseAnswer(
-            '{"data":{"status":"answered","text":"Hi","sources":[{"title":"Home","url":"/"}]}}',
+            '{"data":{"status":"answered","text":"Hi","sources":[{"title":"Tuguegarao FY2024 COA Report","url":"/finance-sources/1#page=2"}],"links":[{"title":"See Word Cloud on Home","url":"/#wish-cloud"}]}}',
         ),
         {
             status: 'answered',
             text: 'Hi',
-            sources: [{ title: 'Home', url: '/' }],
+            sources: [
+                {
+                    title: 'Tuguegarao FY2024 COA Report',
+                    url: '/finance-sources/1#page=2',
+                },
+            ],
+            links: [{ title: 'See Word Cloud on Home', url: '/#wish-cloud' }],
             voice: null,
             tables: [],
-            suggestions: [],
+            offers: [],
             thread: null,
         },
     );
     assert.deepEqual(
         parseAnswer(
-            '{"data":{"status":"clarify","text":"Rank by what?","sources":[],"suggestions":["Highest Income",3],"thread":"sealed"}}',
+            '{"data":{"status":"clarify","text":"Rank by what?","sources":[],"offers":[{"label":"Highest Income","question":"Which town has the highest income?"},{"label":"Broken"},"Lowest Income"],"thread":"sealed"}}',
         ),
         {
             status: 'clarify',
             text: 'Rank by what?',
             sources: [],
+            links: [],
             voice: null,
             tables: [],
-            suggestions: ['Highest Income'],
+            offers: [
+                {
+                    label: 'Highest Income',
+                    question: 'Which town has the highest income?',
+                },
+            ],
             thread: 'sealed',
         },
     );
@@ -167,6 +180,35 @@ void test('only a well formed answer is read from the response', () => {
     assert.equal(
         parseAnswer('{"data":{"status":"exploded","text":"x"}}'),
         null,
+    );
+});
+
+void test('tableToTsv exports ranked tables cleanly with Sum of Reporting Towns unranked', () => {
+    assert.equal(
+        tableToTsv({
+            title: 'Income by Town',
+            columns: [{ label: 'FY2024', unit: 'peso' }],
+            rows: [
+                {
+                    label: 'Tuguegarao City',
+                    cells: [
+                        {
+                            value: '1465000000.00',
+                            change: null,
+                            percentChange: null,
+                        },
+                    ],
+                },
+                {
+                    label: 'Sum of Reporting Towns',
+                    cells: [null],
+                },
+            ],
+            exact: false,
+            note: null,
+            ranked: true,
+        }),
+        'Rank\tItem\tFY2024\n1\tTuguegarao City\t1465000000.00\n\tSum of Reporting Towns\tN/A',
     );
 });
 

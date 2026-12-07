@@ -1,9 +1,9 @@
 ---
 title: "Ask Kita Question Box"
 created: "26-12-06"
-updated: "26-12-06"
+updated: "26-12-07"
 status: in-progress
-branch: "feat/ask-kita"
+branch: "feat/ask-kita-offers"
 base: staging
 predecessor: "archive/26-12-05-ask-the-reports-rag.md"
 ---
@@ -115,12 +115,29 @@ Slice 10: Router ("26-12-06", built, then removed the same day by the owner)
 - [x] Removed: `AskRouter`, `router.txt`, `GroqChat::structured`, the router config and daily counter, its tests and docs. The word lists read questions again; `AskReading` and `AskFigureIntent::reading` stay as their shape.
 - [x] Talk: a message mid-conversation with no knowledge, figures or counts, and a greeting after the first turn, gets one answer-model call from the conversation alone (`shapes/talk.txt`), keeping the thread's figures. Test written, not run.
 
+Slice 11: RAG upgrade ("26-12-07", built by another agent on this branch, committed as checkpoint `8c2f896`)
+- [x] Optional native tool calling on gpt-oss-20b (`AskTools`, off unless `ASK_USE_TOOLS=true`), falling back to the one-call planner.
+- [x] `AskRetriever` (Upstash plus word matching), `AskContextBuilder` (compact finance matrix, business trend series, Word Cloud tallies, number-check facts), `AskSourceResolver` (sources versus page links).
+- [x] Finance summaries (average, median, counts) for rankings; ranking sort, direction and filters (deficit, increased); business trend series by year; public Word Cloud tallies (`AskWishesQuery`).
+- [x] Series-aware `AskNumberCheck` with `AskVerificationFacts`.
+- [ ] Tests: not run, at the owner's request. Several `AskAnswerTest` assertions quote the earlier pipe-table prompt and likely need updating to the new context format before push.
+
+Slice 12: Answer first, then offer the next step ("26-12-07", owner: "answer the question directly, and then ... do you want me to show the entire history? Do you want me to create a table?")
+- [x] Cache: a recipe fingerprint (prompt files, `cagayan.ask` config, simulated switch, code recipe) in the answer and search cache keys; degraded replies are never cached; `metrics:refresh` clears answers.
+- [x] Scope: a question with no year reads the latest year only (its row carries the change from the year before); a named year reads that year only; about 60 words by default; rankings and business lists send the leaders only (`context_leaders`).
+- [x] Tables by rule, not by habit: when asked for, on a list request ("rank all towns"), after a format-only follow-up, when the answer is a grid (`table_grid_rows` rows across `table_grid_years` years), or a filtered ranking longer than the leaders. Supersedes "tables only when asked for".
+- [x] Offers replace suggestions (`AskOffers`, `AskOffer`): up to two under the latest answer, sent on tap; the model ends with one offer question. "Yes" takes the first offer, "the second one" the second; "no" gets a fixed reply. Starter cards only before the first question.
+- [x] Voice: two sentences plus the offer question; the table line rotates among three.
+- [x] Trends, not forecasts: history, trend and heading questions read every year with the `trend` shape and describe the direction in words, never a projected amount.
+- [x] Best business: Word Cloud wishes for a Business Type carry that type's active count (M17), while simulated records are on.
+- [x] Docs: D52 amendment, P16 amendment, design.md Ask Kita, roadmap.
+
 ## Deferred or Excluded
 
 - Permit and start-a-business answers until the team supplies entries with `source_url`, `verified_on` and `verified_by` (`.claude/rules/content.md`). Until then Kita says the guide is coming.
 - Token streaming: the number check needs the whole answer, so the browser reveals a checked answer instead (owner choice "26-12-06").
 - Automatic model rotation, and processing of feedback. Admins report feedback to the dev team by hand.
-- Business records, sales, owner data, wishes and Staff data are never indexed or sent to a provider.
+- Business records, sales, owner data, single wishes and their reasons, and Staff data are never indexed or sent to a provider. Word Cloud tallies may be sent ("26-12-07").
 
 ## Decisions and Sources
 
@@ -175,6 +192,16 @@ Slice 10: Router ("26-12-06", built, then removed the same day by the owner)
 | "26-12-06" | A model router (`AskRouter`, gpt-oss-20b, strict JSON schema) reads each message before retrieval: its act (question, format change, greeting, thanks, praise, correction, small talk, off topic), topic, towns, lines, categories, years, glossary terms, ranking, follow-up and format. The server checks every field against the database. The word lists become the fallback. Conversation acts get a short router-written reply that leads to a next question and keeps the thread's figures | Owner: "are we seriously hand writing specific words for that to trigger?", then "Build the router" |
 | "26-12-06" | Router removed; supersedes the row above. Greetings are fixed text again; thanks, praise, corrections and small talk get the not found replies | Owner, after a real English question about a new mall's effect on Tuguegarao got "Pasensya na, hindi ito saklaw ng Kita.": "can we remove this router?" |
 | "26-12-06" | Talk mid-conversation goes to the answer model (gpt-oss-120b) with the conversation alone and the `talk` shape; a first message with nothing to answer keeps the free fixed reply | Owner: "Yes, use 120b" |
+| "26-12-07" | Slice 11 recorded: another agent's RAG upgrade (tools, retriever, context builder, wishes, trends) committed as a checkpoint before Slice 12 | Owner chose "Commit checkpoint first" |
+| "26-12-07" | Answer first, then offer: narrow default scope, tables on request, offers with links under the latest answer replace the docked suggestions, "yes" takes the first offer. Supersedes "Up to three server suggestions per answer, shown above the composer" (Slice 9) | Owner: "it will just answer in a, the question directly, and then in the answer of the LLM, maybe we could add like, do you want me to show the entire history?"; chose "Offer + links" |
+| "26-12-07" | Spoken answers end with an offer question, and the table line varies | Owner: "I've added this. Do you want me to explain further? ... A continuity thing" |
+| "26-12-07" | Forecasting questions get trends in words, never a projected amount | Owner chose "Trends, no projection"; mvp-scope rules out black-box forecasts |
+| "26-12-07" | Word Cloud tallies (public labels and counts) may be sent to the model, labeled Sample Data. Amends P16 and the Deferred line "wishes ... never sent to a provider" | Owner: "I am fine with this, because we can make use of it as data (though simulated). should be indicated" |
+| "26-12-07" | The answer cache no longer keeps degraded replies and retires itself when prompts or config change | Owner: "our caching is quite inefficient in the way that it kind of poisons the next response, or the cache is just way too strong" |
+| "26-12-07" | Tests for Slice 12 are written, not run | Owner: "no need to run tests" |
+| "26-12-07" | Tables are chosen by rule: asked for, the whole list, a grid of rows across years, or a filtered list longer than the leaders. Supersedes "tables only when asked for" | Owner: "tables on request? how about we smartly identify when and when not to use table" |
+| "26-12-07" | Starter questions reworded so each reads to its path: How Is Tuguegarao City Doing?, Which Town Has the Highest Income?, What Business Should I Start in Tuguegarao?, How Are Businesses Trending? | Follows the offers change |
+| "26-12-07" | Each pull request is one commit: #56 (`feat/ask-kita-knowledge`) carries Slice 9 and the owing fixes; Slices 11 and 12 are one commit on `feat/ask-kita-offers`, pushed after #56 merges. `feat/ask-kita` stays as merged in #55 | Owner: "please only one commit each" |
 
 ## Lessons
 
@@ -194,8 +221,16 @@ These are rules for the next session, learned in this one.
 11. **A silence timer needs a start.** The recorder counted quiet from the moment it opened, so a visitor who paused before speaking was cut off. Count silence only after the first words.
 12. **The Bash tool can collapse doubled backslashes in a heredoc.** Python edit scripts lost `\n` and `\d` escapes twice in Slice 9. Edit regex and escape-heavy lines with the Edit tool, and test them.
 13. **A guard should test the shape it promises.** `is_numeric` let `1.2e9` through to bcmath; the unit test for "decimal strings only" found it.
+14. **Memoize the recipe, not the stored version.** A `once()` around the whole cache version would keep the old random version after `forget()` in the same process. Only the file and config fingerprint is memoized; the stored version is read each time.
 
 ## Verification and Handoff
+
+- "26-12-07" Slice 12, static checks only (owner: "no need to run tests"):
+  - Pint and PHPStan (whole app, no errors) passed. `npm run check:fix`, `npm run types:check` and `npm run build` passed.
+  - Written, not run: `AskAnswerTest` cases for the leader question (leaders only, no table, Full Ranking and Lowest Instead), the whole ranking (table, rotating spoken table line before the offer question), the grid table rule, the broad town question and its "yes", "the second one" and "no thanks", heading as trend, the uncached failed number check, cache retirement on a config change and `metrics:refresh`, the starter questions' shapes, and wish active counts only while simulated. The old exact-phrase ranking test was replaced: "rank all" now sends every town by design. Node `ask-kita.test.mjs` reads offers and drops malformed ones.
+  - `/privacy-check`: P1, P8, P10, P12 to P16 (as amended) hold; P2 to P7, P9 and P11 do not apply. `/design-check`: no blocking findings; the offer buttons' tap target is smaller than 44 px on phones, like the other underlined text links.
+  - Not run: Pest, Node tests and `composer ci:check` (pre-push runs them); real questions against Groq; a browser look at the offers (desktop, phone, dark mode), since the dev server was not running.
+  - 26-12-07, before push: the first pre-push run failed 18 Ask tests that still expected the pre-Slice-11 prompt format, page sources and a five-year default. They now assert the compact context lines, page links for knowledge entries, and pin `performance.last_year` to the fixture's 2024; the busy test limits both models; the privacy test also asks a knowledge question so Upstash is covered. A bare year no longer counts as a knowledge word in `AskRetriever::wordMatches`, and `follow_up_words` keeps staging's list ("it", "why", "bakit"). With simulated records off, the business test now asserts no counts reach the model, since lexical blending can still match the town's coverage entry. `AskAnswerTest`, `AskKnowledgeIndexTest` and `AskFinanceContextTest`: 66 passed.
 
 - "26-12-06" Pint and PHPStan passed. Targeted Pest: 30 Ask tests passed.
   - Removing the refusal patterns and the number check failed the matching tests; restoring them passed.

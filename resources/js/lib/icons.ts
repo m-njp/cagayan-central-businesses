@@ -52,6 +52,7 @@ import {
     GitCompareArrows,
     Printer,
     AudioLines,
+    Copy,
     Mic,
     Square,
 } from 'lucide-react';
@@ -66,6 +67,7 @@ export const icons = {
     helpful: ThumbsUp,
     notHelpful: ThumbsDown,
     send: SendHorizontal,
+    copy: Copy,
     retry: RotateCw,
     mic: Mic,
     voiceMode: AudioLines,

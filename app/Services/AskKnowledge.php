@@ -85,7 +85,7 @@ final class AskKnowledge
                 throw new RuntimeException("Duplicate Ask Kita entry id: {$id}");
             }
 
-            $entries[$id] = new AskKnowledgeEntry(
+            $base = new AskKnowledgeEntry(
                 id: $id,
                 title: $this->fill((string) $raw['title'], $tokens, $id),
                 text: $this->fill((string) $raw['text'], $tokens, $id),
@@ -94,10 +94,71 @@ final class AskKnowledge
                 sourceUrl: $raw['source_url'] ?? null,
                 topic: (string) ($raw['topic'] ?? 'using-kita'),
                 section: isset($raw['section']) ? (string) $raw['section'] : null,
+                aliases: array_values(array_map('strval', $raw['aliases'] ?? [])),
             );
+
+            foreach ($this->chunk($base) as $chunk) {
+                $entries[$chunk->id] = $chunk;
+            }
         }
 
         return ['entries' => array_values($entries), 'skipped' => $skipped];
+    }
+
+    /**
+     * Sentence-boundary contextual chunking: short entries stay whole; long entries split cleanly at sentence
+     * boundaries with overlap so every chunk keeps its section, title and aliases in vector space.
+     *
+     * @return list<AskKnowledgeEntry>
+     */
+    private function chunk(AskKnowledgeEntry $entry): array
+    {
+        $max = max(250, (int) config('cagayan.ask.chunk_max_chars', 700));
+        $overlap = max(0, (int) config('cagayan.ask.chunk_overlap_chars', 100));
+
+        if (mb_strlen($entry->text) <= $max) {
+            return [$entry];
+        }
+
+        $sentences = preg_split('/(?<=[.!?])\s+/u', trim($entry->text)) ?: [$entry->text];
+        $chunks = [];
+        $current = '';
+
+        foreach ($sentences as $sentence) {
+            $sentence = trim($sentence);
+
+            if ($sentence === '') {
+                continue;
+            }
+
+            if ($current !== '' && mb_strlen($current) + 1 + mb_strlen($sentence) > $max) {
+                $chunks[] = $current;
+                $tail = $overlap > 0 ? trim(mb_substr($current, -$overlap)) : '';
+                $current = $tail !== '' ? "{$tail} {$sentence}" : $sentence;
+            } else {
+                $current = $current === '' ? $sentence : "{$current} {$sentence}";
+            }
+        }
+
+        if ($current !== '') {
+            $chunks[] = $current;
+        }
+
+        if (count($chunks) <= 1) {
+            return [$entry];
+        }
+
+        return array_map(fn (string $text, int $index): AskKnowledgeEntry => new AskKnowledgeEntry(
+            id: "{$entry->id}#".($index + 1),
+            title: $entry->title,
+            text: $text,
+            asks: $index === 0 ? $entry->asks : [],
+            page: $entry->page,
+            sourceUrl: $entry->sourceUrl,
+            topic: $entry->topic,
+            section: $entry->section,
+            aliases: $entry->aliases,
+        ), $chunks, array_keys($chunks));
     }
 
     /**

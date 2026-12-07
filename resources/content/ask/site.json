@@ -138,6 +138,32 @@
             "based_on": "docs/engineering/metrics.md"
         },
         {
+            "id": "page-word-cloud",
+            "title": "Business Wish Word Cloud",
+            "text": "The Business Wish Word Cloud on Home shows the business types and specific brands residents most often wish for in their town. Larger words mean more wishes. It reflects voluntary expressed interest from residents, not guaranteed market demand or investment advice, and currently displays curated sample data for Tuguegarao City. Visitors can open Home to explore the full Word Cloud or submit their own wish on Suggestions.",
+            "asks": [
+                "What is the word cloud on Home?",
+                "Where can I see what businesses residents want?",
+                "What are the best businesses to start?",
+                "Which businesses are most requested in Tuguegarao?"
+            ],
+            "page": "home",
+            "based_on": "resources/js/pages/public/home/index.tsx"
+        },
+        {
+            "id": "page-business-trends",
+            "title": "Business Activity Over Time",
+            "text": "On the Economy page, Business Activity Over Time tracks Active Businesses, New Registrations and Closed Businesses across years by Business Category or by Official Industry (PSIC). It shows counts only and never business sales. While the registry is in presentation mode, these business trends are clearly labeled Simulated data.",
+            "asks": [
+                "Where can I see business trends by industry?",
+                "How are businesses trending in Cagayan?",
+                "Which industries are growing?",
+                "Does Kita show new and closed businesses?"
+            ],
+            "page": "public.economic-performance",
+            "based_on": "app/Queries/BusinessTrendsQuery.php"
+        },
+        {
             "id": "guide-start-a-business",
             "title": "Starting a Business",
             "text": "A start-a-business guide with permit steps from official sources is coming to Kita. Until it is published, Kita does not list permit requirements, fees or processing times, because each one must come from an official source that a team member has checked.",

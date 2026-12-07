@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\AskVerificationFacts;
 use App\Services\AskNumberCheck;
 
 /** The model was given Income of ₱1,328,465,373.12 in FY2023 and ₱1,465,000,000.00 in FY2024. */
@@ -42,4 +43,20 @@ it('allows for the rounding of the figures a number was worked out from', functi
     expect(app(AskNumberCheck::class)->passes('Tuguegarao owed ₱761.96 million more than Lal-Lo\'s ₱560.04 million.', $given))->toBeTrue()
         ->and(app(AskNumberCheck::class)->passes('Tuguegarao owed ₱1.00 billion more than Lal-Lo\'s ₱560.04 million.', $given))->toBeFalse()
         ->and(app(AskNumberCheck::class)->passes('Ang kita ay ₱1.32 bilyon.', $given))->toBeTrue();
+});
+
+it('verifies multi-year totals, averages and town counts using structured series even with interleaved deltas and ranks', function () {
+    $given = implode("\n", [
+        'Tuguegarao City|Income|FY2022|₱1.00 billion|up ₱50 million (5.3%)|rank 1 of 29',
+        'Tuguegarao City|Income|FY2023|₱1.20 billion|up ₱200 million (20.0%)|rank 1 of 29',
+        'Tuguegarao City|Income|FY2024|₱1.40 billion|up ₱200 million (16.7%)|rank 1 of 29',
+    ]);
+    $facts = new AskVerificationFacts(
+        series: [[1_000_000_000.0, 1_200_000_000.0, 1_400_000_000.0]],
+        amounts: [1_000_000_000.0, 1_200_000_000.0, 1_400_000_000.0],
+        validCounts: [29, 14],
+    );
+
+    expect(app(AskNumberCheck::class)->passes('Across 29 reporting towns, 14 towns grew, and Tuguegarao City totaled ₱3.60 billion (averaging ₱1.20 billion a year).', $given, $facts))->toBeTrue()
+        ->and(app(AskNumberCheck::class)->passes('Tuguegarao City totaled ₱5.50 billion across those years.', $given, $facts))->toBeFalse();
 });

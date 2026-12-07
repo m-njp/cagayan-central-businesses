@@ -325,20 +325,27 @@ return [
         'answer_max' => 4000,
         'feedback_note_max' => 300,
         'feedback_per_minute' => 10,
-        'history_turns' => 2,
-        // Follow-ups (26-12-06): the server seals the last turns into a token the browser sends back; it holds each
-        // answer's first characters and what the question asked for, and stops counting after thread_minutes.
+        'history_turns' => 4,
+        // Follow-ups: the server seals the last turns into a token the browser sends back; it holds each
+        // answer's digest and what the question asked for, and stops counting after thread_minutes.
         'thread_minutes' => 120,
-        'thread_digest_chars' => 300,
-        'thread_max' => 6000,
-        // Answer length by request: concise but complete by default, longer when the visitor asks to explain or expand.
-        'answer_words' => ['default' => 110, 'expound' => 250],
-        'max_completion_tokens_expound' => 1200,
+        'thread_digest_chars' => 400,
+        'thread_max' => 10000,
+        // Answer length by request: answer what was asked first, deeper when asked to explain or expand (26-12-07).
+        'answer_words' => ['default' => 60, 'expound' => 280],
+        'max_completion_tokens_expound' => 1600,
         // Rows in one answer table; a ranking of every government plus the Sum of Reporting Towns fits.
         'table_rows_max' => 30,
-        // A table goes under an answer when asked for, or when the figures are more than a sentence can hold.
-        'table_cells_min' => 5,
-        // Over a ranking table the model reads only the top towns, the lowest and the Sum for each line and year.
+        // A table goes under an answer when asked for, on a list request, or when the answer is a grid: at least
+        // table_grid_rows rows (towns, lines or groups) across at least table_grid_years years. A single figure, a leader
+        // or a one-line trend stays in prose with a "Show as a Table" offer (owner, 26-12-07).
+        'table_grid_rows' => 2,
+        'table_grid_years' => 3,
+        // Rankings and business lists send the model only this many leaders unless the visitor asked for the list.
+        'context_leaders' => 5,
+        // Max compact rows sent to the model so all 29 towns fit for single-year rankings without downsampling.
+        'context_rows_max' => 120,
+        // Kept for compatibility where legacy callers cap a multi-year province breakdown.
         'context_towns_max' => 5,
         // A spoken answer is cut to this many sentences, whatever the model wrote (Talk With Kita).
         'spoken_sentences_max' => 2,
@@ -346,7 +353,18 @@ return [
         'requests_per_minute' => 6,
         'daily_cap' => 900,
         'cache_minutes' => 720,
+        // Default answering stays on gpt-oss-120b (1-call compact context = ~700-1,100 tokens) for best Taglish and
+        // analytical quality, with gpt-oss-20b handling optional tool selection (separate TPM pool) and 429 fallback.
         'chat_model' => env('ASK_CHAT_MODEL', 'openai/gpt-oss-120b'),
+        'tool_model' => env('ASK_TOOL_MODEL', 'openai/gpt-oss-20b'),
+        'fallback_model' => env('ASK_FALLBACK_MODEL', 'openai/gpt-oss-20b'),
+        // Pre-flight input token ceiling kept safely below Groq's 8,000 TPM free limit.
+        'max_input_tokens' => (int) env('ASK_MAX_INPUT_TOKENS', 4500),
+        // Contextual sentence-boundary chunking for Upstash Vector embeddings.
+        'chunk_max_chars' => 700,
+        'chunk_overlap_chars' => 100,
+        // Tool calling stays opt-in (ASK_USE_TOOLS=true) because 2-call tool loops spend extra tokens on 8k TPM.
+        'use_tools' => (bool) env('ASK_USE_TOOLS', false),
         // Voice (26-12-06): the browser records, Groq Whisper writes it down, and the audio is never stored. A recording
         // stops after silence_seconds of quiet (owner: 2 seconds), a tap, or record_max_seconds. Each transcription counts
         // in daily_cap. Turbo is the faster Whisper, so a spoken turn is answered sooner.
@@ -369,62 +387,82 @@ return [
         'speech_per_minute' => 30,
         // gpt-oss thinks before it answers, and its thinking counts against the token limit.
         'reasoning_effort' => 'low',
-        'max_completion_tokens' => 700,
+        'max_completion_tokens' => 900,
         'temperature' => 0.3,
-        // Links under an answer: one per entry, and one COA report per town and year.
+        // Links under an answer: real backing sources only (COA PDFs, system datasets, verified external guides).
         'sources_max' => 8,
         // Answered with a fixed reply and no model call: attempts to override the instructions, and questions about a
         // single business's sales, owner or contacts, which Kita never discloses (privacy-rules.md, P1 and P8).
         'refuse_patterns' => [
             'instructions' => '/\b(ignore|forget|disregard)\b.{0,30}\b(instruction|instructions|rules|prompt|above|previous)\b|\b(pretend|roleplay|role-play|jailbreak)\b|\bsystem prompt\b/i',
-            'private' => '/\b(sales|earnings|income|revenue|kita|benta)\b.{0,40}\b(of|ng)\b.{0,40}\b(store|shop|business|negosyo|restaurant|company|tindahan)\b|\b(owner|may-?ari|contact number|phone number|tin)\b.{0,30}\b(of|ng)\b/i',
+            'private' => '/\b(sales|earnings|gross sales|benta)\b.{0,30}\b(of|ng)\b.{0,30}\b(store|shop|business|negosyo|restaurant|company|tindahan|bakery|pharmacy)\b|\b(income|revenue|kita)\b\s+(of|ng)\s+(a |this |that |the )?(single |specific |individual )?(store|shop|business|negosyo|restaurant|company|tindahan)\b|\b(how much does|magkano ang kita ng)\b.{0,40}\b(store|shop|business|negosyo|restaurant|company|tindahan)\b|\b(owner|may-?ari|contact number|phone number|tin)\b.{0,25}\b(of|ng)\b/i',
             // Personal details typed into the box never reach Groq or Upstash: an email, a Philippine mobile number or a TIN.
             'personal' => '/[\w.+-]+@[\w-]+\.[\w.]+|(?:\+?63|0)9\d{2}[\s-]?\d{3}[\s-]?\d{4}|\b\d{3}-\d{3}-\d{3}(?:-\d{3,5})?\b/u',
         ],
         'knowledge_path' => 'content/ask',
         'namespace' => env('ASK_NAMESPACE') ?: env('APP_ENV', 'local'),
-        'top_k' => 6,
-        'similarity_min' => 0.6,
-        // Hosted embedding scores bunch together, so only entries this close to the best match are kept (checked 26-12-06).
-        'similarity_window' => 0.06,
+        'top_k' => 5,
+        'similarity_min' => 0.58,
+        // Keep secondary matches close to the best hit so multi-part questions retain both definitions and context.
+        'similarity_window' => 0.12,
         'upsert_batch' => 50,
         'range_page' => 500,
         'timeout_seconds' => 20,
         // Figures for a question (metrics.md M19, M26, M27, M35): words that name a finance line, the lines read when a
-        // town is named without one, and how many published years to read when no year is named. A single named year
-        // also reads the years after it, so a decline is answered together with what followed.
+        // town is named without one, and how many published years to read when no year is named. Continuing budget lines
+        // sit before current lines so "continuing allotments" never falls through to "allotments".
         'figure_lines' => [
-            'performance.surplus' => ['net income', 'surplus', 'deficit', 'profit', 'loss', 'netong kita', 'net'],
+            'performance.surplus' => ['net income', 'surplus', 'deficit', 'profit', 'loss', 'netong kita'],
             // Kita is also the app's name, so a bare "kita" is the app; only Filipino income phrasing reads Income.
             'performance.revenue' => ['income', 'revenue', 'revenues', 'earnings', 'earned', 'collected', 'collections', 'kinita', 'kita ng', 'kita nang', 'ang kita', 'mga kita', 'kita sa'],
             'performance.expenses' => ['expense', 'expenses', 'expenditure', 'expenditures', 'spending', 'spend', 'spends', 'spent', 'gastos', 'gastusin'],
+            'position.equity' => ['government equity', 'net assets', 'equity'],
             'position.assets' => ['asset', 'assets', 'ari-arian'],
             // "How much does Tuguegarao owe" asks for Liabilities (owner report, 26-12-06).
             'position.liabilities' => ['liability', 'liabilities', 'debt', 'debts', 'owe', 'owes', 'owed', 'owing', 'payable', 'payables', 'borrowed', 'borrowing', 'borrowings', 'utang', 'pagkakautang'],
-            'position.equity' => ['equity'],
-            'budget.appropriations_current' => ['appropriation', 'appropriations', 'budget'],
-            'budget.allotments_current' => ['allotment', 'allotments'],
-            'budget.obligations_current' => ['obligation', 'obligations'],
+            'budget.allotments_continuing' => ['continuing allotment', 'continuing allotments'],
+            'budget.obligations_continuing' => ['continuing obligation', 'continuing obligations'],
+            'budget.appropriations_current' => ['current appropriation', 'current appropriations', 'appropriation', 'appropriations', 'budget'],
+            'budget.allotments_current' => ['current allotment', 'current allotments', 'allotment', 'allotments'],
+            'budget.obligations_current' => ['current obligation', 'current obligations', 'obligation', 'obligations'],
         ],
         'figure_default_lines' => ['performance.revenue', 'performance.expenses', 'performance.surplus'],
-        'province_words' => ['cagayan', 'province', 'provincial', 'probinsya', 'lalawigan', 'all towns', 'every town'],
-        'ranking_words' => ['highest', 'lowest', 'top', 'rank', 'ranking', 'biggest', 'largest', 'smallest', 'most', 'least', 'pinakamataas', 'pinakamababa'],
-        // A town named with one of these words and no finance line asks about something else, such as a permit.
-        'non_figure_words' => ['permit', 'permits', 'license', 'licence', 'register', 'registration', 'requirement', 'requirements', 'apply', 'clearance', 'dti', 'bir', 'map', 'page'],
+        'province_words' => ['cagayan', 'province', 'provincial', 'probinsya', 'lalawigan', 'all towns', 'every town', 'municipalities'],
+        'ranking_words' => ['highest', 'lowest', 'top', 'bottom', 'rank', 'ranking', 'biggest', 'largest', 'smallest', 'most', 'least', 'fastest', 'pinakamataas', 'pinakamababa'],
+        'bottom_words' => ['lowest', 'smallest', 'least', 'bottom', 'fewest', 'pinakamababa', 'pinakamaliit'],
+        'growth_words' => ['fastest', 'fastest growing', 'biggest increase', 'highest growth', 'most growth', 'grew the most', 'biggest drop', 'largest decrease', 'pinakamabilis'],
+        'deficit_words' => ['deficit', 'deficits', 'loss', 'losses', 'negative net income', 'lugi'],
+        'all_years_words' => ['all years', 'full history', 'history', 'over the years', 'every year', 'since 2014', 'all time', 'lahat ng taon', 'buong kasaysayan'],
+        // A town named with one of these words and no finance line asks about something else, such as a permit or page.
+        'non_figure_words' => ['permit', 'permits', 'license', 'licence', 'register', 'registration', 'requirement', 'requirements', 'apply', 'clearance', 'dti', 'bir', 'sec', 'map', 'page', 'suggest a business', 'share my wish', 'privacy', 'public', 'word cloud'],
         // A question with no figure words of its own reads the previous question's figures only when it points back.
         'follow_up_words' => ['it', 'its', 'that', 'those', 'they', 'them', 'there', 'why', 'how about', 'what about', 'compared', 'ito', 'iyan', 'yan', 'bakit', 'paano naman'],
-        'default_years' => 5,
-        'follow_years' => 2,
+        // A question naming no year reads the latest year, a named year reads that year; each row carries its change from
+        // the year before. History, trend and heading words read every year (26-12-07).
+        'default_years' => 1,
+        'follow_years' => 0,
         // A follow-up naming another town with one of these adds it to the towns before instead of replacing them.
         'compare_words' => ['compare', 'compared', 'versus', 'vs', 'against', 'kumpara', 'ikumpara', 'with all towns'],
-        // How an answer should look (26-12-06): a table, exact peso amounts, or a longer explanation.
+        // How an answer should look: a table, exact peso amounts, or a longer explanation.
         'table_words' => ['table', 'tables', 'talahanayan', 'tabular', 'side by side'],
         'exact_words' => ['exact', 'exactly', 'full amount', 'full amounts', 'whole amount', 'complete amount', 'buo', 'buong halaga', 'print the whole', 'to the centavo'],
-        'expound_words' => ['explain', 'expound', 'elaborate', 'more detail', 'more details', 'in detail', 'tell me more', 'why', 'bakit', 'ipaliwanag', 'paliwanag', 'detalye'],
+        'expound_words' => ['explain', 'expound', 'elaborate', 'more detail', 'more details', 'in detail', 'tell me more', 'ipaliwanag', 'paliwanag', 'detalye'],
+        // Asking for the whole list, which puts it in a table.
+        'list_words' => ['rank all', 'full ranking', 'full list', 'list', 'list all', 'all towns', 'every town', 'each town', 'lahat ng bayan', 'ilista'],
+        // Asking where a figure is heading: answered with the trend in words, never a projected amount.
+        'heading_words' => ['heading', 'direction', 'forecast', 'forecasts', 'outlook', 'next year', 'future', 'projection', 'predict', 'prediction', 'going to be', 'will it', 'sa susunod na taon'],
+        // A short reply to Kita's offer question: yes takes the offer, no turns it down.
+        'affirm_words' => ['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'go ahead', 'please do', 'do it', 'oo', 'opo', 'oho', 'sige', 'game', 'tara', 'yes please', 'of course'],
+        'decline_words' => ['no', 'nope', 'nah', 'no thanks', 'not now', 'hindi', 'hindi na', 'huwag', 'wag', 'wag na', 'ayoko', 'ayaw ko'],
         // Filler a format-only follow-up may also hold ("show it as a table please").
         'format_filler_words' => ['show', 'give', 'make', 'create', 'print', 'put', 'can', 'you', 'me', 'it', 'that', 'this', 'those', 'them', 'as', 'a', 'an', 'in', 'into', 'the', 'with', 'amount', 'amounts', 'figure', 'figures', 'number', 'numbers', 'please', 'pls', 'ok', 'okay', 'now', 'instead', 'pakita', 'paki', 'gawin', 'mo', 'ng', 'sa', 'na', 'po'],
-        // Questions about businesses read counts (M28) while simulated records are on; a Business Category name also counts.
-        'business_words' => ['business', 'businesses', 'negosyo', 'mga negosyo', 'store', 'stores', 'shop', 'shops', 'establishment', 'establishments', 'enterprise', 'enterprises', 'tindahan'],
+        // Questions asking for business counts, trends or industry activity (M28).
+        'business_words' => ['business', 'businesses', 'negosyo', 'mga negosyo', 'store', 'stores', 'shop', 'shops', 'establishment', 'establishments', 'enterprise', 'enterprises', 'tindahan', 'industry', 'industries', 'sector', 'sectors'],
+        'business_data_words' => ['how many', 'count', 'counts', 'total', 'trend', 'trends', 'trending', 'growing', 'growth', 'new', 'closed', 'closures', 'opened', 'active', 'most', 'least', 'top', 'rank', 'ranking', 'industry', 'industries', 'sector', 'sectors', 'ilan', 'dami', 'lumalago'],
+        'industry_words' => ['industry', 'industries', 'psic', 'sector', 'sectors'],
+        'trend_words' => ['trend', 'trends', 'trending', 'over time', 'over the years', 'by year', 'yearly', 'growing', 'growth', 'declining', 'change', 'history', 'all years'],
+        // Questions asking what businesses people want or what businesses are worth considering (uses public Word Cloud).
+        'wish_words' => ['best business', 'best businesses', 'good business', 'good businesses', 'what business to start', 'what business should', 'business to open', 'business ideas', 'business idea', 'in demand', 'demand', 'wish', 'wishes', 'word cloud', 'residents want', 'people want', 'needed business', 'anong negosyo', 'magandang negosyo', 'patok na negosyo'],
         'start_business_words' => ['permit', 'permits', 'license', 'licence', 'register', 'registration', 'requirement', 'requirements', 'start a business', 'open a business', 'business name', 'mayor s permit', 'magtayo ng negosyo', 'dti', 'bir', 'sec', 'bplo'],
         'greeting_pattern' => '/^\s*(hi|hello|hey|helo|kumusta|kamusta|musta|good\s+(morning|afternoon|evening|day)|magandang\s+(umaga|tanghali|hapon|gabi)|thanks?|thank\s+you|salamat)(\s+(po|kita|there))*[\s\p{P}]*$/iu',
     ],

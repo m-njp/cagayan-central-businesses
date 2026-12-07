@@ -6,6 +6,7 @@ use App\Data\AskFigureQuestion;
 use App\Data\AskFigureRow;
 use App\Data\AskFigureSpan;
 use App\Data\AskFinanceContext;
+use App\Data\AskFinanceSummary;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -13,8 +14,8 @@ use stdClass;
 
 /**
  * The verified figures an Ask Kita answer may quote. Everything comes from stats_finance_year, which holds signed-off
- * figures only, so a pending figure can never reach an answer. Changes, ranks and spans are computed here in SQL;
- * the model only describes them (metrics.md M26, M27).
+ * figures only, so a pending figure can never reach an answer. Changes, ranks, spans and province summary statistics
+ * are computed here in SQL (metrics.md M26, M27).
  */
 final class AskFinanceContextQuery
 {
@@ -33,7 +34,7 @@ final class AskFinanceContextQuery
             percentChange: $row->percent_change,
             comparable: (bool) $row->comparable,
             restatedIn: $row->restated_in === null ? null : (int) $row->restated_in,
-            rank: $row->income_rank === null ? null : (int) $row->income_rank,
+            rank: $row->line_rank === null ? null : (int) $row->line_rank,
             rankedOf: $row->ranked_of === null ? null : (int) $row->ranked_of,
             reportingTowns: $row->reporting_towns === null ? null : (int) $row->reporting_towns,
             totalTowns: $row->total_towns === null ? null : (int) $row->total_towns,
@@ -45,21 +46,39 @@ final class AskFinanceContextQuery
             rows: $rows,
             spans: $this->spans($question),
             notAvailable: $this->notAvailable($question, $rows),
+            summaries: $this->summaries($question),
         );
     }
 
     /** @return Collection<int, stdClass> */
     private function rows(AskFigureQuestion $question): Collection
     {
-        // Income rank among all reporting towns, with ties sharing a place (the dashboard rank rule, M26).
+        $rankBy = $question->ranking ? match ($question->sortBy) {
+            'change' => 'coalesce(change, 0)',
+            'percent_change' => 'coalesce(percent_change, 0)',
+            default => 'value',
+        } : 'value';
+        $direction = $question->sortDirection === 'asc' ? 'asc' : 'desc';
+
+        // Income always keeps its M26 Income rank; ranking queries also compute rank for the requested line.
         $ranked = DB::table('stats_finance_year')
             ->select('*')
-            ->selectRaw('case when municipality_id is not null and metric = ? then rank() over (partition by metric, fiscal_year, municipality_id is null order by value desc) end as income_rank', [self::RANKED_LINE])
-            ->selectRaw('case when municipality_id is not null and metric = ? then count(*) over (partition by metric, fiscal_year, municipality_id is null) end as ranked_of', [self::RANKED_LINE])
+            ->selectRaw(
+                $question->ranking
+                    ? "case when municipality_id is not null then rank() over (partition by metric, fiscal_year, municipality_id is null order by {$rankBy} {$direction}) end as line_rank"
+                    : 'case when municipality_id is not null and metric = ? then rank() over (partition by metric, fiscal_year, municipality_id is null order by value desc) end as line_rank',
+                $question->ranking ? [] : [self::RANKED_LINE],
+            )
+            ->selectRaw(
+                $question->ranking
+                    ? 'case when municipality_id is not null then count(*) over (partition by metric, fiscal_year, municipality_id is null) end as ranked_of'
+                    : 'case when municipality_id is not null and metric = ? then count(*) over (partition by metric, fiscal_year, municipality_id is null) end as ranked_of',
+                $question->ranking ? [] : [self::RANKED_LINE],
+            )
             ->whereIn('metric', $question->lineCodes)
             ->whereBetween('fiscal_year', [$question->fromYear, $question->toYear]);
 
-        return DB::query()->fromSub($ranked, 'r')
+        $query = DB::query()->fromSub($ranked, 'r')
             ->join('finance_lines as l', 'l.code', '=', 'r.metric')
             ->leftJoin('municipalities as m', 'm.id', '=', 'r.municipality_id')
             ->leftJoin('finance_figures as f', function ($join): void {
@@ -79,14 +98,82 @@ final class AskFinanceContextQuery
                 if ($question->ranking) {
                     $scope->orWhere('r.fiscal_year', $question->toYear);
                 }
-            })
+            });
+
+        if ($question->filter !== 'all') {
+            $query->where(function (Builder $filtered) use ($question): void {
+                $filtered->whereNull('r.municipality_id')->orWhere(function (Builder $town) use ($question): void {
+                    match ($question->filter) {
+                        'deficit' => $town->where('r.value', '<', 0),
+                        'surplus' => $town->where('r.value', '>', 0),
+                        'increased' => $town->where('r.comparable', true)->where('r.change', '>', 0),
+                        'decreased' => $town->where('r.comparable', true)->where('r.change', '<', 0),
+                        default => null,
+                    };
+                });
+            });
+        }
+
+        $orderExpr = match ($question->sortBy) {
+            'change' => "r.change {$direction} nulls last",
+            'percent_change' => "r.percent_change {$direction} nulls last",
+            default => $question->ranking ? "r.value {$direction}" : 'r.line_rank asc nulls last',
+        };
+
+        return $query
             ->orderBy('l.sort')->orderByRaw('r.municipality_id is not null')->orderBy('r.fiscal_year')
-            ->orderByRaw('r.income_rank asc nulls last')->orderBy('m.name')
+            ->orderByRaw($orderExpr)->orderBy('m.name')
             ->get([
                 'm.name as town', 'l.label as line', 'r.fiscal_year', 'r.value', 'r.change', 'r.percent_change',
-                'r.comparable', 'r.restated_in', 'r.income_rank', 'r.ranked_of', 'r.reporting_towns', 'r.total_towns',
+                'r.comparable', 'r.restated_in', 'r.line_rank', 'r.ranked_of', 'r.reporting_towns', 'r.total_towns',
                 'f.public_id as figure_id', 'f.location',
             ]);
+    }
+
+    /**
+     * SQL-computed province summary statistics (average, median, deficit/surplus/growth counts) for ranking and
+     * province-wide questions so the model never guesses aggregates over 29 towns.
+     *
+     * @return list<AskFinanceSummary>
+     */
+    private function summaries(AskFigureQuestion $question): array
+    {
+        if (! $question->ranking && $question->townIds !== []) {
+            return [];
+        }
+
+        $from = $question->ranking ? $question->toYear : $question->fromYear;
+
+        return array_values(DB::table('stats_finance_year as s')
+            ->join('finance_lines as l', 'l.code', '=', 's.metric')
+            ->whereNotNull('s.municipality_id')
+            ->whereIn('s.metric', $question->lineCodes)
+            ->whereBetween('s.fiscal_year', [$from, $question->toYear])
+            ->groupBy('l.label', 'l.sort', 's.fiscal_year')
+            ->orderBy('l.sort')->orderBy('s.fiscal_year')
+            ->selectRaw(<<<'SQL'
+                l.label as line,
+                s.fiscal_year,
+                count(*) as reporting_count,
+                round(avg(s.value), 2)::numeric(20,2) as average,
+                round((percentile_cont(0.5) within group (order by s.value))::numeric, 2)::numeric(20,2) as median,
+                count(*) filter (where s.value > 0) as positive_count,
+                count(*) filter (where s.value < 0) as negative_count,
+                count(*) filter (where s.comparable and s.change > 0) as increased_count,
+                count(*) filter (where s.comparable and s.change < 0) as decreased_count
+                SQL)
+            ->get()
+            ->map(fn (stdClass $row): AskFinanceSummary => new AskFinanceSummary(
+                line: (string) $row->line,
+                fiscalYear: (int) $row->fiscal_year,
+                reportingCount: (int) $row->reporting_count,
+                average: $row->average === null ? null : (string) $row->average,
+                median: $row->median === null ? null : (string) $row->median,
+                positiveCount: (int) $row->positive_count,
+                negativeCount: (int) $row->negative_count,
+                increasedCount: (int) $row->increased_count,
+                decreasedCount: (int) $row->decreased_count,
+            ))->all());
     }
 
     /**
@@ -140,6 +227,10 @@ final class AskFinanceContextQuery
      */
     private function notAvailable(AskFigureQuestion $question, array $rows): array
     {
+        if ($question->filter !== 'all') {
+            return [];
+        }
+
         $published = [];
 
         foreach ($rows as $row) {

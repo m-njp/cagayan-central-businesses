@@ -6,7 +6,7 @@ import type { Talk } from '@/hooks/use-talk';
 import { TALK_LABELS, orbStateFor } from '@/lib/ask-kita';
 import { icons } from '@/lib/icons';
 
-// Talk With Kita (design.md, "Ask Kita"): the halftone orb, what it is doing, what you said and what Kita is saying,
+// Talk With Kita: halftone orb, state label, captions, real sources, View Table in Chat when a table was created,
 // then Pause or Resume and End. Tapping the orb interrupts Kita, ends your turn early, or starts again.
 export function TalkWithKita({
     talk,
@@ -21,6 +21,8 @@ export function TalkWithKita({
     const kitaSays =
         talk.caption ??
         (talk.state === 'speaking' || paused ? talk.turn?.reply.text : null);
+    const hasTables =
+        Boolean(talk.turn?.reply.tables?.length) && talk.state !== 'thinking';
 
     return (
         <div className="mx-auto grid h-full w-full max-w-2xl grid-rows-[auto_minmax(0,1fr)_auto] gap-4 px-gutter pt-[max(--spacing(4),env(safe-area-inset-top))] pb-[max(--spacing(6),env(safe-area-inset-bottom))]">
@@ -63,12 +65,27 @@ export function TalkWithKita({
                         </p>
                     )}
                     {talk.turn &&
-                        talk.turn.reply.sources.length > 0 &&
-                        talk.state !== 'thinking' && (
-                            <SourcesChip
-                                sources={talk.turn.reply.sources}
-                                className="self-center"
-                            />
+                        talk.state !== 'thinking' &&
+                        (talk.turn.reply.sources.length > 0 || hasTables) && (
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                                {talk.turn.reply.sources.length > 0 && (
+                                    <SourcesChip
+                                        sources={talk.turn.reply.sources}
+                                        className="self-center"
+                                    />
+                                )}
+                                {hasTables && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="bg-card"
+                                        onClick={onEnd}
+                                    >
+                                        View Table in Chat
+                                    </Button>
+                                )}
+                            </div>
                         )}
                     {talk.notice !== null && (
                         <p role="alert" className="type-meta text-destructive">

@@ -2,18 +2,12 @@
 
 namespace App\Services;
 
+use App\Data\AskVerificationFacts;
+
 /**
- * Checks the numbers in a model answer against the numbers it was given (owner decision 26-12-06: the model may do basic
- * math, the server verifies it). A number passes when it appears in the given text, or is the difference, sum, percent
- * change, ratio or average of two given numbers at least one of which the answer also states, or the sum or average of
- * a run of given numbers, to the precision the answer writes it. "₱1.33 billion", "₱1.33B" and "₱1,328,465,373.12" are
- * read as amounts, so either form matches. Years and small counts pass. Anything else means the answer is replaced by
- * the verified figures.
- *
- * The anchor rule exists because a context of thirty amounts holds hundreds of pairs: some pair of unrelated figures
- * nearly always differs by any round amount the model invents. Requiring one operand in the answer makes it show its work.
- *
- * Floats are fine here: this only compares written numbers within their own rounding, it never produces a figure.
+ * Checks the numbers in a model answer against the numbers it was given (D52: the model may do basic math, the server
+ * verifies it). When structured AskVerificationFacts are supplied, multi-year totals, averages and counts are checked
+ * directly against the true ordered SQL series rather than regex slices across interleaved change/rank text.
  */
 final class AskNumberCheck
 {
@@ -22,17 +16,28 @@ final class AskNumberCheck
 
     private const string NUMBER = '/(?<![\p{L}\d.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s?(%|thousand|million|milyon|billion|bilyon|[KMB])(?![\p{L}]))?/iu';
 
-    public function passes(string $answer, string $given): bool
+    public function passes(string $answer, string $given, ?AskVerificationFacts $facts = null): bool
     {
-        return $this->unverified($answer, $given) === null;
+        return $this->unverified($answer, $given, $facts) === null;
     }
 
-    /** The first number in the answer that the given text does not support, as written, or null when all pass. */
-    public function unverified(string $answer, string $given): ?string
+    /** The first number in the answer that the given text and structured facts do not support, or null when all pass. */
+    public function unverified(string $answer, string $given, ?AskVerificationFacts $facts = null): ?string
     {
-        // Years and small counts are never operands, or 2024 ÷ 2023 would vouch for any percent.
         $operands = array_values(array_filter($this->numbers($given), fn (array $number): bool => ! $this->exempt($number)));
+
+        if ($facts !== null) {
+            foreach ($facts->amounts as $value) {
+                $operands[] = ['text' => (string) $value, 'value' => $value, 'tolerance' => 0.01, 'percent' => false, 'integer' => false];
+            }
+
+            foreach ($facts->percents as $value) {
+                $operands[] = ['text' => "{$value}%", 'value' => $value, 'tolerance' => 0.06, 'percent' => true, 'integer' => false];
+            }
+        }
+
         $written = array_values(array_filter($this->numbers($answer), fn (array $number): bool => ! $this->exempt($number)));
+
         // Given numbers the answer states itself: the only first operands a worked-out number may use.
         $anchors = array_values(array_filter($operands, fn (array $operand): bool => $this->any(
             $written,
@@ -40,7 +45,7 @@ final class AskNumberCheck
         )));
 
         foreach ($written as $number) {
-            if (! $this->derivable($number, $operands, $anchors)) {
+            if (! $this->derivable($number, $operands, $anchors, $facts)) {
                 return $number['text'];
             }
         }
@@ -77,15 +82,17 @@ final class AskNumberCheck
     }
 
     /**
-     * Amounts come from amounts (difference, sum, average, ratio); percents from percents or from two amounts (percent
-     * change, share). Mixing the two would let a percent vouch for an amount.
-     *
      * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $number
      * @param  list<array{text: string, value: float, tolerance: float, percent: bool, integer: bool}>  $operands
      * @param  list<array{text: string, value: float, tolerance: float, percent: bool, integer: bool}>  $anchors
      */
-    private function derivable(array $number, array $operands, array $anchors): bool
+    private function derivable(array $number, array $operands, array $anchors, ?AskVerificationFacts $facts): bool
     {
+        // Verified integer counts (e.g. 29 reporting towns, 12 towns with surplus, 18 wishes) pass directly.
+        if ($facts !== null && $number['integer'] && in_array((int) round($number['value']), $facts->validCounts, true)) {
+            return true;
+        }
+
         $target = abs($number['value']);
         $of = fn (array $list, bool $percent): array => array_values(array_filter($list, fn (array $operand): bool => $operand['percent'] === $percent));
         [$percents, $amounts] = [$of($operands, true), $of($operands, false)];
@@ -123,7 +130,27 @@ final class AskNumberCheck
             }
         }
 
-        // Totals and averages over several years: runs of neighbouring amounts, as the context lists a line's years in order.
+        // Check true multi-year ordered series sums & averages from SQL facts first (fixes interleaved rank/delta bug).
+        if (! $number['percent'] && $facts !== null) {
+            foreach ($facts->series as $sequence) {
+                $len = count($sequence);
+
+                for ($start = 0; $start < $len; $start++) {
+                    $sum = 0.0;
+
+                    for ($end = $start; $end < $len; $end++) {
+                        $sum += $sequence[$end];
+                        $count = $end - $start + 1;
+
+                        if ($count >= 2 && (abs(abs($sum) - $target) <= $number['tolerance'] + 0.05 || abs(abs($sum / $count) - $target) <= $number['tolerance'] + 0.05)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback contiguous run check when structured facts are not supplied (e.g. unit tests with raw text).
         $count = count($amounts);
 
         for ($start = 0; ! $number['percent'] && $start < $count; $start++) {
@@ -144,9 +171,6 @@ final class AskNumberCheck
     }
 
     /**
-     * Whether the operation reaches the written number anywhere within the rounding of both operands, as "₱1.32 billion"
-     * stands for anything from 1.315 to 1.325 billion: the operation is tried at the corners of that range.
-     *
      * @param  callable(float, float): ?float  $function
      * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $a
      * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $b
@@ -168,7 +192,6 @@ final class AskNumberCheck
             }
         }
 
-        // Compared by size, as the answer writes "down ₱20 million" for a change of -20 million.
         $low = min($results) <= 0.0 && max($results) >= 0.0 ? 0.0 : min(array_map(abs(...), $results));
         $high = max(array_map(abs(...), $results));
 
@@ -176,8 +199,6 @@ final class AskNumberCheck
     }
 
     /**
-     * array_any() arrives in PHP 8.4; the project still runs on 8.3.
-     *
      * @template T
      *
      * @param  list<T>  $items

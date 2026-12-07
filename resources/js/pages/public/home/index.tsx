@@ -66,7 +66,10 @@ export default function Home({ overview }: Props) {
                 aria-label="Explore Your Town"
                 className="grid reveal gap-3"
             >
-                <Card className="gap-3 py-4 shadow-none">
+                <Card
+                    id="wish-cloud"
+                    className="scroll-mt-6 gap-3 py-4 shadow-none"
+                >
                     <CardHeader className="flex-row items-start justify-between gap-3 px-4">
                         <h2 className="min-w-0 type-heading">
                             What Businesses Would You Like in Your Town?

@@ -84,8 +84,8 @@ it('answers a span question with one model call, quoting the change SQL computed
         ->assertJsonPath('data.status', 'answered')
         ->assertJsonPath('data.text', 'Tuguegarao City government Income rose by ₱136.53M (10.3%) from FY2023 to FY2024.')
         ->assertJsonFragment(['title' => 'Tuguegarao City FY2024 COA Report', 'url' => route('public.finance-sources.show', $latest->public_id, absolute: false).'#page=2']);
-    // Pesos reach the model in words, in a compact pipe table.
-    expect(askGroqPrompt())->toContain('Tuguegarao City|Income|FY2023 to FY2024|₱1.33 billion to ₱1.47 billion|up ₱136.53 million (10.3%)', 'Income is what the government earned')
+    // The span reaches the model as one compact line with the change SQL computed.
+    expect(askGroqPrompt())->toContain('Span Tuguegarao City Income (FY2023 to FY2024): ₱1.33B to ₱1.47B (+₱136.53M +10.3%)')
         ->and(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ))->toHaveCount(1);
 });
 
@@ -106,7 +106,7 @@ it('gives a town decrease together with the Sum of Reporting Towns change that y
     $this->postJson(route('public.answers.store'), ['question' => 'Why did Tuguegarao income drop in 2023?'])->assertJsonPath('data.status', 'answered');
 
     // Town: 900 - 1000 = -100, 10.0%. Sum of Reporting Towns: 1700 - 2000 = -300, 300 / 2000 x 100 = 15.0%.
-    expect(askGroqPrompt())->toContain('Tuguegarao City|Income|FY2023|₱900.00|down ₱100.00 (10.0%)', 'Sum of Reporting Towns|Income|FY2023|₱1,700.00|down ₱300.00 (15.0%)');
+    expect(askGroqPrompt())->toContain('Tuguegarao City | Income: 2023:₱900.00(-₱100.00 -10.0%', 'Sum of Reporting Towns | Income: 2023:₱1,700.00(', '-₱300.00 -15.0%)');
 });
 
 it('replaces an answer that quotes a number it was not given with the verified figures', function () {
@@ -185,7 +185,7 @@ it('reads the town of a follow-up from the signed thread', function () {
         ->assertJsonPath('data.status', 'answered');
 
     $last = json_encode(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->last()[0]->data(), JSON_UNESCAPED_UNICODE);
-    expect($last)->toContain('Tuguegarao City|Income|FY2024', 'What was Tuguegarao income in 2023?');
+    expect($last)->toContain('Tuguegarao City | Income: 2024:₱1.47B', 'What was Tuguegarao income in 2023?');
 });
 
 it('starts a new conversation when the thread was changed or is too old', function () {
@@ -232,8 +232,8 @@ it('keeps a question that does not point back from borrowing the previous questi
     $response = $this->postJson(route('public.answers.store'), ['question' => 'What can you say about Project Kita?', 'thread' => $thread]);
 
     $last = json_encode(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->last()[0]->data(), JSON_UNESCAPED_UNICODE);
-    expect($last)->not->toContain('VERIFIED GOVERNMENT FIGURES')
-        ->and(collect($response->json('data.sources'))->pluck('title')->all())->toBe(['What Kita Is']);
+    expect($last)->not->toContain('VERIFIED COA GOVERNMENT FIGURES')
+        ->and($response->json('data.sources'))->toBe([]);
 });
 
 it('lists only the COA reports behind the figures the answer quotes', function () {
@@ -248,7 +248,7 @@ it('lists only the COA reports behind the figures the answer quotes', function (
 
     $response = $this->postJson(route('public.answers.store'), ['question' => 'Which town had the highest income in 2024?']);
 
-    expect(askGroqPrompt())->toContain('Baggao|Income|FY2024')
+    expect(askGroqPrompt())->toContain('2.Baggao:₱900M')
         ->and($response->json('data.sources'))->toBe([[
             'title' => 'Tuguegarao City FY2024 COA Report',
             'url' => route('public.finance-sources.show', $tuguegarao->public_id, absolute: false).'#page=2',
@@ -256,16 +256,17 @@ it('lists only the COA reports behind the figures the answer quotes', function (
 });
 
 it('lists only the knowledge entries the model says it used, and hides that mention', function (string $reply) {
-    $entry = fn (string $id, string $title) => ['id' => $id, 'score' => 0.8, 'metadata' => ['title' => $title, 'text' => "{$title} text.", 'page' => 'public.economic-performance', 'source_url' => null]];
+    $entry = fn (string $id, string $title, string $page) => ['id' => $id, 'score' => 0.8, 'metadata' => ['title' => $title, 'text' => "{$title} text.", 'page' => $page, 'source_url' => null]];
     Http::fake([
-        ASK_QUERY => Http::response(['result' => [$entry('about', 'What Kita Is'), $entry('map', 'Using the Home Map')]]),
+        ASK_QUERY => Http::response(['result' => [$entry('about', 'What Kita Is', 'public.economic-performance'), $entry('map', 'Using the Home Map', 'home')]]),
         ASK_GROQ => Http::response(askModelSays($reply)),
     ]);
 
     $response = $this->postJson(route('public.answers.store'), ['question' => 'Why is it called Kita?']);
 
+    // An entry with no source URL becomes a link to its page; only the page of the entry used is linked.
     $response->assertJsonPath('data.text', 'Kita makes government income seen.');
-    expect(collect($response->json('data.sources'))->pluck('title')->all())->toBe(['What Kita Is']);
+    expect(collect($response->json('data.links'))->pluck('title')->all())->toBe(['Explore Cagayan Economy']);
 })->with([
     'on its own line' => "Kita makes government income seen.\nUSED: [What Kita Is]",
     'after the last sentence' => 'Kita makes government income seen. USED: [What Kita Is]',
@@ -282,26 +283,206 @@ it('takes exclamation marks and dashed year spans out of the model\'s text', fun
         ->assertJsonPath('data.text', 'Kita covers FY2014 to FY2025. Ask away.');
 });
 
-it('gives the model only the leaders of a ranking the table shows, and speaks at most two sentences', function () {
+/** Income for FY2024 in towns named "Town 8" down to "Town 1", three more than the leaders the model is sent. */
+function askRankedTowns(): array
+{
     FinanceLine::factory()->create(['code' => 'performance.revenue', 'label' => 'Income', 'sort' => 1]);
-    $max = (int) config('cagayan.ask.context_towns_max');
-    $amounts = range($max + 3, 1);
+    $amounts = range((int) config('cagayan.ask.context_leaders') + 3, 1);
     foreach ($amounts as $amount) {
         FinanceFigure::factory()->verified()->for(Municipality::factory()->create(['name' => "Town {$amount}"]))->line('performance.revenue', 2024, "{$amount}000000.00")->create();
     }
     app(RefreshFinanceMetrics::class)->handle();
+
+    return $amounts;
+}
+
+it('answers a leader question from the leaders alone, in prose, offering the full ranking', function () {
+    $amounts = askRankedTowns();
+    $leaders = (int) config('cagayan.ask.context_leaders');
     Http::fake([
         ASK_QUERY => Http::response(['result' => []]),
-        ASK_GROQ => Http::response(askModelSays("Town {$amounts[0]} is highest. Town 1 is lowest. Every town reported.")),
+        ASK_GROQ => Http::response(askModelSays("Town {$amounts[0]} had the highest Income in FY2024. Want the full ranking?")),
     ]);
 
-    $response = $this->postJson(route('public.answers.store'), ['question' => 'Rank all towns by income in 2024', 'spoken' => true]);
+    $response = $this->postJson(route('public.answers.store'), ['question' => 'Which town had the highest income in 2024?']);
 
-    // Top $max towns and the lowest reach the model; the one just below the top does not. All rows stay in the table.
-    $below = $amounts[$max];
-    expect(askGroqPrompt())->toContain("Town {$amounts[0]}|Income|FY2024", 'Town 1|Income|FY2024')->not->toContain("Town {$below}|")
-        ->and($response->json('data.tables.0.rows'))->toHaveCount(count($amounts) + 1)
-        ->and($response->json('data.text'))->toBe("Town {$amounts[0]} is highest. Town 1 is lowest. I put the table in the chat.");
+    // The first $leaders towns reach the model; the next one does not, and no table is built.
+    expect(askGroqPrompt())->toContain("1.Town {$amounts[0]}:₱{$amounts[0]}M", "first {$leaders} of")->not->toContain("Town {$amounts[$leaders]}:₱")
+        ->and($response->json('data.tables'))->toBe([])
+        ->and(collect($response->json('data.offers'))->pluck('label')->all())->toBe(['Full Ranking', 'Lowest Instead']);
+});
+
+it('sends and tabulates the whole ranking when asked for it, and varies the spoken table line before the offer question', function () {
+    $amounts = askRankedTowns();
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays("Town {$amounts[0]} is highest. Town 1 is lowest. Every town reported. Want me to explain the gaps?")),
+    ]);
+    $ask = fn (?string $thread) => $this->postJson(route('public.answers.store'), ['question' => 'Rank all towns by income in 2024', 'spoken' => true, 'thread' => $thread]);
+
+    $first = $ask(null);
+    $second = $ask($first->json('data.thread'));
+
+    expect(askGroqPrompt())->toContain("1.Town {$amounts[0]}:₱{$amounts[0]}M", count($amounts).'.Town 1:₱1M')->not->toContain('in the order asked')
+        ->and($first->json('data.tables.0.rows'))->toHaveCount(count($amounts) + 1)
+        ->and($first->json('data.text'))->toBe("Town {$amounts[0]} is highest. Town 1 is lowest. I've put the table in the chat. Want me to explain the gaps?")
+        ->and($second->json('data.text'))->toBe("Town {$amounts[0]} is highest. Town 1 is lowest. The full table is in the chat now. Want me to explain the gaps?");
+});
+
+it('builds a table on its own only when the answer is a grid', function () {
+    FinanceLine::factory()->create(['code' => 'performance.revenue', 'label' => 'Income', 'sort' => 1]);
+    foreach (['Tuguegarao City' => 1000, 'Baggao' => 500] as $name => $base) {
+        $town = Municipality::factory()->create(['name' => $name]);
+        foreach ([2022, 2023, 2024] as $step => $year) {
+            FinanceFigure::factory()->verified()->for($town)->line('performance.revenue', $year, ($base + $step * 100).'.00')->create();
+        }
+    }
+    app(RefreshFinanceMetrics::class)->handle();
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Tuguegarao City stayed ahead of Baggao every year.')),
+    ]);
+
+    // Two towns across three years is a grid; one town in one year is a sentence.
+    $grid = $this->postJson(route('public.answers.store'), ['question' => 'Compare Tuguegarao and Baggao income over all years']);
+    $single = $this->postJson(route('public.answers.store'), ['question' => 'Tuguegarao income in 2024?']);
+
+    expect($grid->json('data.tables'))->not->toBe([])
+        ->and($single->json('data.tables'))->toBe([]);
+});
+
+it('ends a broad town question at the latest year with offers to go further, and a yes asks the first offer', function () {
+    askTuguegarao();
+    config(['cagayan.performance.last_year' => 2024]);
+    FinanceLine::factory()->create(['code' => 'performance.expenses', 'label' => 'Expenses', 'sort' => 2]);
+    FinanceLine::factory()->create(['code' => 'performance.surplus', 'label' => 'Net Income', 'sort' => 3]);
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::sequence()
+            ->push(askModelSays('Tuguegarao City Income was **₱1.47 billion** in FY2024, up 10.3% from the year before. Want the full history?'))
+            ->push(askModelSays('Income rose from ₱1.33 billion in FY2023 to ₱1.47 billion in FY2024.')),
+    ]);
+
+    $first = $this->postJson(route('public.answers.store'), ['question' => 'How is Tuguegarao City doing?']);
+
+    $first->assertJsonPath('data.status', 'answered')->assertJsonPath('data.tables', []);
+    expect(collect($first->json('data.offers'))->pluck('label')->all())->toBe(['Full History', 'How It Ranks'])
+        ->and(askGroqPrompt())->toContain('OFFERS: 1) Full History: Show Tuguegarao City Income, Expenses and Net Income over all years')
+        ->not->toContain('Income: 2023:');
+
+    $this->postJson(route('public.answers.store'), ['question' => 'Yes po', 'thread' => $first->json('data.thread')])
+        ->assertJsonPath('data.status', 'answered');
+
+    $last = json_encode(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->last()[0]->data(), JSON_UNESCAPED_UNICODE);
+    expect($last)->toContain('Show Tuguegarao City Income, Expenses and Net Income over all years', 'SHAPE: The visitor asked how a figure has moved');
+});
+
+it('takes the second offer for "the second one" and reads a no or a new question for what it is', function () {
+    askTuguegarao();
+    config(['cagayan.performance.last_year' => 2024]);
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Tuguegarao City Income was ₱1.47 billion in FY2024.')),
+    ]);
+    $thread = askThreadAfter('How is Tuguegarao City doing?');
+
+    $this->postJson(route('public.answers.store'), ['question' => 'The second one', 'thread' => $thread]);
+    $declined = $this->postJson(route('public.answers.store'), ['question' => 'No thanks po', 'thread' => $thread]);
+    $this->postJson(route('public.answers.store'), ['question' => 'Ok, what about expenses?', 'thread' => $thread]);
+
+    $prompts = Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->values()->map(fn (array $pair) => json_encode($pair[0]->data(), JSON_UNESCAPED_UNICODE));
+    expect($prompts)->toHaveCount(3)
+        ->and($prompts[1])->toContain('Rank all towns by Income in FY2024')
+        ->and($prompts[2])->toContain('Ok, what about expenses?')
+        ->and($declined->json('data.text'))->toBe('No problem. Ask me anything about the towns\' finances or businesses.')
+        ->and($declined->json('data.offers'))->not->toBeEmpty();
+});
+
+it('reads where a figure is heading as a trend over every year, never a forecast', function () {
+    askTuguegarao();
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Income has risen from ₱1.33 billion in FY2023 to ₱1.47 billion in FY2024. Kita does not forecast.')),
+    ]);
+
+    $this->postJson(route('public.answers.store'), ['question' => 'Where is Tuguegarao income heading?'])->assertJsonPath('data.status', 'answered');
+
+    expect(askGroqPrompt())->toContain('SHAPE: The visitor asked how a figure has moved', 'never write a projected amount', 'Tuguegarao City | Income: 2023:');
+});
+
+it('never caches an answer that failed the number check', function () {
+    askTuguegarao();
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Tuguegarao City Income grew 12.4% in FY2024.')),
+    ]);
+
+    $this->postJson(route('public.answers.store'), ['question' => 'Tuguegarao income in 2024?']);
+    $this->postJson(route('public.answers.store'), ['question' => 'Tuguegarao income in 2024?']);
+
+    expect(askGroqCalls())->toBe(2);
+});
+
+it('retires cached answers when the Ask settings change or the summary tables are rebuilt', function () {
+    askTuguegarao();
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Tuguegarao City Income was ₱1.47 billion in FY2024.')),
+    ]);
+    $ask = fn () => $this->postJson(route('public.answers.store'), ['question' => 'Tuguegarao income in 2024?'])->assertJsonPath('data.status', 'answered');
+
+    $ask();
+    $ask();
+    expect(askGroqCalls())->toBe(1);
+
+    config(['cagayan.ask.answer_words.default' => 61]);
+    $ask();
+    expect(askGroqCalls())->toBe(2);
+
+    $this->artisan('metrics:refresh')->assertSuccessful();
+    $ask();
+    expect(askGroqCalls())->toBe(3);
+});
+
+it('reads each opening question to the answer it promises', function (string $question, string $says) {
+    askTuguegarao();
+    // The Word Cloud's sample wishes belong to the demo town.
+    Municipality::query()->where('name', 'Tuguegarao City')->update(['psgc_code' => config('cagayan.performance.demo_town')]);
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Kita has that.')),
+    ]);
+
+    $this->postJson(route('public.answers.store'), ['question' => $question]);
+
+    expect(askGroqPrompt())->toContain($says);
+})->with([
+    'town' => ['How Is Tuguegarao City Doing?', 'SHAPE: Give the figures asked for'],
+    'leader' => ['Which Town Has the Highest Income?', 'SHAPE: Answer the ranking'],
+    'business to start' => ['What Business Should I Start in Tuguegarao?', 'PUBLIC WISH WORD CLOUD'],
+]);
+
+it('shows each wished business type beside its active count only while simulated records are on', function () {
+    $town = Municipality::factory()->create(['name' => 'Tuguegarao City', 'psgc_code' => config('cagayan.performance.demo_town')]);
+    // The type's code matches the wish id "pharmacy" (18 wishes) in data/economic-performance/demo.php.
+    $type = BusinessType::factory()->for(BusinessCategory::factory()->create(['name' => 'Health']), 'category')->create(['name' => 'Pharmacy', 'code' => 'pharmacy']);
+    foreach (range(1, 2) as $ignored) {
+        BusinessYear::factory()->for(Business::factory()->inBarangay(Barangay::factory()->for($town)->create())->ofType($type)->create())->status(BusinessStatus::New, 2025)->create();
+    }
+    config(['cagayan.simulated' => true]);
+    $this->artisan('metrics:refresh')->assertSuccessful();
+    Http::fake([
+        ASK_QUERY => Http::response(['result' => []]),
+        ASK_GROQ => Http::response(askModelSays('Pharmacy leads the Word Cloud, and 2 are already active in simulated data.')),
+    ]);
+
+    $this->postJson(route('public.answers.store'), ['question' => 'What business should I start in Tuguegarao?'])->assertJsonPath('data.status', 'answered');
+    expect(askGroqPrompt())->toContain('Pharmacy:18 (2 active)');
+
+    config(['cagayan.simulated' => false]);
+    $this->postJson(route('public.answers.store'), ['question' => 'What business should I start in Tuguegarao?']);
+    $last = json_encode(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->last()[0]->data(), JSON_UNESCAPED_UNICODE);
+    expect($last)->toContain('Pharmacy:18')->not->toContain('active)');
 });
 
 it('reads non-breaking hyphens as hyphens and a line in bold from end to end as plain text', function () {
@@ -318,7 +499,7 @@ it('says Kita is busy when Groq is rate limited, and caches nothing', function (
     askTuguegarao();
     Http::fake([
         ASK_QUERY => Http::response(['result' => []]),
-        ASK_GROQ => Http::sequence()->push(['error' => ['message' => 'rate limit']], 429)->push(askModelSays('It was ₱1.47B.')),
+        ASK_GROQ => Http::sequence()->push(['error' => ['message' => 'rate limit']], 429)->push(['error' => ['message' => 'rate limit']], 429)->push(askModelSays('It was ₱1.47B.')),
     ]);
 
     $this->postJson(route('public.answers.store'), ['question' => 'Tuguegarao income in 2024?'])->assertJsonPath('data.status', 'busy');
@@ -419,7 +600,7 @@ it('keeps the figures and tables out when the model says Kita does not have what
         ->assertJsonPath('data.text', "Kita does not have Tuguegarao City's pension fund yet, but it has its Income by year.")
         ->assertJsonPath('data.tables', [])
         ->assertJsonPath('data.sources', []);
-    expect($response->json('data.suggestions'))->toContain('Tuguegarao City Liabilities');
+    expect(collect($response->json('data.offers'))->pluck('label')->all())->toContain('Full History');
 });
 
 it('answers a greeting, a year Kita does not have and a ranking with no line with no model call', function (string $question, string $status, string $says) {
@@ -430,7 +611,7 @@ it('answers a greeting, a year Kita does not have and a ranking with no line wit
 
     $response->assertJsonPath('data.status', $status);
     expect($response->json('data.text'))->toContain($says)
-        ->and($response->json('data.suggestions'))->not->toBeEmpty();
+        ->and($response->json('data.offers'))->not->toBeEmpty();
     Http::assertNothingSent();
 })->with([
     'greeting' => ['Hello po', 'answered', 'Hello, I am Kita'],
@@ -465,7 +646,7 @@ it('gives business counts only while simulated records are on, and says they are
         ASK_GROQ => Http::response(askModelSays('Aparri has 3 active Retail businesses in 2025.')),
     ]);
 
-    $response = $this->postJson(route('public.answers.store'), ['question' => 'How many businesses are in Aparri?']);
+    $response = $this->postJson(route('public.answers.store'), ['question' => 'How many businesses are in Aparri? Show it as a table.']);
 
     $response->assertJsonPath('data.tables.0.note', 'Simulated data')
         ->assertJsonPath('data.tables.0.rows.0.label', 'Retail')
@@ -475,9 +656,10 @@ it('gives business counts only while simulated records are on, and says they are
         ->and(askGroqPrompt())->not->toContain('1000');
 
     config(['cagayan.simulated' => false]);
-    $this->postJson(route('public.answers.store'), ['question' => 'How many shops are in Aparri?'])
-        ->assertJsonPath('data.status', 'not_found')->assertJsonPath('data.tables', []);
-    expect(askGroqCalls())->toBe(1);
+    // With the records off, the town's knowledge entry may still match, but no count reaches the model or the visitor.
+    $this->postJson(route('public.answers.store'), ['question' => 'How many shops are in Aparri?'])->assertJsonPath('data.tables', []);
+    $last = json_encode(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->last()[0]->data(), JSON_UNESCAPED_UNICODE);
+    expect($last)->not->toContain('BUSINESS COUNTS', 'BUSINESS TRENDS', 'Retail');
 });
 
 it('refuses questions about a single business or the instructions without sending anything', function (string $question) {
@@ -505,9 +687,12 @@ it('never sends business records or wishes to Upstash or Groq', function () {
     ]);
 
     $this->postJson(route('public.answers.store'), ['question' => 'How is Tuguegarao doing?'])->assertJsonPath('data.status', 'answered');
+    $this->postJson(route('public.answers.store'), ['question' => 'What is Kita?']);
 
-    Http::assertSent(fn (Request $request): bool => ! str_contains($request->body(), 'Sentinel') && ! str_contains($request->body(), '987654'));
-    Http::assertSentCount(2);
+    $sent = Http::recorded();
+    expect($sent->filter(fn (array $pair): bool => $pair[0]->url() === ASK_QUERY))->not->toBeEmpty()
+        ->and($sent->filter(fn (array $pair): bool => $pair[0]->url() === ASK_GROQ))->not->toBeEmpty()
+        ->and($sent->filter(fn (array $pair): bool => str_contains($pair[0]->body(), 'Sentinel') || str_contains($pair[0]->body(), '987654')))->toBeEmpty();
 });
 
 it('answers with a fixed reply and sends nothing when the box is switched off', function () {

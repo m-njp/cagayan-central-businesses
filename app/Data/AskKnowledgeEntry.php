@@ -3,14 +3,14 @@
 namespace App\Data;
 
 /**
- * One Ask Kita knowledge entry as it is stored in Upstash: the embedded text plus the metadata an answer cites. The
- * topic groups entries (finances, glossary, business-categories, using-kita, start-business), and the section names
- * where the entry sits, so a short entry still carries its place in the whole ("Glossary > NTA").
+ * One Ask Kita knowledge chunk stored in Upstash Vector: contextualized header (Section > Title), aliases (including
+ * English/Filipino synonyms), body text, and sample questions, plus clean metadata for retrieval and linking.
  */
 final readonly class AskKnowledgeEntry
 {
     /**
      * @param  list<string>  $asks
+     * @param  list<string>  $aliases
      */
     public function __construct(
         public string $id,
@@ -21,14 +21,31 @@ final readonly class AskKnowledgeEntry
         public ?string $sourceUrl,
         public string $topic = 'using-kita',
         public ?string $section = null,
+        public array $aliases = [],
     ) {}
 
-    /** The text Upstash embeds: where the entry sits, then other ways of asking, help a short question find it. */
+    /**
+     * Contextualized embedding payload: single clean header (no duplicated title), aliases/synonyms so acronyms and
+     * Filipino phrasing embed accurately, body text, and representative questions.
+     */
     public function embeddedText(): string
     {
-        $place = $this->section === null ? '' : "{$this->section} > {$this->title}\n";
+        $header = $this->section === null ? $this->title : "{$this->section} > {$this->title}";
+        $parts = [$header];
 
-        return trim($place.$this->title."\n".$this->text."\n".implode("\n", $this->asks));
+        $aliases = array_values(array_filter($this->aliases, fn (string $alias): bool => strcasecmp($alias, $this->title) !== 0));
+
+        if ($aliases !== []) {
+            $parts[] = 'Also known as: '.implode(', ', $aliases);
+        }
+
+        $parts[] = $this->text;
+
+        if ($this->asks !== []) {
+            $parts[] = 'Questions: '.implode(' | ', $this->asks);
+        }
+
+        return implode("\n", $parts);
     }
 
     /** @return array{title: string, text: string, page: ?string, source_url: ?string, topic: string, hash: string} */
