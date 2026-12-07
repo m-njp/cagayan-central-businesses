@@ -82,6 +82,11 @@ export function formatExactPesos(value: string): string {
     return pesoText(Number(value));
 }
 
+/** Pesos shortened the way the Economy table shows them, such as ₱1.33B or (₱58.65M). */
+export function formatShortPesos(value: string): string {
+    return pesoText(Number(value), true);
+}
+
 export function formatFinanceSource(
     source: string,
     location: string | null,

@@ -125,12 +125,13 @@ Drafts, submitted and returned registry records never reach a public route, and 
 
 ### P16. Ask Kita sends public text only
 
-Ask Kita (D52) sends Groq the visitor's question, the last answered turns from the same browser, public knowledge text and verified government figures. A spoken question sends Groq the recording, once. Read Aloud sends Groq the server's own answer text, in parts, and the audio is cached with the answer. Upstash receives the knowledge entries and the question.
+Ask Kita (D52) sends Groq the visitor's question, the last turns' questions and short answer digests from the signed thread, public knowledge text and verified government figures, and, while simulated records are on, business counts (Active, New and Closed by Business Category or town, from `stats_area_year`). A spoken question sends Groq the recording, once. Read Aloud sends Groq the server's own answer text, in parts, and the audio is cached with the answer. Upstash receives the knowledge entries and the question.
 
-- Never sent: business records, sales, owner or contact fields, wishes, Staff or account data. Questions about a single business's sales, owner or contacts get a fixed refusal with no model call (`cagayan.ask.refuse_patterns`).
+- Never sent: business records, sales, owner or contact fields, wishes, Staff or account data. Business counts are sums over a category or town, never a single business, and never sales. Questions about a single business's sales, owner or contacts, and questions carrying personal details (an email address, a mobile number or a TIN), get a fixed reply with no model call (`cagayan.ask.refuse_patterns`).
+- The conversation is a token the server encrypts (`AskThread`): the browser keeps it and sends it back, cannot read or change it, and the server stores nothing. A changed or expired token starts a new conversation.
 - Never stored: questions, answers and recordings, except what a visitor sends with Helpful or Not Helpful. That log (`answer_feedback`) keeps the question, the answer, the vote, an optional note and the anonymous browser hash of P12, never a network address. Only Admin and Super Admin can read it.
 - The box says "Do not share personal details." under the question field.
-- Test: a business record and a wish are seeded and absent from every request to Upstash and Groq; the feedback row holds no address; the log is closed to Staff and visitors.
+- Test: a business record and a wish are seeded and absent from every request to Upstash and Groq, including the generated entries of `ask:index --fresh`; business counts send no sales; the feedback row holds no address; the log is closed to Staff and visitors.
 
 ## The guard
 

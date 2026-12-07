@@ -64,6 +64,12 @@ final class UpstashVector
         }
     }
 
+    /** Empties one namespace, so the next upsert starts from nothing (ask:index --fresh). */
+    public function reset(string $namespace): void
+    {
+        $this->client()->delete('reset/'.rawurlencode($namespace))->throw();
+    }
+
     /**
      * The closest entries to the question, best first.
      *

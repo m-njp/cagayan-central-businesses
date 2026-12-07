@@ -64,14 +64,17 @@
         "db:reset": [
             "@db:up",
             "@php artisan migrate:fresh --seed --force",
-            "@php artisan metrics:refresh"
+            "@php artisan metrics:refresh",
+            "@php artisan ask:index --optional"
         ],
         "data:towns": [
             "@php artisan towns:import",
-            "@php artisan barangays:import"
+            "@php artisan barangays:import",
+            "@php artisan ask:index --optional"
         ],
         "data:finances": [
-            "@php artisan finances:import"
+            "@php artisan finances:import",
+            "@php artisan ask:index --optional"
         ],
         "data:finances:extract": [
             "Composer\\Config::disableProcessTimeout",

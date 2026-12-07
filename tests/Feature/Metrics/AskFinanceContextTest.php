@@ -112,6 +112,7 @@ it('reads towns, lines and years from the words of a question', function () {
         ->and($intent->read('What is Kita?'))->toBeNull()
         ->and($intent->read('What does Kita show about Tuguegarao?')?->lineCodes)->toBe(config('cagayan.ask.figure_default_lines'))
         ->and($intent->read('Magkano ang kita ng Tuguegarao?')?->lineCodes)->toBe(['performance.revenue'])
+        ->and($intent->read('How much more did Tuguegarao owe than Lallo?')?->lineCodes)->toBe(['position.liabilities'])
         ->and($intent->continues('What can you say about Project Kita?'))->toBeFalse()
         ->and($intent->continues('Why did it drop?'))->toBeTrue()
         ->and($intent->read('Paano mag-apply ng business permit sa Tuguegarao?'))->toBeNull()

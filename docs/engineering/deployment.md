@@ -104,7 +104,10 @@ UV_PYTHON_INSTALL_DIR="$PWD/tools/coa/.python" ./.uv/uv venv --python 3.13 tools
   php artisan barangays:import
   php artisan finances:import
   php artisan metrics:refresh
+  php artisan ask:index --optional
   ```
+
+  `ask:index` sends only changed knowledge entries to Upstash and skips quietly when Upstash is not set. Run `php artisan ask:index --fresh` once from the Commands tab after a change to how entries are written, to wipe the namespace and send every entry again.
 
   Every line is safe to rerun: the seeders update rows by key and the importers leave uploaded figures and sign-offs alone. They write only to the database. Cloud keeps no file a deploy command writes.
 
@@ -122,6 +125,10 @@ Cloud injects the database settings. Add these under **Settings > General > Envi
 | `SESSION_SECURE_COOKIE` | `true` |
 | `SESSION_ENCRYPT` | `true` |
 | `CACHE_STORE`, `SESSION_DRIVER`, `QUEUE_CONNECTION` | `database`, as locally. No Valkey cache is needed at this size. |
+| `GROQ_API_KEY` | Ask Kita's Groq key (D52). Without it Ask Kita answers with the verified figures and knowledge text only, and voice falls back to the browser. |
+| `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN` | Ask Kita's Upstash Vector index. Without them Ask Kita matches knowledge words itself. |
+| `ASK_NAMESPACE` | The Upstash namespace for this environment; defaults to `APP_ENV`, so staging and production never share entries. |
+| `ASK_ENABLED` | `true` to show Ask Kita, `false` to switch it off. |
 
 Leave every `DEMO_*` value unset. Quick sign in is local only and answers 404 elsewhere (D33).
 

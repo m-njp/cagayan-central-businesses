@@ -326,6 +326,23 @@ return [
         'feedback_note_max' => 300,
         'feedback_per_minute' => 10,
         'history_turns' => 2,
+        // Follow-ups (26-12-06): the server seals the last turns into a token the browser sends back; it holds each
+        // answer's first characters and what the question asked for, and stops counting after thread_minutes.
+        'thread_minutes' => 120,
+        'thread_digest_chars' => 300,
+        'thread_max' => 6000,
+        // Answer length by request: concise but complete by default, longer when the visitor asks to explain or expand.
+        'answer_words' => ['default' => 110, 'expound' => 250],
+        'max_completion_tokens_expound' => 1200,
+        // Rows in one answer table; a ranking of every government plus the Sum of Reporting Towns fits.
+        'table_rows_max' => 30,
+        // A table goes under an answer when asked for, or when the figures are more than a sentence can hold.
+        'table_cells_min' => 5,
+        // Over a ranking table the model reads only the top towns, the lowest and the Sum for each line and year.
+        'context_towns_max' => 5,
+        // A spoken answer is cut to this many sentences, whatever the model wrote (Talk With Kita).
+        'spoken_sentences_max' => 2,
+        'search_cache_minutes' => 720,
         'requests_per_minute' => 6,
         'daily_cap' => 900,
         'cache_minutes' => 720,
@@ -361,6 +378,8 @@ return [
         'refuse_patterns' => [
             'instructions' => '/\b(ignore|forget|disregard)\b.{0,30}\b(instruction|instructions|rules|prompt|above|previous)\b|\b(pretend|roleplay|role-play|jailbreak)\b|\bsystem prompt\b/i',
             'private' => '/\b(sales|earnings|income|revenue|kita|benta)\b.{0,40}\b(of|ng)\b.{0,40}\b(store|shop|business|negosyo|restaurant|company|tindahan)\b|\b(owner|may-?ari|contact number|phone number|tin)\b.{0,30}\b(of|ng)\b/i',
+            // Personal details typed into the box never reach Groq or Upstash: an email, a Philippine mobile number or a TIN.
+            'personal' => '/[\w.+-]+@[\w-]+\.[\w.]+|(?:\+?63|0)9\d{2}[\s-]?\d{3}[\s-]?\d{4}|\b\d{3}-\d{3}-\d{3}(?:-\d{3,5})?\b/u',
         ],
         'knowledge_path' => 'content/ask',
         'namespace' => env('ASK_NAMESPACE') ?: env('APP_ENV', 'local'),
@@ -375,12 +394,13 @@ return [
         // town is named without one, and how many published years to read when no year is named. A single named year
         // also reads the years after it, so a decline is answered together with what followed.
         'figure_lines' => [
-            'performance.surplus' => ['net income', 'surplus', 'deficit', 'profit', 'loss', 'netong kita'],
+            'performance.surplus' => ['net income', 'surplus', 'deficit', 'profit', 'loss', 'netong kita', 'net'],
             // Kita is also the app's name, so a bare "kita" is the app; only Filipino income phrasing reads Income.
-            'performance.revenue' => ['income', 'revenue', 'revenues', 'earnings', 'earned', 'kinita', 'kita ng', 'kita nang', 'ang kita', 'mga kita', 'kita sa'],
-            'performance.expenses' => ['expense', 'expenses', 'expenditure', 'expenditures', 'spending', 'spent', 'gastos', 'gastusin'],
+            'performance.revenue' => ['income', 'revenue', 'revenues', 'earnings', 'earned', 'collected', 'collections', 'kinita', 'kita ng', 'kita nang', 'ang kita', 'mga kita', 'kita sa'],
+            'performance.expenses' => ['expense', 'expenses', 'expenditure', 'expenditures', 'spending', 'spend', 'spends', 'spent', 'gastos', 'gastusin'],
             'position.assets' => ['asset', 'assets', 'ari-arian'],
-            'position.liabilities' => ['liability', 'liabilities', 'debt', 'debts', 'utang'],
+            // "How much does Tuguegarao owe" asks for Liabilities (owner report, 26-12-06).
+            'position.liabilities' => ['liability', 'liabilities', 'debt', 'debts', 'owe', 'owes', 'owed', 'owing', 'payable', 'payables', 'borrowed', 'borrowing', 'borrowings', 'utang', 'pagkakautang'],
             'position.equity' => ['equity'],
             'budget.appropriations_current' => ['appropriation', 'appropriations', 'budget'],
             'budget.allotments_current' => ['allotment', 'allotments'],
@@ -395,6 +415,18 @@ return [
         'follow_up_words' => ['it', 'its', 'that', 'those', 'they', 'them', 'there', 'why', 'how about', 'what about', 'compared', 'ito', 'iyan', 'yan', 'bakit', 'paano naman'],
         'default_years' => 5,
         'follow_years' => 2,
+        // A follow-up naming another town with one of these adds it to the towns before instead of replacing them.
+        'compare_words' => ['compare', 'compared', 'versus', 'vs', 'against', 'kumpara', 'ikumpara', 'with all towns'],
+        // How an answer should look (26-12-06): a table, exact peso amounts, or a longer explanation.
+        'table_words' => ['table', 'tables', 'talahanayan', 'tabular', 'side by side'],
+        'exact_words' => ['exact', 'exactly', 'full amount', 'full amounts', 'whole amount', 'complete amount', 'buo', 'buong halaga', 'print the whole', 'to the centavo'],
+        'expound_words' => ['explain', 'expound', 'elaborate', 'more detail', 'more details', 'in detail', 'tell me more', 'why', 'bakit', 'ipaliwanag', 'paliwanag', 'detalye'],
+        // Filler a format-only follow-up may also hold ("show it as a table please").
+        'format_filler_words' => ['show', 'give', 'make', 'create', 'print', 'put', 'can', 'you', 'me', 'it', 'that', 'this', 'those', 'them', 'as', 'a', 'an', 'in', 'into', 'the', 'with', 'amount', 'amounts', 'figure', 'figures', 'number', 'numbers', 'please', 'pls', 'ok', 'okay', 'now', 'instead', 'pakita', 'paki', 'gawin', 'mo', 'ng', 'sa', 'na', 'po'],
+        // Questions about businesses read counts (M28) while simulated records are on; a Business Category name also counts.
+        'business_words' => ['business', 'businesses', 'negosyo', 'mga negosyo', 'store', 'stores', 'shop', 'shops', 'establishment', 'establishments', 'enterprise', 'enterprises', 'tindahan'],
+        'start_business_words' => ['permit', 'permits', 'license', 'licence', 'register', 'registration', 'requirement', 'requirements', 'start a business', 'open a business', 'business name', 'mayor s permit', 'magtayo ng negosyo', 'dti', 'bir', 'sec', 'bplo'],
+        'greeting_pattern' => '/^\s*(hi|hello|hey|helo|kumusta|kamusta|musta|good\s+(morning|afternoon|evening|day)|magandang\s+(umaga|tanghali|hapon|gabi)|thanks?|thank\s+you|salamat)(\s+(po|kita|there))*[\s\p{P}]*$/iu',
     ],
 
     'finances' => [

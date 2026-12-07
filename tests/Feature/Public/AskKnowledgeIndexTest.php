@@ -2,6 +2,9 @@
 
 use App\Data\AskKnowledgeEntry;
 use App\Models\Business;
+use App\Models\BusinessCategory;
+use App\Models\BusinessType;
+use App\Models\FinanceLine;
 use App\Models\Wish;
 use App\Services\AskKnowledge;
 use Illuminate\Http\Client\Request;
@@ -11,6 +14,7 @@ use Illuminate\Support\Facades\Http;
 const ASK_UPSERT = 'https://vector.test/upsert-data/testing';
 const ASK_RANGE = 'https://vector.test/range/testing';
 const ASK_DELETE = 'https://vector.test/delete/testing';
+const ASK_RESET = 'https://vector.test/reset/testing';
 
 beforeEach(function () {
     config([
@@ -77,6 +81,7 @@ it('sends each entry as text for Upstash to embed, with the metadata an answer c
             'text' => "One new suggestion every {$cooldown} days.",
             'page' => 'public.wishes.index',
             'source_url' => null,
+            'topic' => 'using-kita',
             'hash' => askStoredEntry('page-wishes')->hash(),
         ]);
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer test-token'));
@@ -164,10 +169,38 @@ it('never sends business records or wish reasons to Upstash', function () {
     Http::recorded()->each(fn (array $pair) => expect($pair[0]->body())->not->toContain('Sentinel'));
 });
 
+it('wipes the namespace and sends every entry again, with finance lines and Business Categories built from the database', function () {
+    askKnowledgeFixture([['id' => 'kept', 'title' => 'Kept', 'text' => 'Unchanged text.', 'page' => 'home']]);
+    FinanceLine::factory()->create(['code' => 'position.liabilities', 'label' => 'Liabilities', 'group' => 'position', 'displayed' => true]);
+    $retail = BusinessCategory::factory()->create(['code' => 'retail', 'name' => 'Retail']);
+    $shop = BusinessType::factory()->for($retail, 'category')->create(['name' => 'Shop']);
+    Business::factory()->ofType($shop)->create(['business_name' => 'Sentinel Bakery', 'owner_name' => 'Sentinel Owner']);
+    Http::preventStrayRequests();
+    Http::fake([
+        ASK_RESET => Http::response(['result' => 'Success']),
+        ASK_UPSERT => Http::response(['result' => 'Success']),
+    ]);
+
+    $this->artisan('ask:index --fresh')->assertSuccessful();
+
+    $items = collect(askUpsertedItems())->keyBy('id');
+    expect(Http::recorded()->first()[0]->url())->toBe(ASK_RESET)
+        ->and($items->keys()->all())->toContain('kept', 'line-position-liabilities', 'coverage-governments', 'category-retail')
+        ->and($items['line-position-liabilities']['data'])->toStartWith("Government Finances > Financial Condition > Liabilities\n")
+        ->and($items['category-retail']['metadata']['topic'])->toBe('business-categories')
+        ->and($items['category-retail']['data'])->toContain('Shop');
+    Http::recorded()->each(fn (array $pair) => expect($pair[0]->body())->not->toContain('Sentinel'));
+});
+
 it('loads every shipped entry with a known page and every braced word filled', function () {
     ['entries' => $entries, 'skipped' => $skipped] = app(AskKnowledge::class)->load();
 
-    expect($skipped)->toBe([])
+    // Start a business pointers wait for a team member to verify their source (.claude/rules/content.md); nothing else
+    // may be skipped.
+    $unexpected = collect($skipped)->reject(fn (string $reason, string $id): bool => str_starts_with($id, 'start-business-')
+        && in_array($reason, ['no page and no verified_on', 'no page and no verified_by'], true));
+
+    expect($unexpected->all())->toBe([])
         ->and($entries)->not->toBeEmpty()
         ->and(collect($entries)->filter(fn (AskKnowledgeEntry $entry): bool => str_contains($entry->text, '{'))->pluck('id')->all())->toBe([]);
 });

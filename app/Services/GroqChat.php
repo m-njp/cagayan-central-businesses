@@ -19,7 +19,7 @@ final class GroqChat
     /**
      * @param  list<array{role: string, content: string}>  $messages
      */
-    public function complete(array $messages): string
+    public function complete(array $messages, ?int $maxTokens = null): string
     {
         if (! $this->configured()) {
             throw new RuntimeException('Set GROQ_API_KEY in .env first.');
@@ -34,7 +34,7 @@ final class GroqChat
                 'messages' => $messages,
                 'reasoning_effort' => config('cagayan.ask.reasoning_effort'),
                 'include_reasoning' => false,
-                'max_completion_tokens' => (int) config('cagayan.ask.max_completion_tokens'),
+                'max_completion_tokens' => $maxTokens ?? (int) config('cagayan.ask.max_completion_tokens'),
                 'temperature' => (float) config('cagayan.ask.temperature'),
             ])
             ->throw();

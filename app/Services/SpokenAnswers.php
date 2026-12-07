@@ -61,11 +61,16 @@ final class SpokenAnswers
         return $parts;
     }
 
-    /** "₱1.47B (₱1,470,000,000.00)" reads "1.47 billion pesos", "FY2024" reads "fiscal year 2024", list dashes are dropped. */
+    /**
+     * "₱1.47 billion" and "₱1.47B" read "1.47 billion pesos", "FY2024" reads "fiscal year 2024", and bold marks, list
+     * dashes and step numbers are dropped, so the voice reads plain sentences (a table is never in the text).
+     */
     private function spoken(string $text): string
     {
         $text = (string) preg_replace('/\s*\(-?₱[\d,.]+\)/u', '', $text);
-        $text = (string) preg_replace('/^\s*-\s+/mu', '', $text);
+        $text = str_replace('**', '', $text);
+        $text = (string) preg_replace('/^\s*(?:-|\d+\.)\s+/mu', '', $text);
+        $text = (string) preg_replace_callback('/(-?)₱\s?([\d,]+(?:\.\d+)?)\s(thousand|million|billion|milyon|bilyon)\b/u', fn (array $match): string => ($match[1] === '' ? '' : 'minus ')."{$match[2]} {$match[3]} pesos", $text);
         $text = (string) preg_replace_callback('/(-?)₱\s?([\d,]+(?:\.\d+)?)\s?([KMB])\b/u', fn (array $match): string => ($match[1] === '' ? '' : 'minus ')."{$match[2]} ".self::SCALES[$match[3]].' pesos', $text);
         $text = (string) preg_replace_callback('/(-?)₱\s?([\d,]+(?:\.\d+)?)/u', fn (array $match): string => ($match[1] === '' ? '' : 'minus ')."{$match[2]} pesos", $text);
 
