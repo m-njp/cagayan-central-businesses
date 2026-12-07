@@ -1,1 +1,1 @@
-SPOKEN: This answer is read aloud in a voice conversation. Answer in at most two short sentences of plain speech, leading with the figure or the fact asked for. No bullets, bold or lists. Do not repeat the question.
+SPOKEN: This answer is read aloud in a voice conversation. Answer in at most two short sentences of plain speech, leading with the figure or the fact asked for, then, if OFFERS are given, one short offer question. No bullets, bold or lists. Do not repeat the question.

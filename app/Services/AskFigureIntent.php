@@ -12,10 +12,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Reads what an Ask Kita question asks for with word lists in plain PHP, so an answer needs one model call and no tool
- * round trip. reading() fills an AskReading; figures() turns it into the towns, lines and years to read: a question gets figures only when it names a town or the province, or asks for a
- * ranking of a named line, and a follow-up keeps what it does not change from the question before ("What about
- * Aparri?" keeps the line and years, "and 2023?" keeps the town and line).
+ * Reads structured hints from an Ask Kita question (towns, finance lines, Business Categories, years, format cues,
+ * analytical modifiers). Used for fast-path checks, tool argument validation, and the deterministic 1-call fallback
+ * when tool calling is off or rejected by the provider.
  */
 final class AskFigureIntent
 {
@@ -24,7 +23,6 @@ final class AskFigureIntent
         private readonly AskKnowledge $knowledge,
     ) {}
 
-    /** A message read by the word lists, with the previous turn's figures for "compare with" and "what about". */
     public function reading(string $question, ?AskFigureQuestion $previousFigures = null, ?AskBusinessQuestion $previousBusiness = null): AskReading
     {
         $text = ' '.$this->normalize($question).' ';
@@ -40,8 +38,25 @@ final class AskFigureIntent
 
         $categories = $this->categoryIds($question);
         $startBusiness = $this->mentions($text, config('cagayan.ask.start_business_words'));
+        $wishes = $this->mentions($text, config('cagayan.ask.wish_words'));
         $terms = $this->glossaryTerms($question);
         $format = $this->format($question);
+        $byIndustry = $this->mentions($text, config('cagayan.ask.industry_words'));
+        $businessTrends = $this->mentions($text, config('cagayan.ask.trend_words'));
+        $heading = $this->mentions($text, config('cagayan.ask.heading_words'));
+        $bottom = $this->mentions($text, config('cagayan.ask.bottom_words'));
+        $growth = $this->mentions($text, config('cagayan.ask.growth_words'));
+        $deficit = $this->mentions($text, config('cagayan.ask.deficit_words'));
+        $ranking = $this->mentions($text, config('cagayan.ask.ranking_words')) || ($follows && $parts['province'] && $towns === [] && $compare) || ($deficit && $towns === []);
+        // A trend or where-is-it-heading question about one town reads every year; a ranking or a named year keeps its own span.
+        $allYears = $this->mentions($text, config('cagayan.ask.all_years_words'))
+            || (($businessTrends || $heading) && ! $ranking && $parts['years'] === []);
+        $asksDefinition = preg_match('/^\s*(what\s+(is|are|does)|ano\s+ang|define|meaning\s+of)\b/i', $question) === 1;
+        $asksHowTo = preg_match('/^\s*(how\s+(do|can|to)|where\s+(can|do)|can\s+i|is\s+my|paano|saan)\b/i', $question) === 1;
+        $asksBusinessData = ($categories !== [] || $byIndustry || $this->mentions($text, config('cagayan.ask.business_words')))
+            && ($this->mentions($text, config('cagayan.ask.business_data_words')) || $towns !== [] || $parts['province'] || $parts['ranking'] || $businessTrends)
+            && ! $asksDefinition
+            && ! $asksHowTo;
 
         return new AskReading(
             act: match (true) {
@@ -50,9 +65,12 @@ final class AskFigureIntent
                 default => AskAct::Question,
             },
             topic: match (true) {
+                $wishes && $parts['lines'] === [] => AskTopic::Wishes,
                 $startBusiness => AskTopic::StartBusiness,
                 $parts['lines'] === [] && $this->mentions($text, config('cagayan.ask.non_figure_words')) => AskTopic::UsingKita,
-                $parts['lines'] === [] && ($categories !== [] || $this->mentions($text, config('cagayan.ask.business_words'))) => AskTopic::Businesses,
+                $parts['lines'] === [] && $asksDefinition && $terms !== [] => AskTopic::Glossary,
+                $parts['lines'] === [] && $asksHowTo => AskTopic::UsingKita,
+                $parts['lines'] === [] && $asksBusinessData => AskTopic::Businesses,
                 $parts['lines'] !== [] || $towns !== [] || $parts['province'] => AskTopic::Finances,
                 $terms !== [] => AskTopic::Glossary,
                 default => AskTopic::Other,
@@ -63,21 +81,32 @@ final class AskFigureIntent
             years: $parts['years'],
             terms: $terms,
             province: $parts['province'],
-            // A province follow-up with "compare" ("compare with all towns") ranks the towns.
-            ranking: $this->mentions($text, config('cagayan.ask.ranking_words')) || ($follows && $parts['province'] && $towns === [] && $compare),
+            ranking: $ranking,
             followsPrevious: $follows,
             table: $format['table'],
             exact: $format['exact'],
             expound: $format['expound'],
+            allYears: $allYears,
+            bottom: $bottom,
+            growth: $growth,
+            deficit: $deficit,
+            businessTrends: $businessTrends,
+            byIndustry: $byIndustry,
+            wishes: $wishes,
+            list: $this->mentions($text, config('cagayan.ask.list_words')),
+            heading: $heading,
         );
     }
 
     /**
-     * The towns, lines and years a reading asks for, or null when it asks for no figures. Pass the previous turn's
-     * figures only when the reading follows them: what it names replaces the same part, the rest carries over.
+     * The towns, lines, years and analytical modifiers a reading asks for, or null when it asks for no figures.
      */
     public function figures(AskReading $reading, ?AskFigureQuestion $previous = null): ?AskFigureQuestion
     {
+        $sortBy = $reading->growth ? 'percent_change' : 'value';
+        $sortDirection = $reading->bottom ? 'asc' : 'desc';
+        $filter = $reading->deficit && $reading->townIds === [] ? 'deficit' : 'all';
+
         if ($previous !== null) {
             $towns = match (true) {
                 $reading->townIds !== [] => $reading->townIds,
@@ -91,12 +120,24 @@ final class AskFigureIntent
                 return null;
             }
 
-            $years = $reading->years !== [] ? $reading->years : [$previous->fromYear, $previous->toYear];
+            $years = $reading->allYears
+                ? [$this->financeYears->publishedFirstYear(), $this->financeYears->publishedLastYear()]
+                : ($reading->years !== [] ? $reading->years : [$previous->fromYear, $previous->toYear]);
 
-            return $this->build($towns, $lines, $years, $ranking, $reading->years === [] ? $previous->namedSpan : null);
+            return $this->build(
+                $towns,
+                $lines,
+                $years,
+                $ranking,
+                $reading->years === [] && ! $reading->allYears ? $previous->namedSpan : null,
+                $reading->growth ? $sortBy : $previous->sortBy,
+                $reading->bottom ? 'asc' : ($reading->ranking ? 'desc' : $previous->sortDirection),
+                $reading->deficit ? $filter : $previous->filter,
+                $reading->allYears || $previous->allYears,
+            );
         }
 
-        $ranking = $reading->ranking && $reading->lineCodes !== [];
+        $ranking = $reading->ranking && ($reading->lineCodes !== [] || $reading->deficit);
 
         if ($reading->townIds === [] && ! $reading->province && ! $ranking) {
             return null;
@@ -106,7 +147,15 @@ final class AskFigureIntent
             return null;
         }
 
-        return $this->build($reading->townIds, $reading->lineCodes === [] ? config('cagayan.ask.figure_default_lines') : $reading->lineCodes, $reading->years, $ranking);
+        $lines = $reading->lineCodes !== []
+            ? $reading->lineCodes
+            : ($reading->deficit ? ['performance.surplus'] : config('cagayan.ask.figure_default_lines'));
+
+        $years = $reading->allYears
+            ? [$this->financeYears->publishedFirstYear(), $this->financeYears->publishedLastYear()]
+            : $reading->years;
+
+        return $this->build($reading->townIds, $lines, $years, $ranking, null, $sortBy, $sortDirection, $filter, $reading->allYears);
     }
 
     public function read(string $question): ?AskFigureQuestion
@@ -114,19 +163,23 @@ final class AskFigureIntent
         return $this->figures($this->reading($question));
     }
 
-    /** The figures a follow-up asks for: what it names replaces the same part of the previous question, the rest carries over. */
     public function follow(string $question, AskFigureQuestion $previous): ?AskFigureQuestion
     {
         return $this->figures($this->reading($question, $previous), $previous);
     }
 
     /**
-     * Whether a question can lean on the previous one: it names a town, a line, the province, a ranking or a year,
-     * points back with a word such as "it" or "why", or only asks for another format. "What is Kita?" does not.
+     * Whether a question leans on the previous turn. Standalone brand/definition questions ("What is Kita?",
+     * "Why is it called Kita?") do not inherit previous figures.
      */
     public function continues(string $question): bool
     {
         $text = ' '.$this->normalize($question).' ';
+
+        if (str_contains($text, ' kita ') || str_contains($text, ' project kita ')) {
+            return false;
+        }
+
         $parts = $this->parts($question);
 
         return $parts['towns'] !== []
@@ -138,11 +191,7 @@ final class AskFigureIntent
             || $this->formatOnly($question);
     }
 
-    /**
-     * How the answer should look: a table, exact amounts, or a longer explanation. Words only; the data stays the same.
-     *
-     * @return array{table: bool, exact: bool, expound: bool}
-     */
+    /** @return array{table: bool, exact: bool, expound: bool} */
     public function format(string $question): array
     {
         $text = ' '.$this->normalize($question).' ';
@@ -154,7 +203,6 @@ final class AskFigureIntent
         ];
     }
 
-    /** "Show it as a table" or "exact amounts please": only format words and filler, so the previous figures stay. */
     public function formatOnly(string $question): bool
     {
         $text = ' '.$this->normalize($question).' ';
@@ -172,8 +220,6 @@ final class AskFigureIntent
     }
 
     /**
-     * Named years outside the published range, so the reply can say which years Kita has instead of quietly reading others.
-     *
      * @param  list<int>  $years
      * @return list<int>
      */
@@ -185,11 +231,7 @@ final class AskFigureIntent
         return array_values(array_unique(array_filter($years, fn (int $year): bool => $year < $first || $year > $last)));
     }
 
-    /**
-     * The towns a question names, with their names, for replies and suggestions.
-     *
-     * @return array<int, string>
-     */
+    /** @return array<int, string> */
     public function townNames(string $question): array
     {
         $text = ' '.$this->normalize($question).' ';
@@ -208,6 +250,86 @@ final class AskFigureIntent
         return $names;
     }
 
+    /**
+     * Resolve explicit municipality name strings (e.g. from LLM tool arguments) to valid municipality IDs.
+     *
+     * @param  list<string>  $names
+     * @return list<int>
+     */
+    public function resolveTownIds(array $names): array
+    {
+        $ids = [];
+
+        foreach ($names as $raw) {
+            foreach (array_keys($this->townNames($raw)) as $id) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Resolve explicit Business Category name strings (or codes) to valid category IDs.
+     *
+     * @param  list<string>  $names
+     * @return list<int>
+     */
+    public function resolveCategoryIds(array $names): array
+    {
+        $all = once(fn (): array => DB::table('business_categories')->get(['id', 'code', 'name'])->all());
+        $ids = [];
+
+        foreach ($names as $raw) {
+            $needle = $this->normalize($raw);
+
+            if ($needle === '') {
+                continue;
+            }
+
+            foreach ($all as $category) {
+                $normName = $this->normalize((string) $category->name);
+                $normCode = $this->normalize((string) $category->code);
+
+                if ($needle === $normName || $needle === $normCode || str_contains($normName, $needle) || str_contains($needle, $normName)) {
+                    $ids[] = (int) $category->id;
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Validate and resolve finance line codes or labels from tool arguments against displayed finance_lines.
+     *
+     * @param  list<string>  $inputs
+     * @return list<string>
+     */
+    public function resolveLineCodes(array $inputs): array
+    {
+        $valid = once(fn (): array => DB::table('finance_lines')->where('displayed', true)->pluck('label', 'code')->all());
+        $codes = [];
+
+        foreach ($inputs as $raw) {
+            $trimmed = trim($raw);
+
+            if (isset($valid[$trimmed])) {
+                $codes[] = $trimmed;
+
+                continue;
+            }
+
+            foreach ($this->lines(' '.$this->normalize($trimmed).' ') as $matched) {
+                if (isset($valid[$matched])) {
+                    $codes[] = $matched;
+                }
+            }
+        }
+
+        return array_values(array_unique($codes));
+    }
+
     public function mentionsAny(string $question, string $configKey): bool
     {
         return $this->mentions(' '.$this->normalize($question).' ', config($configKey));
@@ -218,8 +340,17 @@ final class AskFigureIntent
      * @param  list<string>  $lines
      * @param  list<int>  $years
      */
-    private function build(array $towns, array $lines, array $years, bool $ranking, ?bool $namedSpan = null): AskFigureQuestion
-    {
+    private function build(
+        array $towns,
+        array $lines,
+        array $years,
+        bool $ranking,
+        ?bool $namedSpan = null,
+        string $sortBy = 'value',
+        string $sortDirection = 'desc',
+        string $filter = 'all',
+        bool $allYears = false,
+    ): AskFigureQuestion {
         [$fromYear, $toYear, $span] = $this->years($years, $ranking);
 
         return new AskFigureQuestion(
@@ -229,6 +360,10 @@ final class AskFigureIntent
             toYear: $toYear,
             namedSpan: $namedSpan ?? $span,
             ranking: $ranking,
+            sortBy: $sortBy,
+            sortDirection: $sortDirection,
+            filter: $filter,
+            allYears: $allYears,
         );
     }
 
@@ -248,11 +383,7 @@ final class AskFigureIntent
         ];
     }
 
-    /**
-     * Business Categories named in the question.
-     *
-     * @return list<int>
-     */
+    /** @return list<int> */
     private function categoryIds(string $question): array
     {
         $text = ' '.$this->normalize($question).' ';
@@ -261,11 +392,7 @@ final class AskFigureIntent
         return array_keys(array_filter($names, fn (string $name): bool => str_contains($text, ' '.$this->normalize($name).' ')));
     }
 
-    /**
-     * Glossary entry titles whose name or other names the question uses.
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     private function glossaryTerms(string $question): array
     {
         $text = ' '.$this->normalize($question).' ';
@@ -290,11 +417,7 @@ final class AskFigureIntent
         return once(fn (): array => Municipality::query()->orderBy('id')->pluck('name', 'id')->all());
     }
 
-    /**
-     * "Tuguegarao City" is also "Tuguegarao", "Santo Niño" also "Sto Nino", "Lal-Lo" also "Lallo".
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     private function spellings(string $name): array
     {
         $plain = $this->normalize($name);
@@ -304,11 +427,7 @@ final class AskFigureIntent
         return array_values(array_unique(array_filter($spellings, fn (string $spelling): bool => strlen($spelling) > 2)));
     }
 
-    /**
-     * Each named line once. "Net income" is read before "income", so it does not also ask for Income.
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     private function lines(string $text): array
     {
         $codes = [];
@@ -340,9 +459,6 @@ final class AskFigureIntent
     }
 
     /**
-     * Two or more named years read the span between the first and last. One named year reads it and the years
-     * after it, except a ranking, which ranks that year. No named year reads the latest published years.
-     *
      * @param  list<int>  $named
      * @return array{int, int, bool}
      */

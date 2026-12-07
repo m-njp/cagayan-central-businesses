@@ -75,7 +75,7 @@ it('sends each entry as text for Upstash to embed, with the metadata an answer c
 
     $item = collect(askUpsertedItems())->firstWhere('id', 'page-wishes');
     $cooldown = config('cagayan.wishes.cooldown_days');
-    expect($item['data'])->toBe("Suggesting a Business\nOne new suggestion every {$cooldown} days.\nHow do I suggest a business?")
+    expect($item['data'])->toBe("Suggesting a Business\nOne new suggestion every {$cooldown} days.\nQuestions: How do I suggest a business?")
         ->and($item['metadata'])->toBe([
             'title' => 'Suggesting a Business',
             'text' => "One new suggestion every {$cooldown} days.",

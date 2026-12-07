@@ -7,6 +7,7 @@ enum AskTopic: string
 {
     case Finances = 'finances';
     case Businesses = 'businesses';
+    case Wishes = 'wishes';
     case Glossary = 'glossary';
     case StartBusiness = 'start_business';
     case UsingKita = 'using_kita';

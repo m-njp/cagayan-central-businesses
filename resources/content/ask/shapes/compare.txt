@@ -1,1 +1,1 @@
-SHAPE: Start with who is highest or how the towns differ, with the amounts. Then at most three bullets: the gap or percent difference, the Sum of Reporting Towns when given, and any town that moved against the trend.
+SHAPE: Answer the ranking, filter or comparison asked: name the leader (or the towns that match) with its amount in bold, then the next one or two in the same or one more sentence. Mention a median or the Sum of Reporting Towns only if asked. Never walk through the whole ranking in prose.

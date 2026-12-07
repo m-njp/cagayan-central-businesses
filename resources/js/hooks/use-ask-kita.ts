@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import type { AskReply, AskTurn } from '@/lib/ask-kita';
+import type { AskFeedbackVote, AskReply, AskTurn } from '@/lib/ask-kita';
 import {
     ASK_TIMEOUT_SECONDS,
     BUSY_TEXT,
@@ -31,6 +31,8 @@ export function useAskKita() {
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const controller = useRef<AbortController | null>(null);
+    const pendingText = useRef<string | null>(null);
+    const cancelledByUser = useRef(false);
     // Talk With Kita calls ask() from a loop that outlives renders, so it reads these instead of state from an old render.
     const latestTurns = useRef(turns);
     const inFlight = useRef(false);
@@ -42,8 +44,7 @@ export function useAskKita() {
 
     useEffect(() => () => controller.current?.abort(), []);
 
-    // Resolves with the new turn, or null when nothing was asked or the question was rejected. A spoken question asks the
-    // server for a short answer meant to be heard; replaceId retries a turn in place.
+    // Resolves with the new turn, or null when nothing was asked, cancelled, or rejected.
     const ask = async (
         question: string,
         {
@@ -58,6 +59,8 @@ export function useAskKita() {
         }
 
         inFlight.current = true;
+        cancelledByUser.current = false;
+        pendingText.current = text;
         setError(null);
         setPending(text);
         const thread = threadOf(latestTurns.current, replaceId);
@@ -71,6 +74,7 @@ export function useAskKita() {
             status: 'failed',
             text: FAILED_TEXT,
             sources: [],
+            links: [],
             voice: null,
         };
 
@@ -84,7 +88,6 @@ export function useAskKita() {
             });
             reply = parseAnswer(response.data) ?? reply;
         } catch (failure) {
-            // Inertia's client throws an error carrying the response for any status outside 2xx.
             const response = (
                 failure as { response?: { status: number; data: string } }
             ).response;
@@ -95,15 +98,17 @@ export function useAskKita() {
                     status: 'busy',
                     text: BUSY_TEXT,
                     sources: [],
+                    links: [],
                     voice: null,
                     tables: [],
-                    suggestions: [],
+                    offers: [],
                     thread: null,
                 };
             } else if (status === 422) {
                 const body = parseErrors(response?.data ?? '');
                 setError(body ?? 'Check the question and try again.');
                 setPending(null);
+                pendingText.current = null;
                 window.clearTimeout(timeout);
                 inFlight.current = false;
 
@@ -113,9 +118,13 @@ export function useAskKita() {
 
         window.clearTimeout(timeout);
         inFlight.current = false;
+        pendingText.current = null;
 
-        // Cleared while waiting: the answer is dropped.
-        if (request.signal.aborted && controller.current !== request) {
+        // Cleared or stopped by the visitor while waiting: drop the reply cleanly without adding a failed turn.
+        if (
+            request.signal.aborted &&
+            (controller.current !== request || cancelledByUser.current)
+        ) {
             return null;
         }
 
@@ -136,8 +145,25 @@ export function useAskKita() {
         return turn;
     };
 
-    const clear = () => {
+    // Aborts the active request without wiping existing turns, returning the cancelled question so the input can keep it.
+    const cancel = (): string | null => {
+        if (!inFlight.current) return null;
+
+        const text = pendingText.current;
+        cancelledByUser.current = true;
         inFlight.current = false;
+        pendingText.current = null;
+        controller.current?.abort();
+        controller.current = null;
+        setPending(null);
+
+        return text;
+    };
+
+    const clear = () => {
+        cancelledByUser.current = true;
+        inFlight.current = false;
+        pendingText.current = null;
         controller.current?.abort();
         controller.current = null;
         setPending(null);
@@ -145,12 +171,27 @@ export function useAskKita() {
         setTurns([]);
     };
 
+    const restore = (previous: AskTurn[]) => {
+        setTurns(previous);
+    };
+
+    const setFeedback = (turnId: string, vote: AskFeedbackVote) => {
+        setTurns((current) =>
+            current.map((turn) =>
+                turn.id === turnId ? { ...turn, feedback: vote } : turn,
+            ),
+        );
+    };
+
     return {
         turns,
         pending,
         error,
         ask,
+        cancel,
         clear,
+        restore,
+        setFeedback,
         clearError: () => setError(null),
     };
 }

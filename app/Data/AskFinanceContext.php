@@ -12,11 +12,13 @@ final readonly class AskFinanceContext
      * @param  list<AskFigureRow>  $rows
      * @param  list<AskFigureSpan>  $spans
      * @param  list<string>  $notAvailable
+     * @param  list<AskFinanceSummary>  $summaries
      */
     public function __construct(
         public AskFigureQuestion $question,
         public array $rows,
         public array $spans,
         public array $notAvailable,
+        public array $summaries = [],
     ) {}
 }

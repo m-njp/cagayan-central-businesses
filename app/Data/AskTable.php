@@ -18,5 +18,6 @@ final readonly class AskTable
         public array $rows,
         public bool $exact = false,
         public ?string $note = null,
+        public bool $ranked = false,
     ) {}
 }

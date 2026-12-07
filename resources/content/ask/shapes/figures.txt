@@ -1,1 +1,1 @@
-SHAPE: Start with the latest figure asked for and its change from the year before, the key amount in bold. Then at most three bullets on the largest changes or turning points in the years given.
+SHAPE: Give the figures asked for in their year, the key amount in bold, each with its change from the year before in the same sentence. Add one more sentence only if the question asks why or asks for a comparison. Do not add other lines or years.

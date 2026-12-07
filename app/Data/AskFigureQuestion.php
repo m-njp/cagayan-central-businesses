@@ -16,5 +16,9 @@ final readonly class AskFigureQuestion
         public int $toYear,
         public bool $namedSpan,
         public bool $ranking,
+        public string $sortBy = 'value',
+        public string $sortDirection = 'desc',
+        public string $filter = 'all',
+        public bool $allYears = false,
     ) {}
 }

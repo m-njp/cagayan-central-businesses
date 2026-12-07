@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\AnswerQuestion;
 use App\Services\RefreshFinanceMetrics;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -45,6 +46,8 @@ class RefreshMetricsCommand extends Command
         });
 
         Storage::disk('local')->put(self::STAMP_PATH, now()->toIso8601String());
+        // Business counts in stats_area_year feed Ask Kita too, so no cached answer outlives them.
+        AnswerQuestion::forgetCachedAnswers();
 
         return self::SUCCESS;
     }

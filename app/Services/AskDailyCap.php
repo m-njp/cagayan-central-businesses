@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class AskDailyCap
 {
+    /** @phpstan-impure */
     public function take(): bool
     {
         $key = 'ask:calls:'.now()->timezone(config('cagayan.display_timezone'))->toDateString();
