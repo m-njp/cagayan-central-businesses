@@ -6,7 +6,7 @@ React 19 and TypeScript, rendered by Inertia 3, built by Vite, styled with Tailw
 
 ## How data reaches a page
 
-There is no API and no client-side store. The controller is the data layer.
+React pages receive their data from Laravel controllers through Inertia props. External tools can use the separate [public read-only API](decisions.md#d51-public-read-only-business-api).
 
 1. A controller returns `Inertia::render('capitol/barangays/show/index', ['profile' => $profileData])`.
 2. Inertia sends `profile` as a prop to `resources/js/pages/capitol/barangays/show/index.tsx`.
