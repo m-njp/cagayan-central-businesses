@@ -13,10 +13,13 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | [Capitol Dashboard and Right Panel Refresh](active/26-11-10-capitol-dashboard-right-panels.md) | In verification | Dashboard tiles, rank movement, shared filters, review pagination and themed scrollbars |
 | [Live Finance Parsing](active/26-11-08-live-finance-parsing.md) | In progress | Faster shared Python readers, blur overlay live upload task, durable progress and failed-upload retry |
 | [Capitol Entry Redesign](active/26-11-09-capitol-entry-redesign.md) | In verification | Paginated review queue, full-screen Data Entry guide, shared entry controls, and Population barangay map |
+| [Kita Pitch Walkthrough](active/26-11-15-kita-pitch-walkthrough.md) | In review | Narrated live-browser pitch cut with captions and editable production files |
 | [Kita Promo Production](active/26-11-05-kita-promo-production.md) | In review | Four cuts and stage mixes with the replacement drums and bass score verified 26-11-06; captions, stills and editable music supplied; strict native 60 fps source capture remains unresolved |
 | [Business Registry Records](active/26-10-28-business-registry-records.md) | In progress | Staff prepare and Admins review, record profile, form with map pin and documents, BIR and permit badges, public directory, presentation trend seeder |
 
 ## Archive
+
+[Repository Cleanup](archive/26-12-12-repository-cleanup.md) was completed on "26-12-12". It covers the `app/` audit, Report Differences controller names, current guidance, the asset index and the advisory COA parser assessment. The 68 targeted tests passed on PostGIS.
 
 [Ask the Reports](archive/26-12-05-ask-the-reports-rag.md): superseded `26-12-06` by [Ask Kita Question Box](active/26-12-06-ask-kita.md). Only its pgvector database image slice was built.
 

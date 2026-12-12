@@ -8,7 +8,7 @@ use App\Queries\ReportDifferencesQuery;
 use Inertia\Inertia;
 use Inertia\Response;
 
-final class ReportDifferencePrintoutController extends Controller
+final class ReportDifferencesPrintoutController extends Controller
 {
     public function __invoke(ReportDifferencesPrintoutRequest $request, ReportDifferencesQuery $query): Response
     {

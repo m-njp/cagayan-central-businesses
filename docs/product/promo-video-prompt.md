@@ -1,6 +1,6 @@
 # Kita Promo Video Master Prompt
 
-Written 26-11-05 for the final presentation and online promotion of Kita (Cagayan Business), the PGC Digital Innovation Challenge entry. Paste everything below the line into the video agent or hand it to the editor. Fill the three placeholders in section 15 first.
+Production brief from 26-11-05 for the PGC Digital Innovation Challenge. The feature inventory below describes the app at the time of the brief. See the [Kita Promo Production plan](../plan/active/26-11-05-kita-promo-production.md) for the cuts and verification, and the [engineering guides](../../README.md#documents) for current app behavior.
 
 ---
 

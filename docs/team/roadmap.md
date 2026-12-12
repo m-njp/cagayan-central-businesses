@@ -309,3 +309,7 @@ Text-only desktop navigation with a filled active tab, no navbar simulated label
 26-10-30 achievement follow-up: replaced rejected icon panels with the initial illustrated trophy and medal assets (superseded by Kenney Medals at the user's direction) in the shared profile Achievements card. Local assets and license recorded; frontend checks/build passed and public desktop dark/phone light reviewed. See the active Business Registry Records plan for verification limits.
 
 26-10-30 latest achievement correction supersedes the external-asset follow-up: restored the original compact hexagonal medals with small outline and number-spacing refinements. Both external badge packs are removed from the project. Existing profile placement, directory marks and recognition rules remain.
+
+## December 12 Repository Cleanup
+
+Completed the `app/` audit, removed an unused Ask Kita method, aligned the Report Differences controller names, refreshed stale guidance and added the [README asset index](../../README.md#assets). See the [cleanup record](../plan/archive/26-12-12-repository-cleanup.md) for the targeted test results and COA parser assessment.

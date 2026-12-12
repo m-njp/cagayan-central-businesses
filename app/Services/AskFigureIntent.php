@@ -330,11 +330,6 @@ final class AskFigureIntent
         return array_values(array_unique($codes));
     }
 
-    public function mentionsAny(string $question, string $configKey): bool
-    {
-        return $this->mentions(' '.$this->normalize($question).' ', config($configKey));
-    }
-
     /**
      * @param  list<int>  $towns
      * @param  list<string>  $lines
