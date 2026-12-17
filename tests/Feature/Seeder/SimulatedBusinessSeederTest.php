@@ -109,3 +109,58 @@ it('keeps each barangay within its cap with names unique inside it', function ()
     expect($perBarangay->max('total'))->toBeLessThanOrEqual(config('cagayan.simulation.max_per_barangay'))
         ->and($perBarangay->every(fn ($row) => $row->total === $row->names))->toBeTrue();
 });
+
+it('produces distinct increasing, decreasing with rising closures, flat, peak-and-decline, and rebound trends across all categories', function () {
+    $first = (int) config('cagayan.data.first_year');
+    $last = $this->latest;
+    $series = fn (string $category) => DB::table('stats_area_year as s')
+        ->join('business_types as t', 't.id', '=', 's.business_type_id')
+        ->join('business_categories as c', 'c.id', '=', 't.business_category_id')
+        ->where('c.code', $category)
+        ->groupBy('s.year')->orderBy('s.year')
+        ->selectRaw('s.year, sum(s.active_count) as active, sum(s.closed_count) as closed, sum(s.not_renewed_count) as not_renewed')
+        ->get()->keyBy('year');
+
+    // Every Business Category has active businesses in the latest year (including Tourism).
+    $categoryCount = DB::table('business_categories')->count();
+    $activeCategories = DB::table('stats_area_year as s')
+        ->join('business_types as t', 't.id', '=', 's.business_type_id')
+        ->where('s.year', $last)->groupBy('t.business_category_id')
+        ->havingRaw('sum(s.active_count) > 0')->selectRaw('t.business_category_id')->count();
+    expect($activeCategories)->toBe($categoryCount);
+
+    // Increasing: Health Services grows steadily from first year to latest year.
+    $health = $series('health-services');
+    expect((int) $health[$last]->active)->toBeGreaterThan((int) $health[$first]->active * 2);
+
+    // Decreasing with rising closures: Vehicle and Motor Parts & Education contract while closures climb each year.
+    foreach (['vehicle-motor-parts', 'education'] as $decliningCategory) {
+        $rows = $series($decliningCategory);
+        expect((int) $rows[$last]->active)->toBeLessThan((int) $rows[$first]->active)
+            ->and((int) $rows[$last]->closed)->toBeGreaterThan((int) $rows[$last - 1]->closed)
+            ->and((int) $rows[$last - 1]->closed)->toBeGreaterThan((int) $rows[$last - 2]->closed);
+    }
+
+    // Flat consistent: Finance and Agriculture stay within a narrow band across all seven years.
+    foreach (['finance', 'agriculture'] as $flatCategory) {
+        $activeValues = $series($flatCategory)->pluck('active')->map(fn ($v) => (int) $v);
+        expect($activeValues->max() - $activeValues->min())->toBeLessThanOrEqual(2);
+    }
+
+    // Dip and recovery: Tourism drops after 2020 then rebounds above its 2020 level by 2026.
+    $tourism = $series('tourism');
+    expect((int) $tourism[2022]->active)->toBeLessThan((int) $tourism[$first]->active)
+        ->and((int) $tourism[$last]->active)->toBeGreaterThan((int) $tourism[$first]->active);
+
+    // Peak then rising closures: Personal and Repair Services peaks in 2023 then contracts with rising closures.
+    $personal = $series('personal-and-repair-services');
+    expect((int) $personal[2023]->active)->toBeGreaterThan((int) $personal[$first]->active)
+        ->and((int) $personal[$last]->active)->toBeLessThan((int) $personal[2023]->active)
+        ->and((int) $personal[$last]->closed)->toBeGreaterThan((int) $personal[$last - 1]->closed);
+
+    // Business-type early warning (requirement 7): Lodging and Rentals non-renewals rise two years in a row.
+    $lodging = $series('lodging-and-rentals');
+    expect((int) $lodging[$last]->not_renewed)->toBeGreaterThanOrEqual((int) config('cagayan.early_warning.min_non_renewals'))
+        ->and((int) $lodging[$last]->not_renewed)->toBeGreaterThan((int) $lodging[$last - 1]->not_renewed)
+        ->and((int) $lodging[$last - 1]->not_renewed)->toBeGreaterThan((int) $lodging[$last - 2]->not_renewed);
+});

@@ -517,9 +517,9 @@ The simulated dataset must make the demo walkthrough work every time. It is seed
 10. Wishes for several types, with at least one type wished for often and rarely registered.
 11. One administrator for the demo, with the password from `.env`, never in code.
 
-12. The presentation story in `cagayan.simulation.trends`: new food businesses near schools and new online businesses grow every year, and the declining barangay meets item 7.
+12. The presentation story in `cagayan.simulation.trends`: new food businesses near schools and new online businesses grow every year, the declining barangay and at least one business type meet item 7, and declarative sector stories give every Business Category and PSIC Industry a clear multi-year shape (increasing, decreasing with rising closures, flat consistent, peak-then-closing, and dip-and-recovery) ("26-12-07").
 13. Records in every review state (draft, submitted, returned), with no history, so they stay out of every statistic; permits for every active year; placeholder documents reading "Simulated data".
-14. At most `simulation.max_per_barangay` (20) records per barangay, pending ones included, each with a local-style name unique in its barangay (26-10-29).
+14. At most `simulation.max_per_barangay` (50) records per barangay, pending ones included, each with a local-style name unique in its barangay (updated from 20 on "26-12-07" to support sector variance and higher counts).
 
 Items 5 through 7, 9, 12, 13 and 14 each have a test, so a seeder change cannot silently break the demo.
 

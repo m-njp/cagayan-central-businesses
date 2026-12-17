@@ -27,7 +27,7 @@ final class CommunityWishesQuery
         $items = $scope->whereNotNull('b.id')
             ->selectRaw('b.code, b.name, COUNT(*) as count')
             ->groupBy('b.code', 'b.name')->orderByDesc('count')->orderBy('b.name')->orderBy('b.code')
-            ->limit(10)->get();
+            ->limit(18)->get();
 
         return [
             'table' => new WorkspaceTable(

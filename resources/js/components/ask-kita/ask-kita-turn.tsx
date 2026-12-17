@@ -134,8 +134,6 @@ export function Turn({
     first,
     noteMax,
     busy,
-    latest,
-    onAsk,
     onRetry,
     onReveal,
     onFeedback,
@@ -146,8 +144,6 @@ export function Turn({
     first: boolean;
     noteMax: number;
     busy: boolean;
-    latest: boolean;
-    onAsk: (question: string) => void;
     onRetry: () => void;
     onReveal?: () => void;
     onFeedback: (vote: AskFeedbackVote) => void;
@@ -161,8 +157,6 @@ export function Turn({
         reply.status === 'answered' || reply.status === 'not_found';
     const tables = reply.tables ?? [];
     const links = reply.links ?? [];
-    // Kita's next steps answer the question its latest reply ends with; older turns drop theirs.
-    const offers = latest && !busy ? (reply.offers ?? []) : [];
     const noticeTone =
         reply.status === 'failed' || reply.status === 'busy'
             ? 'border-l-2 border-destructive/50 pl-3'
@@ -206,21 +200,6 @@ export function Turn({
                     {tables.map((table, index) => (
                         <AnswerTable key={index} table={table} />
                     ))}
-                    {offers.length > 0 && (
-                        <div className="flex flex-wrap gap-x-5 gap-y-1">
-                            {offers.map((offer) => (
-                                <button
-                                    key={offer.question}
-                                    type="button"
-                                    title={offer.question}
-                                    onClick={() => onAsk(offer.question)}
-                                    className="cursor-pointer rounded-sm text-left type-body text-primary underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    {offer.label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
                     {(reply.sources.length > 0 || links.length > 0) && (
                         <div className="flex flex-wrap items-center gap-2">
                             {reply.sources.length > 0 && (

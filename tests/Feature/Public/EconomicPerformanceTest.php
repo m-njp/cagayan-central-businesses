@@ -38,7 +38,7 @@ test('the public catalog lists every town with the sum of reporting towns first'
         ->where('performance.filters.measure', 'totals')
         ->where('performance.wishes.0201529000.townName', 'Tuguegarao City')
         ->where('performance.wishes.0201529000.source', 'Sample Data')
-        ->has('performance.wishes.0201529000.items', 21));
+        ->has('performance.wishes.0201529000.items', 32));
 });
 
 test('only signed-off figures reach the public series, with exact cents', function () {
@@ -150,9 +150,9 @@ test('wishes receive curated aggregates and no raw submissions', function () {
 
     $this->get(route('public.economic-performance'))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('performance.wishes.0201529000.items', 21)
-            ->where('performance.wishes.0201529000.items.0', ['id' => 'types:pharmacy', 'label' => 'Pharmacy', 'count' => 18])
-            ->where('performance.wishes.0201529000.items.6', ['id' => 'specific:mercury-drug', 'label' => 'Mercury Drug', 'count' => 8])
+            ->has('performance.wishes.0201529000.items', 32)
+            ->where('performance.wishes.0201529000.items.0', ['id' => 'types:pharmacy', 'label' => 'Pharmacy', 'count' => 94])
+            ->where('performance.wishes.0201529000.items.3', ['id' => 'specific:mercury-drug', 'label' => 'Mercury Drug', 'count' => 58])
             ->missing('performance.wishes.0201529000.reason'))
         ->assertDontSee('PRIVATE COMPANY SENTINEL')->assertDontSee('PRIVATE REASON SENTINEL');
 });
@@ -220,11 +220,11 @@ test('large combined wish lists retain every complete label', function () {
         ->where('performance.wishes.0201529000.items.119.count', 1));
 });
 
-test('the Executive Summary over the maximum period is the default and focused metrics survive validated public and Capitol links', function () {
+test('the Executive Summary over five years is the default, All is a Charts period only, and focused metrics survive validated public and Capitol links', function () {
     Municipality::factory()->create(['psgc_code' => '0201529000']);
     $this->get(route('public.economic-performance'))->assertInertia(fn (Assert $page) => $page
         ->where('performance.filters.presentation', 'statement')
-        ->where('performance.filters.period', 'all')
+        ->where('performance.filters.period', '5y')
         ->where('performance.filters.metric', null)
         ->where('performance.filters.year', null)
         ->where('performance.catalog.guide.topics.0.title', 'Financial Condition')
@@ -238,7 +238,11 @@ test('the Executive Summary over the maximum period is the default and focused m
         ->assertInertia(fn (Assert $page) => $page->where('filters.presentation', 'trends')
             ->where('filters.period', '2y')->where('filters.year', 2024)->where('filters.metric', 'performance.expenses'));
     $this->get(route('capitol.analytics'))->assertInertia(fn (Assert $page) => $page
-        ->where('filters.presentation', 'statement')->where('filters.period', 'all'));
+        ->where('filters.presentation', 'statement')->where('filters.period', '5y'));
+    $this->get(route('capitol.analytics', ['period' => 'all']))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.presentation', 'statement')->where('filters.period', '5y'));
+    $this->get(route('public.economic-performance', ['presentation' => 'trends', 'period' => 'all']))
+        ->assertInertia(fn (Assert $page) => $page->where('performance.filters.period', 'all'));
     $this->get(route('public.economic-performance', ['presentation' => 'summary', 'year' => 2024]))
         ->assertInertia(fn (Assert $page) => $page->where('performance.filters.presentation', 'summary')
             ->where('performance.filters.year', 2024));

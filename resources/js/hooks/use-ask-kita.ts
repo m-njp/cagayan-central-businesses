@@ -101,7 +101,6 @@ export function useAskKita() {
                     links: [],
                     voice: null,
                     tables: [],
-                    offers: [],
                     thread: null,
                 };
             } else if (status === 422) {

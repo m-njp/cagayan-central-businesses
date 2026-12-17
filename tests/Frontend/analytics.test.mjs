@@ -11,6 +11,7 @@ import {
     measureCovers,
     withCoveredMeasure,
     executiveSummary,
+    viewFilters,
 } from '../../resources/js/lib/analytics.ts';
 
 await test('source-only AAPSI and Appendices reports remain workbook downloads', async (t) => {
@@ -548,6 +549,20 @@ await test('finance metric and range selections use local history and skip repea
     assert.equal(calls.length, 1);
     pushFilters(next, { measure: 'budget' }, url, props);
     assert.equal(calls[1].props({}).filters.metric, null);
+});
+
+await test('All is a Charts period, so returning to the table falls back to 5Y', () => {
+    assert.deepEqual(viewFilters({ ...filters, period: 'all' }, 'table'), {
+        presentation: 'statement',
+        period: '5y',
+    });
+    assert.equal(
+        viewFilters({ ...filters, period: '3y' }, 'table').period,
+        '3y',
+    );
+    assert.deepEqual(viewFilters({ ...filters, period: 'all' }, 'charts'), {
+        presentation: 'trends',
+    });
 });
 
 await test('the Executive Summary lines up its sections under one year range in COA order', () => {

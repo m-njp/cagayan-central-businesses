@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Data\GroqReply;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -85,6 +86,14 @@ final class GroqChat
         }
 
         $content = isset($message['content']) && is_string($message['content']) ? trim($message['content']) : null;
+
+        // A reply stopped at max_completion_tokens ends mid-figure ("₱7."), so it reads as no reply and the caller falls
+        // back to the verified figures (owner report, 26-12-09).
+        if ($response->json('choices.0.finish_reason') === 'length') {
+            Log::info('Ask Kita model reply hit the completion limit', ['model' => $payload['model'], 'usage' => $response->json('usage')]);
+            $content = null;
+        }
+
         $calls = [];
 
         foreach ((array) ($message['tool_calls'] ?? []) as $call) {
