@@ -115,7 +115,7 @@ final class FinanceParsingProgress
         $kind = self::text($issue['kind'] ?? 'source_check');
         $message = match ($kind) {
             'engine_failed', 'digits_unconfirmed' => 'One PDF reader could not read or confirm this file.',
-            'parser_failed', 'section_failed' => 'This section could not be read. Check its figures against the source.',
+            'parser_failed' => 'This section could not be read. Check its figures against the source.',
             default => self::text($issue['message'] ?? 'Check this figure against its source.'),
         };
 

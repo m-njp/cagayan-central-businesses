@@ -119,8 +119,21 @@ it('blocks document-wide and unknown hard evidence findings', function (string $
     'wrong document year' => ['header_year_mismatch', 'error'],
     'unconfirmed second reader' => ['digits_unconfirmed', 'warning'],
     'assumed header year' => ['header_years_missing', 'warning'],
+    'column years not confirmed' => ['year_order_unproven', 'error'],
+    'other province' => ['province_mismatch', 'error'],
     'future hard error' => ['new_integrity_failure', 'error'],
 ]);
+
+it('gives each source check its line and year so the table can flag that figure', function () {
+    sourceEvidenceUpload($this->document, [sourceEvidenceIssue('change_mismatch', 'performance.revenue', 'warning') + ['fiscal_year' => 2025],
+        sourceEvidenceIssue('province_unconfirmed', '', 'warning')]);
+
+    $this->actingAs($this->admin)->get(route('capitol.finances.show', ['town' => $this->town->psgc_code, 'year' => 2025]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('report.figures.0.line', 'performance.revenue')
+            ->where('report.issues.0.line', 'performance.revenue')->where('report.issues.0.fiscalYear', 2025)
+            ->where('report.issues.1.line', '')->where('report.issues.1.fiscalYear', null));
+});
 
 it('leaves source arithmetic findings visible and permits the existing no-note human sign-off', function (string $kind) {
     sourceEvidenceUpload($this->document, [sourceEvidenceIssue($kind)]);

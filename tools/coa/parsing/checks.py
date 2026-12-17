@@ -1,29 +1,205 @@
 """Checks inside one report (the balance sheet balances, Net Income adds up, the printed change column agrees) and
 across reports, with the only repairs the parser makes, each proven by a neighbouring report."""
 
-from dataclasses import replace
+import re
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
-from parsing.models import Figure, Finding, TableRow, finding, findingRow
+from parsing.models import Figure, Finding, ParseResult, TableRow, YearEvidence, finding, findingRow
 from parsing.reader import formatPeso, parseAmount
 from parsing.settings import AUTO_LIMIT, CHANGE_FACTOR, CHANGE_FLOOR
-from parsing.table import CORE, Alias, CatalogLine, lineLabel, matchLabel
+from parsing.table import CORE, Alias, CatalogLine, defaultCatalog, lineLabel, matchLabel
 
 # Lines a report never prints below zero; Government Equity and Net Income can be negative.
 NON_NEGATIVE = ("position.assets", "position.liabilities", "performance.revenue", "performance.expenses")
 BUDGET_PERIODS = ("current", "continuing")
+# The lines whose column order a neighbouring report can prove, as mislabelledYears() does.
+YEAR_LINES = ("performance.revenue", "performance.expenses")
+SUBSIDY_VARIANTS = ("includes_subsidy_from_other_funds", "includes_subsidy_to_other_funds")
+
+
+@dataclass
+class NeighbourCheck:
+    """A report after the checks its neighbouring reports allow: its figures with any placed blank cells, every
+    finding, and what settles its column years."""
+
+    figures: list[Figure]
+    findings: list[Finding]
+    evidence: YearEvidence
+
+
+@dataclass(frozen=True)
+class RowFinding:
+    """A finding about one extracted row (cross-government and implausible-change checks)."""
+
+    row: dict[str, Any]
+    finding: Finding
+
+
+def storableFigures(figures: list[Figure], catalog: dict[str, CatalogLine]) -> list[Figure]:
+    """Lines in the "checks" group are read for the arithmetic and section boundaries, never written."""
+    return [figure for figure in figures if catalog[figure.lineCode].group != "checks"]
+
+
+def repairWithPreviousReport(result: ParseResult, earlier: list[Figure], year: int) -> list[Finding]:
+    """The two repairs the previous report can prove: swapped column years and a stale budget heading."""
+    catalog, aliases = defaultCatalog()
+    findings = []
+    if mislabelledYears(result.figures, result.printedChanges, earlier, year):
+        result.figures = swapYears(result.figures, year)
+        findings.append(
+            finding(
+                "header_years_swapped",
+                f"The columns are headed {year} and {year - 1}, but the {year - 1} report and the Increase (Decrease) "
+                f"column show the amounts are printed in the order {year - 1} and {year}. The amounts were assigned to the "
+                "years those reports confirm.",
+            )
+        )
+    if restored := staleHeaderFigures(result.rows, earlier, year, catalog, aliases):
+        result.figures += restored
+        result.findings = [item for item in result.findings if item.kind != "header_year_context_changed"]
+        findings.append(
+            finding(
+                "header_years_stale",
+                f"Some rows are headed {year - 1} and {year - 2}, which does not match the {year} report. The {year - 1} "
+                f"report shows the same amounts for {year - 1} in the second column, so the amounts were assigned to "
+                f"{year} and {year - 1}. Confirm against the page.",
+            )
+        )
+    return findings
+
+
+def checkWithNeighbours(
+    result: ParseResult,
+    findings: list[Finding],
+    previous: list[Figure],
+    following: list[Figure],
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> NeighbourCheck:
+    """The checks batch extraction and an upload share once the previous report's repairs are made: blank cells a
+    neighbour places, the column order a neighbour settles, the report's own arithmetic and every core cell explained."""
+    placed, findings = placeBlankCells(result.rows, findings, previous, following, reportYear, catalog, aliases)
+    figures = result.figures + placed
+    evidence = yearEvidence(figures, result.printedChanges, previous, following, reportYear)
+    if order := checkYearOrder(evidence, reportYear):
+        findings.append(order)
+    findings += checkReportArithmetic(figures, result.printedChanges, reportYear)
+    findings += unexplainedCells(figures, findings, reportYear)
+    return NeighbourCheck(figures, findings, evidence)
+
+
+def yearEvidence(
+    figures: list[Figure],
+    printedChanges: dict[str, Decimal],
+    previous: list[Figure],
+    following: list[Figure],
+    reportYear: int,
+) -> YearEvidence:
+    value = {(figure.lineCode, figure.fiscalYear): figure.value for figure in figures}
+    earlier = {figure.lineCode: figure.value for figure in previous if figure.fiscalYear == reportYear - 1}
+    later = {figure.lineCode: figure.value for figure in following if figure.fiscalYear == reportYear}
+    byNeighbour, reversedLines = False, 0
+    for code in YEAR_LINES:
+        current, prior = value.get((code, reportYear)), value.get((code, reportYear - 1))
+        if current is None or prior is None or current == prior:
+            continue
+        if earlier.get(code) == prior or later.get(code) == current:
+            byNeighbour = True
+        stated = printedChanges.get(code)
+        if (
+            stated is not None
+            and abs(current - prior + stated) <= AUTO_LIMIT
+            and abs(current - prior - stated) > AUTO_LIMIT
+        ):
+            reversedLines += 1
+    return YearEvidence(byNeighbour, reversedLines == len(YEAR_LINES))
+
+
+def checkYearOrder(evidence: YearEvidence, reportYear: int) -> Finding | None:
+    """Reversed change columns on Income and Expenses mean either a report that subtracts the other way or swapped
+    headings. Only a neighbouring report can tell which, so without one the years of every amount are held."""
+    if not evidence.reversed or evidence.byNeighbour:
+        return None
+    return finding(
+        "year_order_unproven",
+        f"Income and Expenses show an Increase (Decrease) equal to the {reportYear - 1} amount less the {reportYear} "
+        "amount. Either the report computes the change in reverse or its column headings are reversed, and no "
+        f"{reportYear - 1} or {reportYear + 1} report on record settles which. The year of every amount is held for a "
+        "reviewer; confirm the column order on the page.",
+    )
+
+
+# A finding on a total puts every line of that total in doubt for its year.
+TOTAL_GROUPS = {
+    "position.assets": ("position.assets", "position.liabilities", "position.equity"),
+    "performance.net_income": ("performance.revenue", "performance.expenses", "performance.net_income"),
+}
+# A change column links both years of its line.
+CHANGE_KINDS = ("change_mismatch", "unreadable_change")
+
+
+def confidenceScore(
+    figures: list[Figure],
+    findings: list[Finding],
+    printedChanges: dict[str, Decimal],
+    evidence: YearEvidence,
+    reportYear: int,
+) -> int:
+    """The share of figures proven three ways, as a whole percentage rounded down, so 100 means every figure is.
+
+    Digits and totals: no error or warning names the figure's line and year (a total's finding covers every line of
+    that total, and a change-column finding covers both years of its line). Year: a neighbouring report agrees with the
+    column order, or the line prints an Increase (Decrease) equal to current less prior. Core cells that were not read
+    count as unproven, and a document-wide error proves nothing. A score, not a probability of correctness."""
+    if not figures or any(item.severity == "error" and not item.lineCode for item in findings):
+        return 0
+    doubted: set[tuple[str, int | None]] = set()
+    for item in findings:
+        if item.severity == "info" or not item.lineCode:
+            continue
+        bothYears = item.kind in CHANGE_KINDS or (item.kind == "minor_difference" and item.lineCode not in TOTAL_GROUPS)
+        year = None if bothYears else item.fiscalYear
+        doubted |= {(code, year) for code in TOTAL_GROUPS.get(item.lineCode, (item.lineCode,))}
+    value = {(figure.lineCode, figure.fiscalYear): figure.value for figure in figures}
+
+    def yearProven(code: str) -> bool:
+        if evidence.byNeighbour:
+            return True
+        current, prior = value.get((code, reportYear)), value.get((code, reportYear - 1))
+        stated = printedChanges.get(code)
+        return (
+            current is not None
+            and prior is not None
+            and stated is not None
+            and abs(current - prior - stated) <= AUTO_LIMIT
+        )
+
+    proven = sum(
+        1
+        for figure in figures
+        if (figure.lineCode, figure.fiscalYear) not in doubted
+        and (figure.lineCode, None) not in doubted
+        and yearProven(figure.lineCode)
+    )
+    missing = sum(1 for code in CORE for year in (reportYear, reportYear - 1) if (code, year) not in value)
+    return 100 * proven // (len(figures) + missing)
 
 
 def checkReportArithmetic(figures: list[Figure], printedChanges: dict[str, Decimal], reportYear: int) -> list[Finding]:
     """Flag source arithmetic for the reviewer without changing the printed amounts."""
     value = {(figure.lineCode, figure.fiscalYear): figure.value for figure in figures}
     pages = {(figure.lineCode, figure.fiscalYear): figure.page for figure in figures}
+    subsidised = {
+        figure.fiscalYear for figure in figures if figure.lineCode in YEAR_LINES and figure.variant in SUBSIDY_VARIANTS
+    }
     findings: list[Finding] = []
     for year in sorted({figure.fiscalYear for figure in figures}):
         if balance := checkBalance(value, year, pages.get(("position.assets", year))):
             findings.append(balance)
-        if netIncome := checkNetIncome(value, year, pages.get(("performance.net_income", year))):
+        if netIncome := checkNetIncome(value, year, pages.get(("performance.net_income", year)), year in subsidised):
             findings.append(netIncome)
     for code, stated in printedChanges.items():
         if change := checkChange(value, code, stated, reportYear, pages.get((code, reportYear))):
@@ -111,7 +287,9 @@ def checkBalance(value: dict[tuple[str, int], Decimal], year: int, page: int | N
     )
 
 
-def checkNetIncome(value: dict[tuple[str, int], Decimal], year: int, page: int | None) -> Finding | None:
+def checkNetIncome(
+    value: dict[tuple[str, int], Decimal], year: int, page: int | None, subsidised: bool = False
+) -> Finding | None:
     income, expenses, netIncome = (
         value.get((code, year)) for code in ("performance.revenue", "performance.expenses", "performance.net_income")
     )
@@ -124,6 +302,11 @@ def checkNetIncome(value: dict[tuple[str, int], Decimal], year: int, page: int |
     gap = income - expenses - netIncome
     if abs(gap) <= AUTO_LIMIT:
         return minorDifference("performance.net_income", description, gap, page, year, netIncome, income - expenses)
+    if subsidised:
+        description += (
+            " Income or Expenses here include subsidies between funds, so check the transfers in the Financial "
+            "Statements."
+        )
     return finding(
         "net_income_mismatch",
         description,
@@ -382,6 +565,16 @@ def unexplainedCells(figures: list[Figure], findings: list[Finding], reportYear:
 
 
 def crossGovernmentDuplicates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [findingRow(item.row, item.finding, location=item.row["location"]) for item in crossGovernmentFindings(rows)]
+
+
+def implausibleChanges(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        findingRow(item.row, item.finding, location=item.row["location"]) for item in implausibleChangeFindings(rows)
+    ]
+
+
+def crossGovernmentFindings(rows: list[dict[str, Any]]) -> list[RowFinding]:
     """The same non-zero amount for the same line and year under two governments. Two local governments almost never
     print an identical amount to the centavo; when they do, a sheet usually belongs to the other government (Enrile 2019
     Annexes carried Solana's statement). Every such figure is held for a person; neither side is presumed right."""
@@ -410,7 +603,7 @@ def crossGovernmentDuplicates(rows: list[dict[str, Any]]) -> list[dict[str, Any]
     return issues
 
 
-def implausibleChanges(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def implausibleChangeFindings(rows: list[dict[str, Any]]) -> list[RowFinding]:
     """A year's own figure more than three times, or less than a third of, the year before as the same report prints
     it, or as the previous report printed it when this report has no prior-year column. A real change can be this
     large, so it is a warning that holds automatic sign-off, not a correction."""
@@ -451,7 +644,10 @@ def implausibleChanges(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return issues
 
 
-def _rowFinding(row: dict[str, Any], kind: str, message: str) -> dict[str, Any]:
-    """A finding about one extracted row, as an issues/ CSV row citing that row's place."""
-    item = finding(kind, message, lineCode=row["line_code"], fiscalYear=row["fiscal_year"])
-    return findingRow(row, item, location=row["location"])
+def _rowFinding(row: dict[str, Any], kind: str, message: str) -> RowFinding:
+    """A finding about one extracted row; its page comes from the row's "page N" location."""
+    page = re.fullmatch(r"page ([0-9]+)", row["location"])
+    item = finding(
+        kind, message, lineCode=row["line_code"], fiscalYear=row["fiscal_year"], page=int(page[1]) if page else None
+    )
+    return RowFinding(row, item)

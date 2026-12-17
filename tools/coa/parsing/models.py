@@ -68,6 +68,20 @@ class LineMatch:
     label: str
 
 
+@dataclass(frozen=True)
+class YearEvidence:
+    """What settles which year each column holds.
+
+    byNeighbour: a neighbouring report agrees with the column order for Income or Expenses (the prior column equals the
+    previous report's own figure, or the current column equals the next report's prior-year column).
+    reversed: Income and Expenses both print an Increase (Decrease) equal to prior less current, which one report alone
+    cannot tell apart from swapped headings (Abulug 2021 is correct, Gattaran 2024 was swapped).
+    """
+
+    byNeighbour: bool
+    reversed: bool
+
+
 @dataclass
 class ParseResult:
     figures: list[Figure] = field(default_factory=list)
@@ -84,6 +98,9 @@ KINDS: dict[str, tuple[str, str]] = {
     "checksum_mismatch": ("reading", "error"),
     "digits_unconfirmed": ("reading", "error"),
     "duplicate_across_governments": ("reading", "error"),
+    # Raised by app/Jobs/ExtractFinanceUpload.php before Python runs; catalogued here so every kind has one list.
+    "duplicate_document_elsewhere": ("reading", "error"),
+    "encrypted_pdf": ("reading", "error"),
     "engine_disagreement": ("reading", "error"),
     "engine_failed": ("reading", "error"),
     "blank_cell": ("reading", "error"),
@@ -92,10 +109,13 @@ KINDS: dict[str, tuple[str, str]] = {
     "no_financial_rows": ("reading", "error"),
     "no_highlights_section": ("reading", "error"),
     "no_text_layer": ("reading", "error"),
+    "not_coa_report": ("reading", "error"),
     "parser_failed": ("reading", "error"),
     "unreadable_label": ("reading", "error"),
     "unsupported_fund_scope": ("reading", "error"),
     "unsupported_units": ("reading", "error"),
+    "wrong_document_kind": ("reading", "error"),
+    "year_order_unproven": ("reading", "error"),
     # Reading, shown for review.
     "cell_unexplained": ("reading", "warning"),
     "implausible_change": ("reading", "warning"),
@@ -131,6 +151,21 @@ KINDS: dict[str, tuple[str, str]] = {
     "header_years_swapped": ("between_reports", "warning"),
     "restated": ("between_reports", "info"),
 }
+
+# An upload with one of these and no figures is the wrong file: it is refused and never becomes the year's source.
+# FinanceReportIssues::REJECTED_KINDS in PHP must hold the same kinds (test_admission.py compares them).
+ADMISSION_ERROR_KINDS = frozenset(
+    {
+        "not_coa_report",
+        "wrong_document_kind",
+        "encrypted_pdf",
+        "no_text_layer",
+        "municipality_mismatch",
+        "province_mismatch",
+        "document_year_mismatch",
+        "duplicate_document_elsewhere",
+    }
+)
 
 
 def finding(
@@ -199,19 +234,6 @@ def findingJson(item: Finding, documentSha256: str) -> dict[str, Any]:
         "expected": amountText(item.expected) or None,
         "difference": amountText(item.difference) or None,
     }
-
-
-def confidenceScore(figures: list[Any], issues: list[dict[str, Any]]) -> int:
-    """A transparent automated-check score, not a probability of financial accuracy."""
-    if not figures:
-        return 0
-    # Count a finding once even if both readers report it. Keep the strongest severity.
-    deductions: dict[tuple[Any, ...], int] = {}
-    for issue in issues:
-        key = tuple(issue.get(field) for field in ("document_kind", "kind", "code", "fiscalYear", "page"))
-        deduction = {"error": 25, "warning": 10}.get(issue.get("severity"), 0)
-        deductions[key] = max(deductions.get(key, 0), deduction)
-    return max(0, 100 - sum(deductions.values()))
 
 
 Progress = Callable[[dict[str, Any]], None] | None

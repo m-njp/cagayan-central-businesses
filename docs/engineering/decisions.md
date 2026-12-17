@@ -500,3 +500,15 @@ Approved "26-12-06" by the owner. Amends D30's "no third-party runtime service" 
   - **Subject:** a turn that answers nothing (not found, MISSING, clarify) keeps the chat's figures in the thread, and a message with no subject of its own that asks to see something (`show_words`) reads them.
 
 Why: the owner wants a question box that answers from Kita's own pages and verified figures, quick and free to run, with voice. Hosted search and models keep the server small; the checks keep every figure traceable to its COA page.
+
+## D53. Upload Admission, Proven Confidence and Remove Upload
+
+Approved "26-12-17" by the owner. Amends the confidence score of "26-11-12" (design.md, "Owner addition"). Plan: `docs/plan/active/26-12-17-coa-parser-handoff.md`.
+
+- **Admission:** an upload that is clearly the wrong file is refused before the parser reads it: not a COA report, another kind of COA document or a full Annual Audit Report (over 35 pages), a password, no text, another government, province or year, or a file already on record elsewhere. It ends as File Not Accepted and never becomes the year's source. A right file the parser cannot read is still accepted. All 348 committed summaries are admitted.
+- **Confidence:** the share of figures proven by digits, totals and year, rounded down; missing core cells count as unproven and a document-wide error gives 0. It replaces 100 less 25 per error and 10 per warning, which scored Gattaran 2024's reversed columns at 100.
+- **Neighbours:** an upload runs the batch checks with the previous and next reports and other municipalities' figures, sent by the job on standard input. Without a neighbour, Income and Expenses that both print a reversed change column hold the report (`year_order_unproven`).
+- **Remove Upload:** Recent Uploads can remove an upload until any of its figures is reviewed. Its document and pending figures go with it; a repository document is never touched.
+- **Packages:** none.
+
+Why: the owner asked for accuracy and a confidence score that means something ("not this random thing that has 100% confidence"), and for a way to replace a wrong file ("there is no remove parsed file in the option at the right").

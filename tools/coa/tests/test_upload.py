@@ -1,4 +1,5 @@
-"""An uploaded report is read the same way with or without live progress, and only a PDF is ever read (D49)."""
+"""An uploaded report is read the same way with or without live progress, runs the same cross-report checks as batch
+extraction when Laravel sends the neighbouring reports, and only a PDF is ever read (D49)."""
 
 import json
 import os
@@ -8,11 +9,10 @@ import zipfile
 
 import pytest
 
-from commands.upload import EventOutput, readUpload
+from commands.upload import EventOutput, Neighbours, readNeighbours, readUpload
 from parsing import reader
-from parsing.models import confidenceScore
 from parsing.report import readExecutiveSummary
-from parsing.settings import ROOT, TOOL
+from parsing.settings import FINANCES, ROOT, SUMMARIES, TOOL, readCsv
 from parsing.table import defaultCatalog
 
 PDF = ROOT / "data/towns/executive-summaries/2025/Tuguegarao-City/Tuguegarao-City-Executive-Summary-2025.pdf"
@@ -30,7 +30,8 @@ def testProgressAndDefaultUploadHaveIdenticalFinancialOutput():
     assert streamed == plain
     # The queue job reads exactly these keys (app/Services/FinanceParserStream.php).
     assert set(streamed) == {"parser_version", "source_sha256", "figures", "issues", "confidence"}
-    assert streamed["confidence"] == confidenceScore(streamed["figures"], streamed["issues"])
+    # Every figure is proven: no finding, and each line prints its change in the normal direction.
+    assert streamed["confidence"] == 100
     assert events[0]["stage"] == "scanning"
     assert any(event["type"] == "figure" and event["figure"]["value"] == "1679019473.60" for event in events)
     assert events[-1]["type"] == "replace"
@@ -77,8 +78,7 @@ def testCommandFlushesEventsBeforeExitAndKeepsPlainJsonCompatible():
     assert sum(event["type"] == "result" for event in events) == 1
     plain = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True)
     assert json.loads(plain.stdout) == events[-1]["result"]
-    result = events[-1]["result"]
-    assert result["confidence"] == confidenceScore(result["figures"], result["issues"])
+    assert events[-1]["result"]["confidence"] == 100
 
 
 def testUnreadableFileEmitsSafeFailureWithoutResult(tmp_path):
@@ -166,3 +166,110 @@ def testAnArchiveOrAWorkbookNamedPdfIsRefused(tmp_path):
     for path in (archive, disguised):
         with pytest.raises(ValueError, match="Only an Executive Summary PDF"):
             readUpload(path, 2025)
+
+
+def committedRows():
+    return [row for path in (FINANCES / "extracted").glob("*.csv") for row in readCsv(path)]
+
+
+def neighboursJson(town, year, rows):
+    """What app/Jobs/ExtractFinanceUpload.php sends, built from the committed extraction."""
+
+    def report(reportedIn):
+        found = [row for row in rows if row["town"] == town and int(row["reported_in_year"]) == reportedIn]
+        return {"reportYear": reportedIn, "figures": found} if found else None
+
+    others = [
+        {key: row[key] for key in ("town", "line_code", "fiscal_year", "value")}
+        for row in rows
+        if row["town"] != town
+        and row["reported_in_year"] == row["fiscal_year"]
+        and int(row["fiscal_year"]) in (year, year - 1)
+    ]
+    return json.dumps({"previous": report(year - 1), "following": report(year + 1), "otherGovernments": others})
+
+
+def uploadAs(town, year, neighbours=True):
+    source = next(row for row in readCsv(SUMMARIES / "sources.csv") if row["town"] == town and int(row["year"]) == year)
+    found = readNeighbours(neighboursJson(town, year, committedRows())) if neighbours else None
+    return readUpload(SUMMARIES / source["file"], year, expectedTown=town, expectedProvince="Cagayan", neighbours=found)
+
+
+def amounts(result, codes=("performance.revenue", "performance.expenses")):
+    return {
+        (row["line_code"], row["fiscal_year"]): row["value"] for row in result["figures"] if row["line_code"] in codes
+    }
+
+
+def testSwappedColumnsAreHeldAloneAndRepairedByThePreviousReport():
+    alone, repaired = uploadAs("Gattaran", 2024, neighbours=False), uploadAs("Gattaran", 2024)
+
+    # Gattaran 2024 heads its columns "2024 2023" but prints 2023 first; the 2023 report proves it.
+    assert alone["confidence"] == 0
+    assert "year_order_unproven" in {issue["kind"] for issue in alone["issues"]}
+    assert repaired["confidence"] == 100
+    assert "header_years_swapped" in {issue["kind"] for issue in repaired["issues"]}
+    assert amounts(repaired)[("performance.revenue", 2024)] == "401727932.51"
+    assert amounts(repaired)[("performance.revenue", 2023)] == "382786319.24"
+
+
+def testAReportThatSubtractsInReverseKeepsItsYearsWhenANeighbourAgrees():
+    result = uploadAs("Abulug", 2021)
+
+    assert result["confidence"] == 100
+    assert {issue["kind"] for issue in result["issues"]} == {"change_sign_reversed"}
+    assert amounts(result)[("performance.revenue", 2021)] == "156635492.23"
+
+
+def testAPriorColumnRepeatingThePreviousYearIsFlagged():
+    result = uploadAs("Piat", 2018)
+
+    assert "repeats_previous_year" in {issue["kind"] for issue in result["issues"]}
+    assert result["confidence"] < 100
+
+
+def testANeighbourPlacesABlankCellAsBatchDoes():
+    result = uploadAs("Gonzaga", 2018)
+
+    assert ("budget.allotments_continuing", 2017) in {
+        (row["line_code"], row["fiscal_year"]) for row in result["figures"]
+    }
+    assert "blank_cell_placed" in {issue["kind"] for issue in result["issues"]}
+
+
+def testNeighboursArriveOnStandardInput():
+    gattaran = SUMMARIES / "2024/Gattaran/Gattaran-Executive-Summary-2024.pdf"
+    process = subprocess.run(
+        [sys.executable, str(CLI), "upload", str(gattaran), "2024", "--town", "Gattaran", "--neighbors", "-"],
+        input=neighboursJson("Gattaran", 2024, committedRows()),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+
+    result = json.loads(process.stdout)
+    assert set(result) == {"parser_version", "source_sha256", "figures", "issues", "confidence"}
+    assert result["confidence"] == 100
+
+
+def testEmptyNeighboursChangeNothing():
+    assert readUpload(PDF, 2025, neighbours=Neighbours()) == readUpload(PDF, 2025)
+
+
+@pytest.mark.corpus
+@pytest.mark.parametrize("source", readCsv(SUMMARIES / "sources.csv"), ids=lambda source: source["file"])
+def testEveryCommittedReportUploadsAsBatchExtractedIt(source):
+    """Opt in with -m corpus: an upload with neighbours reproduces the committed figures exactly."""
+    town, year = source["town"], int(source["year"])
+    rows = committedRows()
+    catalog, _ = defaultCatalog()
+    expected = {
+        (row["line_code"], int(row["fiscal_year"]), row["value"])
+        for row in rows
+        if row["town"] == town and int(row["reported_in_year"]) == year and catalog[row["line_code"]].displayed
+    }
+
+    result = uploadAs(town, year)
+
+    assert {(row["line_code"], row["fiscal_year"], row["value"]) for row in result["figures"]} == expected

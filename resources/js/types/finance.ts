@@ -44,6 +44,7 @@ export type FinanceFigureRow = {
     group: string;
     groupLabel: string;
     sourceUrl: string | null;
+    line: string;
 };
 
 export type FinanceIssue = {
@@ -51,6 +52,8 @@ export type FinanceIssue = {
     kind: string;
     message: string;
     location: string | null;
+    line: string;
+    fiscalYear: number | null;
 };
 
 export type FinanceDocumentLink = {
@@ -67,6 +70,7 @@ export type FinanceUploadRow = {
     statusLabel: string;
     figures: number;
     uploadedAt: string;
+    removable: boolean;
 };
 
 export type FinanceUploadTask = {
@@ -76,6 +80,7 @@ export type FinanceUploadTask = {
     saved: number;
     message: string | null;
     pollMs: number;
+    notAccepted: boolean;
     // Only what the parsing overlay reads; the server snapshot carries more.
     progress: {
         attempt: string;

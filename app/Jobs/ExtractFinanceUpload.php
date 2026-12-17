@@ -14,8 +14,10 @@ use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
 use App\Models\FinanceUpload;
 use App\Models\Municipality;
+use App\Queries\FinanceUploadQuery;
 use App\Services\FinanceParserStream;
 use App\Services\FinanceParsingProgress;
+use App\Services\FinanceReportIssues;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -85,21 +87,40 @@ final class ExtractFinanceUpload implements ShouldBeUnique, ShouldQueue
             }
             $sourcePath = $disk->path($upload->path);
             $this->assertSourceHash($sourcePath, $upload->sha256);
-            Process::path(base_path('tools/coa'))->env(['PYTHONIOENCODING' => 'utf-8'])->timeout((int) $limits['timeout_seconds'])->start([
-                (string) $limits['python'], '-u', 'cli.py', 'upload', $sourcePath, (string) $upload->fiscal_year, '--events',
-                '--pace', (string) $limits['pace_seconds'],
-                '--town', $townName,
-                '--province', (string) config('cagayan.finances.source_province'),
-            ], function (string $type, string $chunk) use ($stream): void {
-                if ($type === 'out') {
-                    $stream->push($chunk);
-                }
-            })->wait()->throw();
+            if ($elsewhere = $this->recordedElsewhere($upload)) {
+                $this->refuse($progress, 'duplicate_document_elsewhere', sprintf(
+                    'This file is already on record as the %s for %s %d. Upload the report for %s %d.',
+                    $elsewhere->kind->label(), $elsewhere->municipality->name, $elsewhere->fiscal_year, $townName, $upload->fiscal_year,
+                ));
+
+                return;
+            }
+            Process::path(base_path('tools/coa'))->env(['PYTHONIOENCODING' => 'utf-8'])->timeout((int) $limits['timeout_seconds'])
+                ->input(json_encode(app(FinanceUploadQuery::class)->neighbours($upload), JSON_THROW_ON_ERROR))->start([
+                    (string) $limits['python'], '-u', 'cli.py', 'upload', $sourcePath, (string) $upload->fiscal_year, '--events',
+                    '--pace', (string) $limits['pace_seconds'],
+                    '--town', $townName,
+                    '--province', (string) config('cagayan.finances.source_province'),
+                    '--neighbors', '-',
+                ], function (string $type, string $chunk) use ($stream): void {
+                    if ($type === 'out') {
+                        $stream->push($chunk);
+                    }
+                })->wait()->throw();
             $this->assertSourceHash($sourcePath, $upload->sha256);
             $stream->finish();
             /** @var array{parser_version: string, figures: list<array<string, mixed>>, issues: list<array<string, mixed>>, confidence?: int} $parsed */
             $parsed = $stream->result;
             $progress->accept(['type' => 'replace', 'document_kind' => $upload->kind, 'figures' => $parsed['figures']]);
+            // A wrong file reads no figures and names why; it never becomes the year's source.
+            $rejection = $parsed['figures'] === [] ? collect($parsed['issues'])
+                ->first(fn (array $issue) => in_array($issue['kind'] ?? null, FinanceReportIssues::REJECTED_KINDS, true)) : null;
+            if ($rejection !== null) {
+                $this->refuse($progress, (string) $rejection['kind'], (string) $rejection['message'],
+                    array_map(FinanceParsingProgress::issue(...), $parsed['issues']));
+
+                return;
+            }
             $progress->accept(['type' => 'stage', 'stage' => 'saving', 'message' => 'Saving eligible figures for independent review.']);
 
             DB::transaction(function () use ($upload, $parsed, $record, $progress): void {
@@ -172,6 +193,42 @@ final class ExtractFinanceUpload implements ShouldBeUnique, ShouldQueue
             $this->failed($exception);
             throw $exception;
         }
+    }
+
+    /** The same bytes already on record for another municipality or year. */
+    private function recordedElsewhere(FinanceUpload $upload): ?FinanceDocument
+    {
+        return FinanceDocument::query()->with('municipality:id,name')->where('sha256', $upload->sha256)
+            ->where(fn ($query) => $query->where('municipality_id', '!=', $upload->municipality_id)
+                ->orWhere('fiscal_year', '!=', $upload->fiscal_year))
+            ->orderBy('fiscal_year')->first();
+    }
+
+    /**
+     * Ends the attempt as File Not Accepted: no document, no figures, and the reason as the error.
+     *
+     * @param  list<array<string, mixed>>  $issues
+     */
+    private function refuse(FinanceParsingProgress $progress, string $code, string $message, array $issues = []): void
+    {
+        DB::transaction(function () use ($progress, $code, $message, $issues): void {
+            $current = FinanceUpload::query()->lockForUpdate()->findOrFail($this->uploadId);
+            if ($current->status !== FinanceUploadStatus::Running || ($current->progress['attempt'] ?? null) !== $this->attemptId) {
+                throw new \RuntimeException('Parser attempt is no longer current.');
+            }
+            $snapshot = $progress->snapshot;
+            $snapshot['failedStage'] = $snapshot['stage'];
+            $snapshot['stage'] = 'failed';
+            $snapshot['errorCode'] = $code;
+            $snapshot['message'] = $message;
+            $snapshot['confidence'] = 0;
+            $snapshot['rows'] = [];
+            $snapshot['found'] = 0;
+            $snapshot['finishedAt'] = now()->toIso8601String();
+            $snapshot['updatedAt'] = $snapshot['finishedAt'];
+            $current->update(['status' => FinanceUploadStatus::Failed, 'figures' => 0, 'issues' => $issues,
+                'progress' => $snapshot, 'message' => $message]);
+        });
     }
 
     private function assertSourceHash(string $path, string $expected): void

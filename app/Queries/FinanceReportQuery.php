@@ -64,7 +64,8 @@ final class FinanceReportQuery
         $issues = [];
         foreach ($this->reportIssues->get($documents, $town->psgc_code, $year) as $documentIssues) {
             foreach ($documentIssues as $issue) {
-                $issues[serialize($issue)] = new FinanceIssue($issue['severity'], $issue['kind'], $issue['message'], $issue['location']);
+                $issues[serialize($issue)] = new FinanceIssue($issue['severity'], $issue['kind'], $issue['message'],
+                    $issue['location'], $issue['line'], $issue['fiscal_year'] ?? null);
             }
         }
 
@@ -124,6 +125,7 @@ final class FinanceReportQuery
             group: (string) $figure->getAttribute('line_group'),
             groupLabel: (string) config('cagayan.finances.groups.'.$figure->getAttribute('line_group').'.label'),
             sourceUrl: $sourceUrl,
+            line: $figure->line_code,
         );
     }
 

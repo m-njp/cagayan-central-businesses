@@ -12,5 +12,6 @@ final readonly class FinanceUploadRow
         public string $statusLabel,
         public int $figures,
         public string $uploadedAt,
+        public bool $removable,
     ) {}
 }

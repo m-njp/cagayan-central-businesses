@@ -20,9 +20,11 @@ from pathlib import Path
 from parsing import reader
 from parsing.models import Finding, ParseResult, Progress, TableRow, emit, family, finding
 from parsing.reader import formatPeso, joinSplitDigits, lineAmounts, parseAmount
-from parsing.settings import LABEL_LINES
+from parsing.settings import LABEL_LINES, MAX_SUMMARY_PAGES
 from parsing.table import (
     CORE,
+    HEADER_YEARS,
+    START,
     Alias,
     CatalogLine,
     defaultCatalog,
@@ -180,6 +182,119 @@ def _checkProvince(
             )
         ]
     return []
+
+
+# Wording only an audit document carries. 17 real summaries print it on pages 4 to 7 only, so every page is searched.
+COA_MARKER = re.compile(
+    r"commission on audit|annual audit report|independent auditor|audit opinion|auditor.s report"
+    r"|significant audit observations|status of implementation of prior year",
+    re.I,
+)
+EXECUTIVE_SUMMARY = re.compile(r"executive\s+summary", re.I)
+YEAR_ENDED = re.compile(r"\byear\s+ended\s+(?:december\s+31,?\s*)?(20\d\d)\b", re.I)
+# pdfplumber reads this many opening pages to confirm an identity or year refusal.
+CONFIRM_PAGES = 5
+
+
+def admitUpload(
+    path: Path, reportYear: int, expectedTown: str | None = None, expectedProvince: str | None = None
+) -> Finding | None:
+    """Whether an uploaded file is the expected COA Executive Summary, decided before the parser reads it.
+
+    Only a clear wrong file is refused: another kind of document, another government or year, a password, or no
+    text. A right file the parser then cannot read stays the year's source. Identity and year refusals need the two
+    readers to agree."""
+    try:
+        totalPages = reader.inspectPageCount(path)
+    except reader.EncryptedPdfError:
+        return finding(
+            "encrypted_pdf", "This PDF needs a password to open. Upload the file as published by COA.", page=1
+        )
+    if totalPages > MAX_SUMMARY_PAGES:
+        return documentKindFinding([], totalPages)
+    pages = reader.readPages(path, reader.ENGINES[1])
+    if refusal := documentKindFinding(pages, totalPages):
+        return refusal
+    if documentFinding(pages, reportYear, expectedTown, expectedProvince) is None:
+        return None
+    return documentFinding(
+        reader.readFirstPages(path, min(CONFIRM_PAGES, totalPages)), reportYear, expectedTown, expectedProvince
+    )
+
+
+def documentKindFinding(pages: list[tuple[int, str]], totalPages: int) -> Finding | None:
+    """A file that is not an Executive Summary at all: too long, without text, or not from COA."""
+    if totalPages > MAX_SUMMARY_PAGES:
+        return finding(
+            "wrong_document_kind",
+            f"This PDF has {totalPages} pages, which suggests a full Annual Audit Report. Upload the Executive Summary "
+            "PDF only.",
+        )
+    if not any(text.strip() for _, text in pages):
+        return finding(
+            "no_text_layer",
+            "This PDF has no readable text and appears to be a scanned copy. Upload the PDF as published by COA.",
+            page=1,
+        )
+    if not any(COA_MARKER.search(text) for _, text in pages):
+        return finding(
+            "not_coa_report",
+            "This file is not a COA Executive Summary. Upload the Executive Summary PDF published by the Commission on "
+            "Audit.",
+            page=1,
+        )
+    if not any(EXECUTIVE_SUMMARY.search(text) for number, text in pages if number <= 3):
+        return finding(
+            "wrong_document_kind",
+            "This is a COA document but not an Executive Summary. Upload the Executive Summary PDF only.",
+            page=1,
+        )
+    return None
+
+
+def documentFinding(
+    pages: list[tuple[int, str]], reportYear: int, expectedTown: str | None, expectedProvince: str | None
+) -> Finding | None:
+    """An Executive Summary for another government or another year."""
+    identity = next(
+        (item for item in checkIdentity(pages, expectedTown, expectedProvince) if item.severity == "error"), None
+    )
+    if identity and identity.kind == "municipality_mismatch":
+        return finding(
+            "municipality_mismatch",
+            f"This report names another local government, not {expectedTown}. Upload the Executive Summary for "
+            f"{expectedTown}.",
+            page=identity.page,
+        )
+    if identity and identity.kind == "province_mismatch":
+        return finding(
+            "province_mismatch",
+            f"This report names a province other than {expectedProvince}. Upload the Executive Summary for "
+            f"{expectedTown}, {expectedProvince}.",
+            page=identity.page,
+        )
+    if (printed := printedReportYear(pages)) and printed != reportYear:
+        return finding(
+            "document_year_mismatch",
+            f"This is the {printed} Executive Summary, not the {reportYear} report. Upload the report for {reportYear}.",
+            page=1,
+        )
+    return None
+
+
+def printedReportYear(pages: list[tuple[int, str]]) -> int | None:
+    """The year a report covers, only when its highlights heading names it twice: the column header's first year and
+    the "year ended" statement. One reading alone can be a stale heading (header_years_stale)."""
+    lines = reader.textLines(pages)
+    start = next((index for index, (_, line) in enumerate(lines) if START.search(line)), None)
+    if start is None:
+        return None
+    region = lines[start + 1 : start + 40]
+    stated = YEAR_ENDED.search(" ".join(line for _, line in region[:12]))
+    header = next((found for _, line in region if (found := HEADER_YEARS.search(line))), None)
+    if stated is None or header is None or int(header[1]) != int(stated[1]):
+        return None
+    return int(stated[1])
 
 
 # Where the label ends on a printed row: the first digit, currency mark or opening parenthesis.

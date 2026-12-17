@@ -1,4 +1,4 @@
-"""The finding catalogue and the transparent confidence score built from findings."""
+"""The finding catalogue and how findings are written."""
 
 import ast
 import re
@@ -6,39 +6,8 @@ from decimal import Decimal
 
 import pytest
 
-from parsing.models import KINDS, confidenceScore, family, finding, findingJson, findingRow
+from parsing.models import KINDS, family, finding, findingJson, findingRow
 from parsing.settings import TOOL
-
-
-def issue(severity, kind="digits_mismatch", **context):
-    return dict(severity=severity, kind=kind, **context)
-
-
-def testCleanReportPassesEveryConfiguredCheck():
-    assert confidenceScore([object()], []) == 100
-
-
-def testNoFiguresCannotReceiveFullConfidence():
-    assert confidenceScore([], []) == 0
-
-
-def testWarningsErrorsAndInfoHaveTransparentDeductions():
-    assert (
-        confidenceScore([object()], [issue("warning"), issue("error", "malformed_amount"), issue("info", "note")]) == 65
-    )
-
-
-def testReadersCannotDoubleCountTheSameFinding():
-    assert confidenceScore([object()], [issue("warning"), issue("warning"), issue("error")]) == 75
-
-
-@pytest.mark.parametrize("field", ["code", "fiscalYear", "page", "document_kind"])
-def testDistinctSourceFindingsEachReduceConfidence(field):
-    assert confidenceScore([object()], [issue("warning", **{field: 1}), issue("warning", **{field: 2})]) == 80
-
-
-def testScoreCannotBecomeNegative():
-    assert confidenceScore([object()], [issue("error", str(index)) for index in range(8)]) == 0
 
 
 def testTheCatalogueSetsSeverityAndFamily():

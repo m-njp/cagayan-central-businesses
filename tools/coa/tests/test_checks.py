@@ -7,14 +7,17 @@ import pytest
 from parsing.checks import (
     checkReportArithmetic,
     checkRestatements,
+    checkYearOrder,
+    confidenceScore,
     crossGovernmentDuplicates,
     implausibleChanges,
     mislabelledYears,
     placeBlankCells,
     swapYears,
     unexplainedCells,
+    yearEvidence,
 )
-from parsing.models import Figure, finding
+from parsing.models import Figure, YearEvidence, finding
 from parsing.report import readExecutiveSummary
 from parsing.settings import FINANCES, SUMMARIES, readCsv
 from parsing.table import defaultCatalog
@@ -288,3 +291,98 @@ def testEveryCoreCellInTheCommittedExtractionIsReadOrExplained():
     ]
 
     assert unexplained == []
+
+
+PROVEN = YearEvidence(byNeighbour=True, reversed=False)
+UNPROVEN = YearEvidence(byNeighbour=False, reversed=False)
+CORE_LINES = (
+    "position.assets",
+    "position.liabilities",
+    "position.equity",
+    "performance.revenue",
+    "performance.expenses",
+)
+
+
+def coreFigures(year=2020):
+    return [figure(code, fiscalYear, "100.00") for code in CORE_LINES for fiscalYear in (year, year - 1)]
+
+
+def testGattaranSwapIsUnprovenAloneAndProvenByThePreviousReport():
+    result, earlier = parse(2024, "Gattaran"), parse(2023, "Gattaran")
+
+    alone = yearEvidence(result.figures, result.printedChanges, [], [], 2024)
+    assert alone == YearEvidence(byNeighbour=False, reversed=True)
+    assert checkYearOrder(alone, 2024).kind == "year_order_unproven"
+    repaired = swapYears(result.figures, 2024)
+    assert yearEvidence(repaired, result.printedChanges, earlier.figures, [], 2024).byNeighbour
+
+
+def testAbulugReversedChangeIsSettledByEitherNeighbour():
+    result = parse(2021, "Abulug")
+
+    for previous, following in ((parse(2020, "Abulug").figures, []), ([], parse(2022, "Abulug").figures)):
+        evidence = yearEvidence(result.figures, result.printedChanges, previous, following, 2021)
+        assert evidence == YearEvidence(byNeighbour=True, reversed=True)
+        assert checkYearOrder(evidence, 2021) is None
+
+
+def testOneReversedLineDoesNotHoldTheYears():
+    figures = [
+        figure("performance.revenue", 2020, "150.00"),
+        figure("performance.revenue", 2019, "100.00"),
+        figure("performance.expenses", 2020, "90.00"),
+        figure("performance.expenses", 2019, "80.00"),
+    ]
+    changes = {"performance.revenue": Decimal("-50.00"), "performance.expenses": Decimal("10.00")}
+
+    assert yearEvidence(figures, changes, [], [], 2020).reversed is False
+
+
+def testEveryFigureProvenScoresOneHundred():
+    assert confidenceScore(coreFigures(), [], {}, PROVEN, 2020) == 100
+
+
+def testAPrintedChangeInTheNormalDirectionProvesItsLineYears():
+    figures = [figure("performance.revenue", 2020, "150.00"), figure("performance.revenue", 2019, "100.00")]
+    changes = {"performance.revenue": Decimal("50.00")}
+
+    # 2 proven of 2 figures plus 8 core cells not read.
+    assert confidenceScore(figures, [], changes, UNPROVEN, 2020) == 20
+    assert confidenceScore(figures, [], {}, UNPROVEN, 2020) == 0
+
+
+def testABalanceFindingUnprovesEveryLineOfThatYearOnly():
+    found = finding("balance_mismatch", "Off.", lineCode="position.assets", fiscalYear=2020)
+
+    assert confidenceScore(coreFigures(), [found], {}, PROVEN, 2020) == 70
+
+
+def testAChangeFindingUnprovesBothYearsOfItsLine():
+    found = finding("change_mismatch", "Off.", lineCode="performance.revenue", fiscalYear=2020)
+
+    assert confidenceScore(coreFigures(), [found], {}, PROVEN, 2020) == 80
+
+
+def testInfoFindingsAndDocumentWarningsLeaveFiguresProven():
+    findings = [
+        finding("restated", "Restated.", lineCode="position.assets", fiscalYear=2019),
+        finding("province_unconfirmed", "No province."),
+    ]
+
+    assert confidenceScore(coreFigures(), findings, {}, PROVEN, 2020) == 100
+
+
+def testAMissingCoreCellCountsAsUnprovenAndAReportYearIsRequired():
+    figures = [item for item in coreFigures() if (item.lineCode, item.fiscalYear) != ("position.equity", 2020)]
+
+    assert confidenceScore(figures, [], {}, PROVEN, 2020) == 90
+    # Read as the 2021 report, all five 2021 cells are missing too: 9 proven of 15.
+    assert confidenceScore(figures, [], {}, PROVEN, 2021) == 60
+
+
+def testADocumentWideErrorOrNoFiguresScoresZero():
+    unproven = finding("year_order_unproven", "Held.")
+
+    assert confidenceScore(coreFigures(), [unproven], {}, PROVEN, 2020) == 0
+    assert confidenceScore([], [], {}, PROVEN, 2020) == 0

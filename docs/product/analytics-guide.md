@@ -10,7 +10,7 @@ Each row is one line as COA prints it, and each column is a fiscal year, from ol
 
 ## Where the Figures Come From
 
-Totals come from the Executive Summary of each COA Annual Audit Report. A team member checks each figure against the report before it is shown, or it is shown when two COA reports print the same amount or amounts no more than ₱1.00 apart. The newest year is shown from its own report until the next year's report confirms or restates it. The COA Sources list under the table opens each report at the cited page.
+Totals come from the Executive Summary of each COA Annual Audit Report. A team member checks each figure against the report before it is shown, or it is shown when two COA reports print the same amount or amounts no more than ₱1.00 apart. The Financial Statement workbooks are not read, so the automated checks on these figures are not final. The newest year is shown from its own report until the next year's report confirms or restates it. The COA Sources list under the table opens each report at the cited page.
 
 ## Sum of Reporting Towns
 

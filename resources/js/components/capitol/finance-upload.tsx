@@ -1,13 +1,22 @@
 import { router, useForm, usePoll } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Disclosure } from '@/components/ui/disclosure';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/format';
-import { store } from '@/routes/capitol/finances/uploads';
-import type { FinanceReport } from '@/types/finance';
+import { icons } from '@/lib/icons';
+import { destroy, store } from '@/routes/capitol/finances/uploads';
+import type { FinanceReport, FinanceUploadRow } from '@/types/finance';
 
 /** Choose the Executive Summary PDF; the parser reads it on the queue and the figures arrive as pending. */
 export function FinanceUploadForm({
@@ -121,11 +130,11 @@ export function FinanceUploads({
         >
             <ul aria-label="Uploaded Reports" className="divide-y px-2">
                 {report.uploads.map((upload) => (
-                    <li key={upload.id}>
+                    <li key={upload.id} className="flex items-start gap-1">
                         <button
                             type="button"
                             onClick={() => onOpen(upload.id)}
-                            className="flex min-h-touch w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-sm py-2 text-left focus-visible:outline-2 focus-visible:outline-ring md:min-h-control-compact"
+                            className="flex min-h-touch min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-sm py-2 text-left focus-visible:outline-2 focus-visible:outline-ring md:min-h-control-compact"
                             title={upload.name}
                         >
                             <span className="line-clamp-2 min-w-0 type-body wrap-anywhere underline underline-offset-2">
@@ -157,9 +166,80 @@ export function FinanceUploads({
                                 </time>
                             </span>
                         </button>
+                        {upload.removable && (
+                            <RemoveUpload report={report} upload={upload} />
+                        )}
                     </li>
                 ))}
             </ul>
         </Disclosure>
+    );
+}
+
+function RemoveUpload({
+    report,
+    upload,
+}: {
+    report: FinanceReport;
+    upload: FinanceUploadRow;
+}) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({});
+    const Icon = icons.remove;
+    return (
+        <>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="mt-1 shrink-0"
+                aria-label={`Remove ${upload.name}`}
+                title="Remove Upload"
+                onClick={() => setOpen(true)}
+            >
+                <Icon aria-hidden="true" />
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Remove Upload</DialogTitle>
+                        <DialogDescription>
+                            The file and its pending figures are deleted, and a
+                            new file can be uploaded for this year. This cannot
+                            be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            disabled={form.processing}
+                            onClick={() =>
+                                form.delete(
+                                    destroy({
+                                        town: report.town.value,
+                                        year: report.year,
+                                        upload: upload.id,
+                                    }).url,
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => setOpen(false),
+                                    },
+                                )
+                            }
+                        >
+                            {form.processing && (
+                                <Spinner className="motion-reduce:animate-none" />
+                            )}
+                            Remove
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
