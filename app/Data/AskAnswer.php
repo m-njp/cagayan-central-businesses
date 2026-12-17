@@ -6,8 +6,8 @@ use App\Enums\AskAnswerStatus;
 
 /**
  * What the Ask Kita box shows for one question: the answer text, its status, the tables built from SQL, the links it
- * was written from, the next steps it offers (a tap or a "yes" asks them), how it is read aloud, and the signed thread
- * the next question sends back.
+ * was written from, how it is read aloud, and the signed thread the next question sends back. The offer behind the
+ * closing question rides along inside the server (cache and thread); the reply the box gets carries none.
  */
 final readonly class AskAnswer
 {

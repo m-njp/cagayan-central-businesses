@@ -177,6 +177,18 @@ export function selectedBusiness(
     };
 }
 
+/** Table or Charts. All is a Charts period only, so the table falls back to 5Y. */
+export function viewFilters(
+    filters: AnalyticsFilters,
+    view: 'table' | 'charts',
+): Partial<AnalyticsFilters> {
+    if (view === 'charts') return { presentation: 'trends' };
+    return {
+        presentation: 'statement',
+        period: filters.period === 'all' ? '5y' : filters.period,
+    };
+}
+
 /**
  * Every selection is already loaded, so a change only updates the URL and props in local history
  * (frontend.md, "Local Selection Contract"). Unchanged selections do nothing.

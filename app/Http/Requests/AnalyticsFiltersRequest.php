@@ -44,14 +44,18 @@ class AnalyticsFiltersRequest extends FormRequest
      */
     public function analyticsFilters(): array
     {
+        $presentation = $this->input('presentation') ?: 'statement';
+        $period = $this->input('period') ?: '5y';
+
         return [
             'town' => $this->input('town') ?: (string) config('cagayan.performance.demo_town'),
-            'period' => $this->input('period') ?: 'all',
+            // Every fiscal year as table columns is too wide to read, so All belongs to Charts only.
+            'period' => $period === 'all' && $presentation !== 'trends' ? '5y' : $period,
             'measure' => $this->input('measure') ?: 'totals',
             'metric' => $this->input('metric') ?: null,
             'dimension' => $this->input('dimension') ?: 'industry',
             'group' => $this->input('group') ?: null,
-            'presentation' => $this->input('presentation') ?: 'statement',
+            'presentation' => $presentation,
             'year' => $this->filled('year') ? $this->integer('year') : null,
         ];
     }

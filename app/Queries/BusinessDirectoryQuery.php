@@ -17,8 +17,6 @@ use stdClass;
 /** Registered business names under their type, category and industry, with review and permit state. Public-class fields only. */
 final class BusinessDirectoryQuery
 {
-    private const int PAGE_SIZE = 25;
-
     /** @param array{q: ?string, record: ?string, barangay: ?string, category: ?string, type: ?string, industry: ?string, status: ?string, sort: string, dir: string} $filters */
     public function get(array $filters, bool $canAdd): BusinessDirectory
     {
@@ -83,6 +81,6 @@ final class BusinessDirectoryQuery
             default => $query->orderByRaw("lower(b.business_name) {$direction}"),
         };
 
-        return $query->orderBy('b.id')->paginate(self::PAGE_SIZE)->withQueryString();
+        return $query->orderBy('b.id')->paginate((int) config('cagayan.registry.directory_page_size'))->withQueryString();
     }
 }

@@ -43,8 +43,8 @@ use Throwable;
  * Answers one Ask Kita question. Zero-token guards handle the off switch, privacy/injection refusals, first-turn
  * greetings, a "no" to Kita's offer, unpublished years, format-only follow-ups and cache hits. Real questions use the
  * deterministic one-call planner (or optional native tool calling), verify every number against structured SQL facts,
- * build tables from SQL when the answer is a grid or a list, and end with the next steps Kita offers (Slice 12): the
- * answer covers what was asked, and "yes" takes the first offer.
+ * build tables from SQL when the answer is a grid or a list, and end with the one next step Kita offers (Slices 12 and
+ * 13): the answer covers what was asked, the server writes the closing question, and "yes" takes that offer.
  *
  * @phpstan-type Turn array{question: string, digest: string, figures: ?AskFigureQuestion, business: ?AskBusinessQuestion, offers: list<AskOffer>}
  * @phpstan-type Format array{table: bool, exact: bool, expound: bool, list: bool}
@@ -97,17 +97,31 @@ final class AnswerQuestion
             return $answer;
         }
 
+        // A turn that answered nothing (not found, MISSING, clarify) keeps the chat's subject, as talk and "no" already
+        // do, so a later "show what you have" stays on the town being discussed (owner report, 26-12-09). A knowledge
+        // answer sets its own subject, so "What is NTA?" then "why does it matter?" is not read as the town's figures.
+        $previous = $turns === [] ? null : $turns[array_key_last($turns)];
+
+        if ($figures === null && $business === null && $previous !== null && $answer->status !== AskAnswerStatus::Answered) {
+            $figures = $previous['figures'];
+            $business = $previous['business'];
+        }
+
+        // The digest leaves out Kita's closing question, so the model never learns to write one itself.
+        $ask = $answer->offers[0]->ask ?? null;
+        $said = $ask === null ? $answer->text : rtrim(Str::beforeLast($answer->text, $ask));
+
         $thread = $answer->status === AskAnswerStatus::Refused
             ? null
-            : $this->thread->seal($turns, $question, $answer->text, $figures, $business, $answer->offers);
+            : $this->thread->seal($turns, $question, $said, $figures, $business, $answer->offers);
 
+        // The offers stay in the sealed thread for a "yes"; the box shows only the closing question in the text.
         return new AskAnswer(
             status: $answer->status,
             text: $answer->text,
             sources: $answer->sources,
             voice: $this->spoken->register($answer->text),
             tables: $answer->tables,
-            offers: $answer->offers,
             thread: $thread,
             links: $answer->links,
         );
@@ -129,7 +143,7 @@ final class AnswerQuestion
                     'private' => __('Kita never shares a single business\'s sales, owner or contact details. You can ask about a town\'s government finances, business trends or how to use Kita.'),
                     'personal' => __('Please leave out personal details such as email addresses, phone numbers or TINs. Kita does not need them to answer.'),
                     default => __('I can only answer questions about Kita, Cagayan\'s government finances, business trends, resident wishes and starting a business.'),
-                }, $this->offers->starters($turns));
+                });
             }
         }
 
@@ -140,7 +154,6 @@ final class AnswerQuestion
             return $this->fixed(
                 AskAnswerStatus::Answered,
                 __('Hello, I am Kita. Ask me about a town\'s government finances, how towns compare, business industry trends, what businesses residents wish for, or how to use Kita.'),
-                $this->offers->starters(),
             );
         }
 
@@ -151,7 +164,7 @@ final class AnswerQuestion
                     __('Okay. What else would you like to know?'),
                     __('No problem. Ask me anything about the towns\' finances or businesses.'),
                     __('Sure. What would you like to look at next?'),
-                ], $turns), offers: $this->offers->starters($turns)),
+                ], $turns)),
                 'figures' => $previous['figures'],
                 'business' => $previous['business'],
             ];
@@ -183,7 +196,6 @@ final class AnswerQuestion
                 __('Kita has verified government figures from FY:first to FY:last. FY:years is not published yet.', [
                     'first' => $first, 'last' => $last, 'years' => implode(' and FY', $unpublished),
                 ]),
-                $reading->townIds === [] ? array_slice($this->offers->rankingLines(), 0, 2) : $this->offers->forTown($reading->townIds[0], $turns),
             );
         }
 
@@ -271,7 +283,6 @@ final class AnswerQuestion
             return $this->remember($cacheKey, new AskAnswer(
                 status: AskAnswerStatus::Answered,
                 text: $text,
-                offers: $this->offers->for(AskQuestionKind::Talk, $previous['figures'] ?? null, $previous['business'] ?? null, [], $turns),
             ), $previous['figures'] ?? null, $previous['business'] ?? null);
         }
 
@@ -297,7 +308,7 @@ final class AnswerQuestion
             ...$executed['messages'],
         ];
 
-        $guidance = $this->finalGuidance($kind, $tables, $wishes, $counts, $spoken, $format['expound'], $offers);
+        $guidance = $this->finalGuidance($kind, $tables, $wishes, $counts, $spoken, $format['expound']);
 
         if ($guidance !== '') {
             $pass2Messages[] = ['role' => 'system', 'content' => $guidance];
@@ -309,7 +320,7 @@ final class AnswerQuestion
             $raw = $this->completeWithFallback($pass2Messages, $maxTokens, $primaryModel);
         } catch (RequestException $exception) {
             if ($exception->response->status() === 413) {
-                return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business, $kind, $turns);
+                return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business);
             }
 
             if ($exception->response->status() === 429) {
@@ -415,7 +426,7 @@ final class AnswerQuestion
         // Not cached: the reply should change as soon as records arrive.
         if ($business !== null && ($counts === null || ($counts->rows === [] && $counts->series === [])) && $wishes === null && $entries === []) {
             return [
-                'answer' => new AskAnswer(AskAnswerStatus::NotFound, __('Kita does not have business counts for that yet. It is still gathering business records.'), offers: $this->offers->starters($turns)),
+                'answer' => new AskAnswer(AskAnswerStatus::NotFound, __('Kita does not have business counts for that yet. It is still gathering business records.')),
                 'figures' => null,
                 'business' => $business,
             ];
@@ -432,13 +443,13 @@ final class AnswerQuestion
         // Rankings and business lists send only their leaders unless the visitor asked for the whole list.
         $leaders = $format['list'] || $format['table'] ? null : (int) config('cagayan.ask.context_leaders');
         $context = $this->context->build($entries, $finance, $counts, $wishes, $tables, $format['exact'], $leaders);
-        $messages = $this->messages($context, $question, $turns, $kind, $spoken, $format['expound'], $offers);
+        $messages = $this->messages($context, $question, $turns, $kind, $spoken, $format['expound'], $tables);
 
         // Pre-flight token guard: stop before spending a 413 Groq call and return an honest message (+ SQL tables).
         if ($this->chat->estimateTokens($messages) > (int) config('cagayan.ask.max_input_tokens', 4500)) {
             Log::info('Ask Kita skipped oversized prompt', ['estimated_tokens' => $this->chat->estimateTokens($messages), 'kind' => $kind->value]);
 
-            return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business, $kind, $turns);
+            return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business);
         }
 
         if (! $this->dailyCap->take()) {
@@ -456,7 +467,7 @@ final class AnswerQuestion
             if ($status === 413) {
                 Log::info('Ask Kita hit Groq 413 token limit', ['kind' => $kind->value]);
 
-                return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business, $kind, $turns);
+                return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business);
             }
 
             if ($status === 429) {
@@ -533,13 +544,10 @@ final class AnswerQuestion
         $facts = $this->context->facts($finance, $counts, $wishes);
         $unverified = $text === '' ? '(empty answer)' : $this->numbers->unverified($text, $given, $facts);
 
+        // No offer after "Kita does not have that": a closing question there read as the contradiction the owner reported.
         if ($missing) {
             $reply = $unverified === null
-                ? new AskAnswer(
-                    AskAnswerStatus::NotFound,
-                    $text,
-                    offers: $figures !== null && $figures->townIds !== [] ? $this->offers->forTown($figures->townIds[0], $turns) : $this->offers->starters($turns),
-                )
+                ? new AskAnswer(AskAnswerStatus::NotFound, $text)
                 : $this->notFound($reading, $turns)['answer'];
 
             return ['answer' => $reply, 'figures' => $figures, 'business' => $business];
@@ -547,6 +555,14 @@ final class AnswerQuestion
 
         if ($unverified !== null) {
             Log::info('Ask Kita answer failed the number check', ['number' => $unverified, 'kind' => $kind->value]);
+
+            return $this->facts($entries, $finance, $counts, $wishes, $figures, $business, $kind, $turns, $spoken);
+        }
+
+        // The table already lists every row; prose that lists them again buries the answer and ran past the completion
+        // limit on a full history (owner report, 26-12-09). Never cached, so the next ask gets a fresh answer.
+        if ($tables !== [] && $this->repeatsTable($text)) {
+            Log::info('Ask Kita answer repeated its table', ['kind' => $kind->value]);
 
             return $this->facts($entries, $finance, $counts, $wishes, $figures, $business, $kind, $turns, $spoken);
         }
@@ -560,7 +576,7 @@ final class AnswerQuestion
 
         return $this->remember($cacheKey, new AskAnswer(
             status: AskAnswerStatus::Answered,
-            text: $finalText,
+            text: $this->withOffer($finalText, $offers, $spoken),
             sources: $resolved['sources'],
             tables: $tables,
             offers: $offers,
@@ -585,7 +601,7 @@ final class AnswerQuestion
         $tables = $this->tablesFor($finance, $counts, null, $format, true);
 
         if ($tables === []) {
-            return $this->fixed(AskAnswerStatus::NotFound, __('There are no figures in the previous answer to place in a table.'), $this->offers->starters($turns));
+            return $this->fixed(AskAnswerStatus::NotFound, __('There are no figures in the previous answer to place in a table.'));
         }
 
         $offers = $this->offers->afterTable($figures, $business, $turns);
@@ -595,20 +611,12 @@ final class AnswerQuestion
             default => $this->vary([__('Here are the exact amounts.'), __('These are the exact amounts.'), __('The exact amounts are below.')], $turns),
         };
 
-        if ($offers !== []) {
-            $text .= ' '.$this->vary([
-                __('Want me to walk you through the highlights?'),
-                __('Should I explain what stands out?'),
-                __('Want me to explain what changed?'),
-            ], $turns);
-        }
-
         $finalText = $this->withNotes($text, $counts, null, $tables, $spoken, $turns);
         $resolved = $this->sources->resolve([], $finance, $counts, null, $finalText, $tables);
 
         return $this->remember($cacheKey, new AskAnswer(
             status: AskAnswerStatus::Answered,
-            text: $finalText,
+            text: $this->withOffer($finalText, $offers, $spoken),
             sources: $resolved['sources'],
             tables: $tables,
             offers: $offers,
@@ -750,11 +758,8 @@ final class AnswerQuestion
         return $messages;
     }
 
-    /**
-     * @param  list<AskTable>  $tables
-     * @param  list<AskOffer>  $offers
-     */
-    private function finalGuidance(AskQuestionKind $kind, array $tables, ?AskWishes $wishes, ?AskBusinessCounts $counts, bool $spoken, bool $expound, array $offers): string
+    /** @param  list<AskTable>  $tables */
+    private function finalGuidance(AskQuestionKind $kind, array $tables, ?AskWishes $wishes, ?AskBusinessCounts $counts, bool $spoken, bool $expound): string
     {
         $path = resource_path(config('cagayan.ask.knowledge_path'));
         $parts = [];
@@ -765,7 +770,7 @@ final class AnswerQuestion
         }
 
         if ($tables !== []) {
-            $parts[] = 'TABLE: shown under your answer: '.implode('; ', array_map(fn (AskTable $t): string => $t->title, $tables)).'. Name one or two highlights; do not list its rows.';
+            $parts[] = $this->tableNote($tables);
         }
 
         if ($wishes !== null) {
@@ -782,17 +787,15 @@ final class AnswerQuestion
             $parts[] = 'The visitor asked for a thorough explanation: give clear, well-structured detail grounded strictly in the tool results.';
         }
 
-        $parts[] = $this->offers->prompt($offers);
-
         return implode("\n\n", array_filter($parts));
     }
 
     /**
      * @param  list<Turn>  $turns
-     * @param  list<AskOffer>  $offers
+     * @param  list<AskTable>  $tables
      * @return list<array{role: string, content: string}>
      */
-    private function messages(string $context, string $question, array $turns, AskQuestionKind $kind, bool $spoken, bool $expound, array $offers): array
+    private function messages(string $context, string $question, array $turns, AskQuestionKind $kind, bool $spoken, bool $expound, array $tables = []): array
     {
         $path = resource_path(config('cagayan.ask.knowledge_path'));
         $parts = [trim(File::get("{$path}/instructions.txt"))];
@@ -803,7 +806,6 @@ final class AnswerQuestion
         }
 
         $parts[] = $spoken ? trim(File::get("{$path}/spoken.txt")) : $this->length($expound);
-        $parts[] = $this->offers->prompt($offers);
 
         $messages = [['role' => 'system', 'content' => implode("\n\n", array_filter($parts))."\n\nCONTEXT\n{$context}"]];
 
@@ -814,7 +816,20 @@ final class AnswerQuestion
 
         $messages[] = ['role' => 'user', 'content' => $question];
 
+        // After the question, as on the tools path: "Show Piat over all years" with the rule only in the system prompt
+        // still listed all 36 figures and ran past the completion limit (owner report, 26-12-09).
+        if ($tables !== []) {
+            $messages[] = ['role' => 'system', 'content' => $this->tableNote($tables)];
+        }
+
         return $messages;
+    }
+
+    /** @param  non-empty-list<AskTable>  $tables */
+    private function tableNote(array $tables): string
+    {
+        return 'TABLE: shown under your answer: '.implode('; ', array_map(fn (AskTable $table): string => $table->title, $tables))
+            .'. It already shows every row and year, so never list them: in one or two sentences name one or two highlights.';
     }
 
     private function length(bool $expound): string
@@ -856,6 +871,12 @@ final class AnswerQuestion
         return trim((string) preg_replace("/\n{3,}/", "\n\n", $text));
     }
 
+    /** More list lines quoting a figure than the leaders a prose answer may name. */
+    private function repeatsTable(string $text): bool
+    {
+        return preg_match_all('/^\s*(?:-|\d+\.)\s+\D*\d/m', $text) > (int) config('cagayan.ask.context_leaders');
+    }
+
     /** A spoken answer keeps its first sentences and Kita's closing offer question. */
     private function clipSpoken(string $text): string
     {
@@ -863,6 +884,21 @@ final class AnswerQuestion
         $sentences = array_slice(preg_split('/(?<=[.?])\s+/u', $body) ?: [], 0, (int) config('cagayan.ask.spoken_sentences_max'));
 
         return trim(implode(' ', $sentences).' '.$ask);
+    }
+
+    /**
+     * Ends an answer with the closing question of the one offer a "yes" will take, written by the server so the two
+     * always match. A question the model wrote anyway is dropped first; an answer that is only a question stays.
+     *
+     * @param  list<AskOffer>  $offers
+     */
+    private function withOffer(string $text, array $offers, bool $spoken): string
+    {
+        [$body, $modelAsk] = $this->closingQuestion($text);
+        $text = $modelAsk !== '' && $body !== '' ? $body : $text;
+        $ask = $offers[0]->ask ?? null;
+
+        return $ask === null ? $text : $text.($spoken ? ' ' : "\n\n").$ask;
     }
 
     /**
@@ -957,14 +993,15 @@ final class AnswerQuestion
 
         $finalText = $this->withNotes($text, $counts, $wishes, $tables, $spoken, $turns);
         $resolved = $this->sources->resolve($tables === [] ? array_slice($entries, 0, 1) : [], $finance, $counts, $wishes, $finalText, $tables);
+        $offers = $this->offers->for($kind, $figures, $business, $tables, $turns, $wishes);
 
         return [
             'answer' => new AskAnswer(
                 status: AskAnswerStatus::Answered,
-                text: $finalText,
+                text: $this->withOffer($finalText, $offers, $spoken),
                 sources: $resolved['sources'],
                 tables: $tables,
-                offers: $this->offers->for($kind, $figures, $business, $tables, $turns, $wishes),
+                offers: $offers,
                 links: $resolved['links'],
             ),
             'figures' => $figures,
@@ -981,9 +1018,6 @@ final class AnswerQuestion
         $previous = $turns[array_key_last($turns)];
         $figures = $previous['figures'];
         $business = $previous['business'];
-        $offers = $figures !== null || $business !== null
-            ? $this->offers->for(AskQuestionKind::Talk, $figures, $business, [], $turns)
-            : $this->offers->starters($turns);
 
         if (! $this->dailyCap->take()) {
             return $this->busy();
@@ -992,11 +1026,11 @@ final class AnswerQuestion
         $primaryModel = (string) config('cagayan.ask.chat_model');
 
         try {
-            [$text] = $this->cited($this->completeWithFallback($this->messages('', $question, $turns, AskQuestionKind::Talk, $spoken, false, $offers), null, $primaryModel));
+            [$text] = $this->cited($this->completeWithFallback($this->messages('', $question, $turns, AskQuestionKind::Talk, $spoken, false), null, $primaryModel));
             $text = $this->clean((string) preg_replace('/\**\bMISSING:\**\s*/', '', $text));
         } catch (RequestException $exception) {
             if ($exception->response->status() === 413) {
-                return $this->tokenIntensive(null, null, null, [], $figures, $business, AskQuestionKind::Talk, $turns);
+                return $this->tokenIntensive(null, null, null, [], $figures, $business);
             }
 
             if ($exception->response->status() === 429) {
@@ -1023,7 +1057,6 @@ final class AnswerQuestion
         return $this->remember($cacheKey, new AskAnswer(
             status: AskAnswerStatus::Answered,
             text: $text,
-            offers: $offers,
         ), $figures, $business);
     }
 
@@ -1040,7 +1073,7 @@ final class AnswerQuestion
                 __('I do not have that for :town yet. I can give :town\'s government Income, Expenses, Net Income, Assets, Liabilities and budget lines by year, and compare it with other towns.', ['town' => $town]),
                 __('Kita does not have that for :town yet. Ask for its Income, Expenses or Liabilities by year, or how it compares with other towns.', ['town' => $town]),
                 __('That is not something I have for :town yet. I can show its government finances from the COA reports, or compare it with another town.', ['town' => $town]),
-            ], $turns), $this->offers->forTown($reading->townIds[0], $turns));
+            ], $turns));
         }
 
         return $this->fixed(AskAnswerStatus::NotFound, $this->vary([
@@ -1048,7 +1081,7 @@ final class AnswerQuestion
             __('That is outside what Kita knows for now. I can help with a town\'s finances from the COA reports, business trends by industry, and what residents wish for in the Word Cloud.'),
             __('I cannot answer that one yet. Try a town\'s Income or Liabilities, a ranking of towns, business industry trends, or what businesses to start.'),
             __('Kita does not cover that yet. I am best with the finances of Cagayan\'s towns, comparing towns, business trends, and resident wishes.'),
-        ], $turns), $this->offers->starters($turns));
+        ], $turns));
     }
 
     /**
@@ -1119,7 +1152,6 @@ final class AnswerQuestion
      * is token-intensive while still presenting any verified SQL tables and sources already built.
      *
      * @param  list<AskTable>  $tables
-     * @param  list<Turn>  $turns
      * @return Reply
      */
     private function tokenIntensive(
@@ -1129,8 +1161,6 @@ final class AnswerQuestion
         array $tables,
         ?AskFigureQuestion $figures,
         ?AskBusinessQuestion $business,
-        AskQuestionKind $kind,
-        array $turns,
     ): array {
         $text = $tables !== []
             ? __('This task is token-intensive right now, so Kita could not write a summary. The verified table is shown below, or try narrowing the years or town and try again later.')
@@ -1144,7 +1174,6 @@ final class AnswerQuestion
                 text: $text,
                 sources: $resolved['sources'],
                 tables: $tables,
-                offers: $this->offers->for($kind, $figures, $business, $tables, $turns, $wishes),
                 links: $resolved['links'],
             ),
             'figures' => $figures,

@@ -1,7 +1,7 @@
 ---
 title: "Ask Kita Question Box"
 created: "26-12-06"
-updated: "26-12-07"
+updated: "26-12-09"
 status: in-progress
 branch: "feat/ask-kita-offers"
 base: staging
@@ -132,6 +132,22 @@ Slice 12: Answer first, then offer the next step ("26-12-07", owner: "answer the
 - [x] Best business: Word Cloud wishes for a Business Type carry that type's active count (M17), while simulated records are on.
 - [x] Docs: D52 amendment, P16 amendment, design.md Ask Kita, roadmap.
 
+Slice 13: One closing question, no offer buttons, a remembered subject ("26-12-09", owner report of a real chat: "It says, it does not know then can answer? Can you remove the next prompt clickable, and manage cache memory properly?")
+- [x] Causes traced. For "I want Piat" only FY2025 was loaded (Slice 12 scope), and the model wrote MISSING ("only FY2025") because the chat had asked about trends. `instructions.txt` gave "Want the full history?" as its example, so the model wrote it under almost every answer while "yes" took the server's first offer. After a general or MISSING answer that offer was the starter "How is Tuguegarao City doing?". "then show what is existing" named no subject and used no follow-up word, and the turn sealed no figures, so the chat forgot Piat.
+- [x] Years: `AskContextBuilder` adds `YEARS: CONTEXT holds FY2025. Kita has verified figures from FY2014 to FY2025.` when a question loads fewer years than are published. MISSING is only for a kind of figure Kita lacks altogether.
+- [x] One closing question written by the server: `AskOffer::$ask`, `AskOffers::MAX` 1, and `AnswerQuestion::withOffer()` drops any question the model wrote and appends the offer's. The model is no longer sent OFFERS (`instructions.txt`, `spoken.txt`, `shapes/talk.txt`). Answers with no subject, not found, MISSING, talk, decline, refused and greeting replies offer nothing; `starters()`, `forTown()` and `prompt()` are removed. Clarify keeps its three lines with no question, so "income" or "the second one" still picks one. The offer stays in the sealed thread; the reply carries none, and the digest leaves out the closing question.
+- [x] Offer buttons removed from `ask-kita-turn.tsx`, with the `AskOffer` type and parsing in `lib/ask-kita.ts`. Starter cards stay before the first question.
+- [x] Subject: a turn that answers nothing (not found, MISSING, clarify) keeps the previous figures and business in the thread. A message with no subject of its own that asks to see something (`cagayan.ask.show_words`) reads them. A knowledge answer still sets its own subject, so "What is NTA?" then "why does it matter?" does not load a town's figures.
+- [x] Cache: `AskAnswerCache::RECIPE` is `26-12-09-closing-question`, so old answers ending in the copied question are retired. The answer cache keeps 12 hours and the browser keeps the whole chat (owner choices).
+- [x] Docs: design.md Ask Kita "Offers", D52 closing question amendment.
+- [x] Replayed in the browser against Groq on the running dev server (see Verification).
+- [x] Found in the replay, fixed "26-12-09" (owner: "Yes, fix it here"): a full history answer listed every year in prose under its table, and at 36 rows hit `max_completion_tokens` (900) and was cut off at "₱7.". The same listing shows in the owner's pasted chat, so it predates Slice 13. Now:
+  - `GroqChat` treats a reply stopped at the limit (`finish_reason` `length`) as no reply, so the plain verified figures show instead, uncached; the log line carries the token usage.
+  - `AnswerQuestion::repeatsTable()`: when a table is shown, prose with more figure list lines than `context_leaders` falls back to the plain line, uncached.
+  - The TABLE rule (`tableNote()`) now follows the question on the context path too, as on the tools path, and the `trend` shape says never to list the years one by one.
+  - The Full History and leader History offers ask "How have Piat Income, Expenses and Net Income moved over all years?" instead of "Show ... over all years", which the model read as a request to list every year even with the rule after it.
+  - `AskAnswerCache::RECIPE` is `26-12-09-history-moved`.
+
 ## Deferred or Excluded
 
 - Permit and start-a-business answers until the team supplies entries with `source_url`, `verified_on` and `verified_by` (`.claude/rules/content.md`). Until then Kita says the guide is coming.
@@ -201,6 +217,10 @@ Slice 12: Answer first, then offer the next step ("26-12-07", owner: "answer the
 | "26-12-07" | Tests for Slice 12 are written, not run | Owner: "no need to run tests" |
 | "26-12-07" | Tables are chosen by rule: asked for, the whole list, a grid of rows across years, or a filtered list longer than the leaders. Supersedes "tables only when asked for" | Owner: "tables on request? how about we smartly identify when and when not to use table" |
 | "26-12-07" | Starter questions reworded so each reads to its path: How Is Tuguegarao City Doing?, Which Town Has the Highest Income?, What Business Should I Start in Tuguegarao?, How Are Businesses Trending? | Follows the offers change |
+| "26-12-09" | Offer buttons removed; the server writes one closing question and "yes" takes it; nothing is offered after not found, MISSING or talk. Supersedes the Slice 12 offers drawn as buttons and the model's OFFERS question | Owner: "remove the next prompt clickable"; chose "Server writes the question" (English only) |
+| "26-12-09" | The context names the published years when fewer are loaded; a turn that answers nothing keeps the chat's subject; "show" words read it | Owner report: "It says, it does not know then can answer?"; chose "Keep the subject", no sessionStorage cap, answer cache unchanged |
+| "26-12-09" | Slice 13 built on `feat/finance-5y-paged-businesses` beside that task's uncommitted work, Ask files only, nothing committed | Owner chose "Work here, commit nothing", to split into its own pull request later |
+| "26-12-09" | Full history answers: a reply cut at the completion limit is never shown; prose that lists a shown table's rows gives way to the plain line; the TABLE rule follows the question; the history offers ask how the figures moved | Found in the Slice 13 replay; owner: "Yes, fix it here" |
 | "26-12-07" | Each pull request is one commit: #56 (`feat/ask-kita-knowledge`) carries Slice 9 and the owing fixes; Slices 11 and 12 are one commit on `feat/ask-kita-offers`, pushed after #56 merges. `feat/ask-kita` stays as merged in #55 | Owner: "please only one commit each" |
 
 ## Lessons
@@ -222,8 +242,26 @@ These are rules for the next session, learned in this one.
 12. **The Bash tool can collapse doubled backslashes in a heredoc.** Python edit scripts lost `\n` and `\d` escapes twice in Slice 9. Edit regex and escape-heavy lines with the Edit tool, and test them.
 13. **A guard should test the shape it promises.** `is_numeric` let `1.2e9` through to bcmath; the unit test for "decimal strings only" found it.
 14. **Memoize the recipe, not the stored version.** A `once()` around the whole cache version would keep the old random version after `forget()` in the same process. Only the file and config fingerprint is memoized; the stored version is read each time.
+15. **The model copies an instruction's example word for word.** The example "Want the full history?" ended almost every answer, whatever was offered. Keep examples out of rules the model must follow exactly, and let the server write text that has to match server state.
+16. **A follow-up word list misses plain requests.** "then show what is existing" points back without "it" or "that". Read a message with no subject of its own as continuing the chat, but only one that asks to see something, so a knowledge follow-up is not handed a town's figures.
+17. **The question beats the rules.** "Show Piat ... over all years" listed all 36 figures even with "never list its rows" placed after it. Word a server-written question as the answer wanted ("How have ... moved"), and check `finish_reason`, because a reply cut at the token limit still reads as text.
 
 ## Verification and Handoff
+
+- "26-12-09" Slice 13 full history fix, targeted checks:
+  - Pest: `AskAnswerTest`, `SpokenAnswerTest` and `AskFinanceContextTest`: 73 passed (286 assertions, 23 s). Two new tests: a reply stopped at the completion limit is neither shown nor cached; prose listing a ranking table's rows gives the plain line, with the TABLE rule as the last message. The broad town test now expects the reworded Full History question.
+  - Each protection broken once: without the `finish_reason` check, without `repeatsTable()` and without the trailing TABLE rule, the matching test failed; restored, it passed. The first cut-off fixture held a wrong figure, so the number check caught it and the test passed without the guard; it now has no figure.
+  - Pint and PHPStan (changed files, no errors) passed.
+  - Browser against Groq: "I want Piat" then "yes". Before the rewording, the model either hit the limit (16 reasoning tokens, 884 of text) or listed the years, and both guards showed the table under the plain line. After: "Piat Income grew from ₱67.75 million in FY2014 to ₱184.29 million in FY2025 ..." in two sentences naming FY2022's jump, the 12-year table under it, no guard in the log.
+  - Not run: the full Pest suite and `composer ci:check` (pre-push). No frontend file changed. Not committed.
+
+- "26-12-09" Slice 13, targeted checks:
+  - Pest: `AskAnswerTest`, `SpokenAnswerTest` and `AskFinanceContextTest`: 71 passed (277 assertions, 20 s). Two new tests: a "yes" after an answer with no subject never asks the Tuguegarao starter; the town survives a fixed not found reply and "Then show what is existing." sends its figures. Updated to the owner's new rule: the leader, spoken ranking, broad town (now also asserting the `YEARS:` line), Clarify "the second one", MISSING and fixed reply tests, plus two exact-text tests that now end with "Want it as a table?".
+  - Each protection broken once: without the subject carry, without the show words, and with a starter offer restored, the matching test failed; restored, it passed.
+  - Pint and PHPStan (changed files, no errors) passed. `npm run check`, `npm run types:check` and `npm run build` passed. Node `ask-kita.test.mjs`: 9 passed.
+  - Browser, the pasted chat replayed against Groq (dark mode, desktop and 375 px): "I want Piat" gave Piat's FY2025 Income, Expenses and Net Income and ended "Want to see Piat's full history from FY2014 to FY2025?"; "then show what is existing." stayed on Piat; "yes" gave Piat's FY2014 to FY2025 table, not Tuguegarao, ending "Want me to explain the trend?". No offer buttons, no page-level sideways overflow at 375 px, no console errors.
+  - Checked by hand, not with the skills: P16 holds (the only new prompt text is the published year range); the closing questions use sentence case with no dashes. `/privacy-check` and `/design-check` were not run.
+  - Not run: the full Pest suite and `composer ci:check` (pre-push). Not committed.
 
 - "26-12-07" Slice 12, static checks only (owner: "no need to run tests"):
   - Pint and PHPStan (whole app, no errors) passed. `npm run check:fix`, `npm run types:check` and `npm run build` passed.

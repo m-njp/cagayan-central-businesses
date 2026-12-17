@@ -12,13 +12,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The next steps Kita offers under an answer, with no model call (plan 26-12-06-ask-kita, Slice 12): what the answer
- * left out (the full history, the full ranking, a table, an explanation). The model ends its answer by offering the
- * first one; a tap sends its question, and "yes" takes it. Each question is worded so the word lists read it as meant.
+ * The next step Kita offers after an answer, with no model call (plan 26-12-06-ask-kita, Slices 12 and 13): what the
+ * answer left out (the full history, the full ranking, a table, an explanation). The server writes the offer's closing
+ * question under the answer and "yes" takes that same offer, so a reply can never jump to something else (owner report,
+ * 26-12-09: the model's "Want the full history?" sent a "yes" to a Tuguegarao starter). Answers with no subject offer
+ * nothing. Each question is worded so the word lists read it as meant.
  */
 final class AskOffers
 {
-    private const int MAX = 2;
+    private const int MAX = 1;
 
     /** Words a yes may carry without asking something new. */
     private const array YES_FILLER = [
@@ -50,30 +52,30 @@ final class AskOffers
     ): array {
         $offers = match (true) {
             $wishes !== null => [
-                $tables === [] ? new AskOffer('Full Wish List', 'Show all business wishes as a table') : null,
-                new AskOffer('Business Trends', 'How are business categories trending over the years?'),
-                new AskOffer('Suggest a Business', 'How do I suggest a business?'),
+                $tables === [] ? new AskOffer('Full Wish List', 'Show all business wishes as a table', 'Want the full wish list as a table?') : null,
+                new AskOffer('Business Trends', 'How are business categories trending over the years?', 'Want to see how business categories are trending?'),
+                new AskOffer('Suggest a Business', 'How do I suggest a business?', 'Want to know how to suggest a business?'),
             ],
             $figures !== null && $figures->ranking => $this->ranking($figures, $tables),
             $figures !== null && count($figures->townIds) > 1 => [
-                $figures->allYears ? null : new AskOffer('Compare Over All Years', 'Compare '.$this->towns($figures->townIds).' '.$this->lines($figures->lineCodes).' over all years'),
-                $tables === [] ? new AskOffer('Show as a Table', 'Show it as a table') : null,
+                $figures->allYears ? null : new AskOffer('Compare Over All Years', 'Compare '.$this->towns($figures->townIds).' '.$this->lines($figures->lineCodes).' over all years', 'Want to compare '.$this->towns($figures->townIds).' over every year?'),
+                $tables === [] ? $this->asTable() : null,
             ],
             $figures !== null && $figures->townIds !== [] => $this->town($figures, $tables),
             $figures !== null => [
-                new AskOffer('Rank the Towns', 'Rank all towns by '.$this->line($figures->lineCodes[0])." in FY{$figures->toYear}"),
-                $tables === [] ? new AskOffer('Show as a Table', 'Show it as a table') : null,
+                new AskOffer('Rank the Towns', 'Rank all towns by '.$this->line($figures->lineCodes[0])." in FY{$figures->toYear}", 'Want to see all towns ranked by '.$this->line($figures->lineCodes[0])." in FY{$figures->toYear}?"),
+                $tables === [] ? $this->asTable() : null,
             ],
             $business !== null => [
-                $business->groupBy === 'industry' ? null : new AskOffer('By Industry', 'How many businesses are there '.$this->place($business->townIds).' by industry?'),
-                $business->trends ? null : new AskOffer('Trend Over Time', 'How are businesses '.$this->place($business->townIds).' trending over the years?'),
-                $tables === [] ? new AskOffer('Show as a Table', 'Show it as a table') : null,
+                $business->groupBy === 'industry' ? null : new AskOffer('By Industry', 'How many businesses are there '.$this->place($business->townIds).' by industry?', 'Want the business counts '.$this->place($business->townIds).' by industry?'),
+                $business->trends ? null : new AskOffer('Trend Over Time', 'How are businesses '.$this->place($business->townIds).' trending over the years?', 'Want to see how businesses '.$this->place($business->townIds).' changed over the years?'),
+                $tables === [] ? $this->asTable() : null,
             ],
             $kind === AskQuestionKind::StartBusiness => [
-                new AskOffer('Business to Start', 'What business should I start in Tuguegarao?'),
-                new AskOffer('Business Trends', 'How are businesses trending?'),
+                new AskOffer('Business to Start', 'What business should I start in Tuguegarao?', 'Want ideas for a business to start in Tuguegarao?'),
+                new AskOffer('Business Trends', 'How are businesses trending?', 'Want to see how businesses are trending?'),
             ],
-            default => $this->starterOffers(),
+            default => [],
         };
 
         return $this->tidy($offers, $turns);
@@ -88,9 +90,9 @@ final class AskOffers
     public function afterTable(?AskFigureQuestion $figures, ?AskBusinessQuestion $business, array $turns): array
     {
         $offer = match (true) {
-            $figures !== null && $figures->ranking => new AskOffer('Explain the Gaps', 'Explain the gap between the highest and lowest '.$this->line($figures->lineCodes[0])." in FY{$figures->toYear}"),
-            $figures !== null && $figures->townIds !== [] => new AskOffer('Explain the Highlights', 'Explain '.$this->towns($figures->townIds).' '.$this->lines($figures->lineCodes)." from {$figures->fromYear} to {$figures->toYear}"),
-            $business !== null => new AskOffer('Explain the Highlights', 'Explain the business trends '.$this->place($business->townIds)),
+            $figures !== null && $figures->ranking => $this->explainGaps($figures),
+            $figures !== null && $figures->townIds !== [] => new AskOffer('Explain the Highlights', 'Explain '.$this->towns($figures->townIds).' '.$this->lines($figures->lineCodes)." from {$figures->fromYear} to {$figures->toYear}", 'Want me to walk you through the highlights?'),
+            $business !== null => new AskOffer('Explain the Highlights', 'Explain the business trends '.$this->place($business->townIds), 'Want me to walk you through the highlights?'),
             default => null,
         };
 
@@ -98,16 +100,8 @@ final class AskOffers
     }
 
     /**
-     * @param  list<array{question: string}>  $turns
-     * @return list<AskOffer>
-     */
-    public function starters(array $turns = []): array
-    {
-        return $this->tidy($this->starterOffers(), $turns);
-    }
-
-    /**
-     * Lines to rank by when a ranking named none.
+     * Lines to rank by when a ranking named none. The Clarify reply lists them itself, so they carry no closing
+     * question; "income" or "the second one" picks one.
      *
      * @return list<AskOffer>
      */
@@ -120,21 +114,6 @@ final class AskOffers
             new AskOffer('Rank by Expenses', "Rank all towns by Expenses in FY{$year}"),
             new AskOffer('Rank by Net Income', "Rank all towns by Net Income in FY{$year}"),
         ];
-    }
-
-    /**
-     * @param  list<array{question: string}>  $turns
-     * @return list<AskOffer>
-     */
-    public function forTown(int $townId, array $turns = []): array
-    {
-        $town = $this->townName($townId);
-        $year = $this->financeYears->publishedLastYear();
-
-        return $this->tidy([
-            new AskOffer('Latest Finances', "How is {$town} doing in FY{$year}?"),
-            new AskOffer('Full History', "Show {$town} Income, Expenses and Net Income over all years"),
-        ], $turns);
     }
 
     /**
@@ -167,8 +146,9 @@ final class AskOffers
             return null;
         }
 
-        if (isset($offered[1]) && preg_match('/ (second|2nd|pangalawa|other|last) /', $text) === 1) {
-            return $offered[1];
+        // "The second one" when only one was offered names nothing Kita offered.
+        if (preg_match('/ (second|2nd|pangalawa|other|last) /', $text) === 1) {
+            return $offered[1] ?? null;
         }
 
         foreach ($offered as $offer) {
@@ -197,36 +177,23 @@ final class AskOffers
         return array_diff($rest, self::NO_FILLER) === [];
     }
 
-    /**
-     * The offers as the model reads them, so its closing question offers only what a tap or a "yes" can do.
-     *
-     * @param  list<AskOffer>  $offers
-     */
-    public function prompt(array $offers): string
-    {
-        if ($offers === []) {
-            return '';
-        }
-
-        $items = array_map(fn (AskOffer $offer, int $index): string => ($index + 1).") {$offer->label}: {$offer->question}", $offers, array_keys($offers));
-
-        return 'OFFERS: '.implode(' ', $items);
-    }
-
     public function townName(int $id): string
     {
         return $this->townLabel($id);
     }
 
-    /** @return list<AskOffer> */
-    private function starterOffers(): array
+    private function asTable(): AskOffer
     {
-        return [
-            new AskOffer('Tuguegarao City Finances', 'How is Tuguegarao City doing?'),
-            new AskOffer('Top Earning Town', 'Which town has the highest income?'),
-            new AskOffer('Business to Start', 'What business should I start in Tuguegarao?'),
-            new AskOffer('Business Trends', 'How are businesses trending?'),
-        ];
+        return new AskOffer('Show as a Table', 'Show it as a table', 'Want it as a table?');
+    }
+
+    private function explainGaps(AskFigureQuestion $figures): AskOffer
+    {
+        return new AskOffer(
+            'Explain the Gaps',
+            'Explain the gap between the highest and lowest '.$this->line($figures->lineCodes[0])." in FY{$figures->toYear}",
+            'Want me to explain the gap between the highest and lowest?',
+        );
     }
 
     /**
@@ -240,18 +207,16 @@ final class AskOffers
 
         if ($tables !== []) {
             return [
-                new AskOffer('Explain the Gaps', "Explain the gap between the highest and lowest {$line} in FY{$figures->toYear}"),
-                $leader === null ? null : new AskOffer("{$leader} History", "Show {$leader} {$line} over all years"),
+                $this->explainGaps($figures),
+                $leader === null ? null : new AskOffer("{$leader} History", "How has {$leader} {$line} moved over all years?", "Want to see {$leader}'s {$line} over every year?"),
             ];
         }
 
         return [
-            new AskOffer('Full Ranking', "Rank all towns by {$line} in FY{$figures->toYear}"),
-            $figures->filter === 'deficit'
-                ? new AskOffer('Highest Instead', "Which town had the highest {$line} in FY{$figures->toYear}?")
-                : ($figures->sortDirection === 'asc'
-                    ? new AskOffer('Highest Instead', "Which town had the highest {$line} in FY{$figures->toYear}?")
-                    : new AskOffer('Lowest Instead', "Which town had the lowest {$line} in FY{$figures->toYear}?")),
+            new AskOffer('Full Ranking', "Rank all towns by {$line} in FY{$figures->toYear}", 'Want the full ranking of all towns?'),
+            $figures->filter === 'deficit' || $figures->sortDirection === 'asc'
+                ? new AskOffer('Highest Instead', "Which town had the highest {$line} in FY{$figures->toYear}?", 'Want to see the highest instead?')
+                : new AskOffer('Lowest Instead', "Which town had the lowest {$line} in FY{$figures->toYear}?", 'Want to see the lowest instead?'),
         ];
     }
 
@@ -265,17 +230,22 @@ final class AskOffers
         $lines = $this->lines($figures->lineCodes);
         $first = $this->line($figures->lineCodes[0]);
 
+        $ranks = new AskOffer('How It Ranks', "Rank all towns by {$first} in FY{$figures->toYear}", "Want to see how {$town} ranks among the towns in FY{$figures->toYear}?");
+
         if ($figures->allYears || $figures->fromYear !== $figures->toYear) {
             return [
-                $tables === [] ? new AskOffer('Show as a Table', 'Show it as a table') : null,
-                new AskOffer('Explain the Trend', "Explain the trend of {$town} {$first} over all years"),
-                new AskOffer('How It Ranks', "Rank all towns by {$first} in FY{$figures->toYear}"),
+                $tables === [] ? $this->asTable() : null,
+                new AskOffer('Explain the Trend', "Explain the trend of {$town} {$first} over all years", 'Want me to explain the trend?'),
+                $ranks,
             ];
         }
 
+        $firstYear = $this->financeYears->publishedFirstYear();
+        $lastYear = $this->financeYears->publishedLastYear();
+
         return [
-            new AskOffer('Full History', "Show {$town} {$lines} over all years"),
-            new AskOffer('How It Ranks', "Rank all towns by {$first} in FY{$figures->toYear}"),
+            new AskOffer('Full History', "How have {$town} {$lines} moved over all years?", "Want to see {$town}'s full history from FY{$firstYear} to FY{$lastYear}?"),
+            $ranks,
         ];
     }
 

@@ -10,6 +10,7 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | :- | :- | :- |
 | [COA Parser Hardening, Proven Confidence, Upload Admission and Remove Upload](active/26-12-17-coa-parser-handoff.md) | In review | Parser 1.9.0 built and verified, uncommitted: year-order proof and neighbour parity for uploads, proven-figure confidence, File Not Accepted, Remove Upload, Source Checks flags, parallel extract; [handoff](../engineering/coa-parser-handoff.md) |
 | [COA Parser Restructure, Findings, Print, Public API and Laravel Cloud](active/26-12-03-coa-restructure-findings-api-cloud.md) | In progress | Laravel Cloud guide (D50) done; Python restructure with one `cli.py`, blank-cell and new checks, Difference column and Print dialog, public API (D51), parser on Cloud |
+| [Calmer Finance Tables and Paged Businesses](active/26-12-07-calmer-finance-and-business-pages.md) | In progress | Finance opens on 5Y, All only in Charts, Capitol Businesses ten rows a page |
 | [Ask Kita Question Box](active/26-12-06-ask-kita.md) | In progress | Public question box with verified figures, Groq answers, feedback log, voice and Talk With Kita done; browser checks open |
 | [Capitol Dashboard and Right Panel Refresh](active/26-11-10-capitol-dashboard-right-panels.md) | In verification | Dashboard tiles, rank movement, shared filters, review pagination and themed scrollbars |
 | [Live Finance Parsing](active/26-11-08-live-finance-parsing.md) | In progress | Faster shared Python readers, blur overlay live upload task, durable progress and failed-upload retry |
@@ -19,6 +20,8 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | [Business Registry Records](active/26-10-28-business-registry-records.md) | In progress | Staff prepare and Admins review, record profile, form with map pin and documents, BIR and permit badges, public directory, presentation trend seeder |
 
 ## Archive
+
+[Finance Pattern Research](archive/26-12-12-finance-research.md) completed "26-12-12". The [report](../research/finance/README.md) includes source comparisons and an R pilot proposal. Implementation remains proposed.
 
 [Repository Cleanup](archive/26-12-12-repository-cleanup.md) was completed on "26-12-12". It covers the `app/` audit, Report Differences controller names, current guidance, the asset index and the advisory COA parser assessment. The 68 targeted tests passed on PostGIS.
 
