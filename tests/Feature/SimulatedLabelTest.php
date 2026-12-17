@@ -2,8 +2,6 @@
 
 use Inertia\Testing\AssertableInertia as Assert;
 
-// P13. The shared layouts show the label from this one prop, driven by config.
-
 test('every page is told the data is simulated', function () {
     config(['cagayan.simulated' => true]);
 

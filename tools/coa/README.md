@@ -1,6 +1,6 @@
 # Finance Parser
 
-The parser reads COA Executive Summary PDFs into figures and findings (version 1.9.0). It reads nothing else: workbook reading was retired on "26-11-14" (D49), and the original workbooks stay downloadable. The retired reader is described in the [workbook handoff](../../docs/engineering/coa-workbook-handoff.md).
+The parser reads COA Executive Summary PDFs into figures and findings (version 1.9.0). It reads nothing else: workbook reading was retired on "26-11-14" (D49), and the original workbooks stay downloadable. The retired reader is described in the [workbook cleanup record](../../docs/plan/archive/26-11-13-coa-workbook-cleanup-handoff.md#folded-handoff-record).
 
 Python reads official COA files. Laravel decides what may be stored. Parsing never verifies or publishes a figure.
 

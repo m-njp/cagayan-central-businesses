@@ -1,7 +1,5 @@
 <?php
 
-// Only login and logout are kept from the starter kit (decisions.md, O8).
-
 test('removed starter kit pages are not available', function (string $uri) {
     $this->get($uri)->assertNotFound();
 })->with([

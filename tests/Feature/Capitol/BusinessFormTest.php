@@ -15,7 +15,6 @@ beforeEach(function () {
     Storage::fake('local');
     $this->town = Municipality::factory()->create();
     $this->barangay = Barangay::factory()->for($this->town)->create();
-    // A small square around central Tuguegarao.
     DB::update("update barangays set boundary = ST_Multi(ST_GeomFromText('POLYGON((121.72 17.61, 121.73 17.61, 121.73 17.62, 121.72 17.62, 121.72 17.61))', 4326)) where id = ?", [$this->barangay->id]);
     $this->type = BusinessType::factory()->create(['code' => 'coffee-shop']);
     $this->staff = User::factory()->create(['role' => UserRole::Staff]);

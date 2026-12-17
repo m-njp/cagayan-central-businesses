@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\File;
 
 const TEST_TOWN_CSV = 'storage/framework/testing/town-facts.csv';
 
-/**
- * @param  list<string>  $rows
- */
 function writeTownCsv(array $rows): void
 {
     File::ensureDirectoryExists(dirname(base_path(TEST_TOWN_CSV)));

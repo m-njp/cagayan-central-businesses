@@ -25,7 +25,6 @@ function staffFor(Municipality ...$towns): User
     return $user;
 }
 
-/** One changed cell of the report grid; cell fields go into the change, the rest are shared by the save. */
 function manualEntry(array $overrides = []): array
 {
     $change = ['line_code' => 'performance.revenue', 'fiscal_year' => 2024, 'basis' => 'actual', 'value' => '196960688.40', 'base' => '196960688.39'];
@@ -37,7 +36,6 @@ function manualEntry(array $overrides = []): array
             $shared[$key] = $value;
         }
     }
-    // Another cell than the seeded pending revenue figure starts empty.
     if (! array_key_exists('base', $overrides) && [$change['line_code'], $change['fiscal_year']] !== ['performance.revenue', 2024]) {
         $change['base'] = null;
     }
@@ -45,7 +43,6 @@ function manualEntry(array $overrides = []): array
     return [...$shared, 'changes' => [$change]];
 }
 
-/** Cell fields are validated per change. */
 function entryField(string $field): string
 {
     return in_array($field, ['line_code', 'fiscal_year', 'basis', 'value'], true) ? "changes.0.{$field}" : $field;

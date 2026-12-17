@@ -387,7 +387,7 @@ Approved "26-11-13" by the owner, explicitly selecting **2014–2025 workbooks f
 - The [ingestion plan](../plan/archive/26-11-13-workbook-ingestion-all-governments.md) records exact promotion/import counts, duplicate-source choices, immutable-source checks and review access. The [four expense reconciliations](../plan/archive/26-11-13-historical-expense-differences.md) are explanatory evidence, not automatic numeric corrections.
 
 
-D46 clarification, "26-11-13": the owner subsequently required only Tuguegarao's nine extracted fields, not all catalog fields. The 208 newly imported, still-Pending Other Shares from National Taxes observations were removed; final new Pending intake is 2,177 observations. Existing figures, sign-offs and published statistics remain unchanged. Budget and Actual Amounts stays withdrawn, while a Pending/gray status alone does not exclude a supported field. [Current scope, UI evidence and integration limits](coa-workbook-handoff.md).
+D46 clarification, "26-11-13": the owner subsequently required only Tuguegarao's nine extracted fields, not all catalog fields. The 208 newly imported, still-Pending Other Shares from National Taxes observations were removed; final new Pending intake is 2,177 observations. Existing figures, sign-offs and published statistics remain unchanged. Budget and Actual Amounts stays withdrawn, while a Pending/gray status alone does not exclude a supported field. [Cleanup record](../plan/archive/26-11-13-coa-workbook-cleanup-handoff.md).
 
 
 ## D47. Executive Summary Lines for All Governments, N/A and the Finances Guide

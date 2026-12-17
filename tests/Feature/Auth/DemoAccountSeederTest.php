@@ -5,8 +5,6 @@ use App\Models\User;
 use Database\Seeders\DemoAccountSeeder;
 use Illuminate\Support\Facades\Hash;
 
-// Demo accounts come from .env through config. No credential is written in code.
-
 beforeEach(function () {
     config(['cagayan.demo_accounts' => [
         'super_admin' => ['name' => 'Demo Super', 'email' => 'super@demo.test', 'password' => 'super-secret'],

@@ -153,7 +153,7 @@ If a product rule, metric, or privacy rule looks wrong, or two docs disagree, st
 
 ## Skills
 
-Use the versioned project skills under [`.claude/skills`](.claude/skills). For a project-owned skill, read its tracked `SKILL.md` even when a local `.agents/skills` copy is discovered. Laravel Boost owns the six framework skills listed in [boost.json](boost.json) and the tagged guidance in [CLAUDE.md](CLAUDE.md). For framework work, consult the matching skill and installed-version docs. Repository rules take precedence over framework defaults.
+Use the versioned project skills under [`.claude/skills`](.claude/skills). Laravel Boost owns the six framework skills listed in [boost.json](boost.json) and the tagged guidance in [CLAUDE.md](CLAUDE.md). For framework work, consult the matching skill and installed-version docs. Repository rules take precedence over framework defaults.
 
 Start each task from one:
 

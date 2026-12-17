@@ -7,7 +7,6 @@ use App\Models\Business;
 use App\Models\BusinessYear;
 use App\Models\Municipality;
 
-// Admin-class values that must never reach the public API (P8).
 const API_OWNER = 'Sentinel Api Owner';
 const API_OWNER_PHONE = '09990002222';
 const API_TIN = '123-456-789-000';

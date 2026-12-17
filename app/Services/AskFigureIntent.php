@@ -12,9 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Reads structured hints from an Ask Kita question (towns, finance lines, Business Categories, years, format cues,
- * analytical modifiers). Used for fast-path checks, tool argument validation, and the deterministic 1-call fallback
- * when tool calling is off or rejected by the provider.
+ * Reads an Ask Kita question by its words, with no model call: the towns, finance lines, Business Categories, years,
+ * format cues and analytical modifiers it names, and the figures it asks for.
  */
 final class AskFigureIntent
 {
@@ -161,16 +160,6 @@ final class AskFigureIntent
         return $this->build($reading->townIds, $lines, $years, $ranking, null, $sortBy, $sortDirection, $filter, $reading->allYears);
     }
 
-    public function read(string $question): ?AskFigureQuestion
-    {
-        return $this->figures($this->reading($question));
-    }
-
-    public function follow(string $question, AskFigureQuestion $previous): ?AskFigureQuestion
-    {
-        return $this->figures($this->reading($question, $previous), $previous);
-    }
-
     /**
      * Whether a question leans on the previous turn. Standalone brand/definition questions ("What is Kita?",
      * "Why is it called Kita?") do not inherit previous figures.
@@ -206,7 +195,7 @@ final class AskFigureIntent
         ];
     }
 
-    public function formatOnly(string $question): bool
+    private function formatOnly(string $question): bool
     {
         $text = ' '.$this->normalize($question).' ';
         $format = $this->format($question);
@@ -235,7 +224,7 @@ final class AskFigureIntent
     }
 
     /** @return array<int, string> */
-    public function townNames(string $question): array
+    private function townNames(string $question): array
     {
         $text = ' '.$this->normalize($question).' ';
         $names = [];
@@ -251,86 +240,6 @@ final class AskFigureIntent
         }
 
         return $names;
-    }
-
-    /**
-     * Resolve explicit municipality name strings (e.g. from LLM tool arguments) to valid municipality IDs.
-     *
-     * @param  list<string>  $names
-     * @return list<int>
-     */
-    public function resolveTownIds(array $names): array
-    {
-        $ids = [];
-
-        foreach ($names as $raw) {
-            foreach (array_keys($this->townNames($raw)) as $id) {
-                $ids[] = $id;
-            }
-        }
-
-        return array_values(array_unique($ids));
-    }
-
-    /**
-     * Resolve explicit Business Category name strings (or codes) to valid category IDs.
-     *
-     * @param  list<string>  $names
-     * @return list<int>
-     */
-    public function resolveCategoryIds(array $names): array
-    {
-        $all = once(fn (): array => DB::table('business_categories')->get(['id', 'code', 'name'])->all());
-        $ids = [];
-
-        foreach ($names as $raw) {
-            $needle = $this->normalize($raw);
-
-            if ($needle === '') {
-                continue;
-            }
-
-            foreach ($all as $category) {
-                $normName = $this->normalize((string) $category->name);
-                $normCode = $this->normalize((string) $category->code);
-
-                if ($needle === $normName || $needle === $normCode || str_contains($normName, $needle) || str_contains($needle, $normName)) {
-                    $ids[] = (int) $category->id;
-                }
-            }
-        }
-
-        return array_values(array_unique($ids));
-    }
-
-    /**
-     * Validate and resolve finance line codes or labels from tool arguments against displayed finance_lines.
-     *
-     * @param  list<string>  $inputs
-     * @return list<string>
-     */
-    public function resolveLineCodes(array $inputs): array
-    {
-        $valid = once(fn (): array => DB::table('finance_lines')->where('displayed', true)->pluck('label', 'code')->all());
-        $codes = [];
-
-        foreach ($inputs as $raw) {
-            $trimmed = trim($raw);
-
-            if (isset($valid[$trimmed])) {
-                $codes[] = $trimmed;
-
-                continue;
-            }
-
-            foreach ($this->lines(' '.$this->normalize($trimmed).' ') as $matched) {
-                if (isset($valid[$matched])) {
-                    $codes[] = $matched;
-                }
-            }
-        }
-
-        return array_values(array_unique($codes));
     }
 
     /**

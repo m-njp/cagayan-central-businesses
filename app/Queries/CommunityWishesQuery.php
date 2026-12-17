@@ -16,8 +16,8 @@ final class CommunityWishesQuery
     {
         $scope = DB::table('wishes as w')->join('municipalities as m', 'm.id', '=', 'w.municipality_id')
             ->leftJoin('business_types as b', 'b.id', '=', 'w.business_type_id')
-            ->when($town, fn ($q) => $q->where('m.psgc_code', $town))
-            ->when($category, fn ($q) => $q->where('b.code', $category));
+            ->when($town, fn ($query) => $query->where('m.psgc_code', $town))
+            ->when($category, fn ($query) => $query->where('b.code', $category));
 
         $results = (clone $scope)
             ->selectRaw("m.name as town, COALESCE(b.name, 'Unspecified Type') as category, COUNT(*) as count")
@@ -31,10 +31,10 @@ final class CommunityWishesQuery
 
         return [
             'table' => new WorkspaceTable(
-                array_values(array_map(fn ($r) => ['town' => (string) $r->town, 'category' => (string) $r->category, 'count' => (int) $r->count], $results->items())),
+                array_values(array_map(fn ($row) => ['town' => (string) $row->town, 'category' => (string) $row->category, 'count' => (int) $row->count], $results->items())),
                 Pagination::from($results),
-                array_values($towns->map(fn ($m) => new SelectOption($m->psgc_code, $m->name))->all()),
-                array_values(BusinessType::query()->orderBy('name')->get(['code', 'name'])->map(fn ($b) => new SelectOption($b->code, $b->name))->all()),
+                array_values($towns->map(fn ($municipality) => new SelectOption($municipality->psgc_code, $municipality->name))->all()),
+                array_values(BusinessType::query()->orderBy('name')->get(['code', 'name'])->map(fn ($type) => new SelectOption($type->code, $type->name))->all()),
                 ['town' => $town, 'category' => $category],
             ),
             'summary' => [

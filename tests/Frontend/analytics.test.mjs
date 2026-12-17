@@ -282,7 +282,6 @@ await test('formatting retains notes and groups deduplicated citations by report
         }),
         '13 of 29 towns. Change over 12 reporting both years. Restated in the 2025 report',
     );
-    // The reason belongs to the N/A cell's tooltip, not the row note.
     assert.equal(
         observationNote(
             point(null, { state: 'unavailable', reason: 'not_collected' }),
@@ -337,7 +336,6 @@ await test('formatting retains notes and groups deduplicated citations by report
         }),
         none: source({ kind: null, url: null }),
     };
-    // One link per distinct citation, however many figures share it; a workbook links once per report; an entered figure has none.
     assert.deepEqual(
         citationReports(sources, [
             'a',

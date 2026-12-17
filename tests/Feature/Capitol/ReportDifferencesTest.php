@@ -15,7 +15,6 @@ beforeEach(function () {
     $this->evidenceRoot = storage_path('framework/testing/report-differences-'.Str::uuid());
     File::ensureDirectoryExists($this->evidenceRoot.'/issues');
     $this->app->instance(FinanceReportIssues::class, new FinanceReportIssues($this->evidenceRoot));
-    // One real registered report, so its stored PDF link resolves as it does in production.
     $source = collect(array_map('str_getcsv', file(base_path('data/towns/executive-summaries/sources.csv'), FILE_IGNORE_NEW_LINES)))
         ->first(fn (array $row) => $row[0] === '2017' && $row[2] === 'Lasam');
     $this->town = Municipality::factory()->create(['psgc_code' => $source[1], 'name' => 'Lasam']);
@@ -56,7 +55,6 @@ it('counts Executive Summary findings by family and leaves uncollected reports u
             ->where('differences.years', [2017])
             ->where('differences.rows.0.town', 'Abulug')
             ->where('differences.rows.0.cells.2017', null)
-            // Errors and warnings count; an informational note counts only when it is between reports. Retired workbook rows stay out (D49).
             ->where('differences.rows.1.cells.2017', ['report' => 1, 'between' => 1, 'reading' => 1, 'pending' => 1, 'verified' => 0]));
 });
 
@@ -75,7 +73,6 @@ it('loads one report\'s findings only when it is opened, with stored PDF page li
                 ->has('detail.items', 3)
                 ->where('detail.items.0.kind', 'identity_text_conflict')
                 ->where('detail.items.0.sourceUrl', fn (string $link) => str_ends_with($link, '#page=1'))
-                // Issue files written before parser 1.8.0 have no difference column.
                 ->where('detail.items.0.difference', null)
                 ->where('detail.items.1.family', 'between_reports')
                 ->where('detail.items.2.line', FinanceLine::query()->where('code', 'performance.revenue')->value('label'))));

@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** What a message to Ask Kita does (26-12-06): asks something, asks for the last answer in another form, or greets. */
+/** What a message to Ask Kita does: asks something, asks for the last answer in another form, or greets. */
 enum AskAct: string
 {
     case Question = 'question';

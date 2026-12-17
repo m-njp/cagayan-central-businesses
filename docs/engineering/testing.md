@@ -43,11 +43,11 @@ composer data:finances:test -- tests/test_upload.py -n 0
 
 ### Expensive Coverage and Timing Reports
 
-Keep full committed-data imports and full-seeder tests. Select their named cases only when the changed behavior needs them; do not delete or weaken them to improve timings. A whole `FinanceImportTest` file includes the committed-data import. On "26-11-14", that one case took 396.652 seconds in a parallel profiling run; two full-seeder cases added 519.564 summed seconds. See the [measured report](executive-summary-verification.md).
+Keep full committed-data imports and full-seeder tests. Select their named cases only when the changed behavior needs them; do not delete or weaken them to improve timings. A whole `FinanceImportTest` file includes the committed-data import. On "26-11-14", that one case took 396.652 seconds in a parallel profiling run; two full-seeder cases added 519.564 summed seconds. See the [measured report](../plan/archive/26-11-14-executive-summary-only.md#import-optimization-follow-up).
 
 Report the command, selected scope, result, wall time and whether it is a new run or carried-forward evidence. For a failed full run followed by a targeted pass, state both. Never infer serial performance from summed parallel test durations or claim an agent speed saving without a comparable timing record.
 
-Smoke-test profiling hooks on one small case and inspect the emitted data before starting an expensive benchmark. Laravel query events omit direct PDO batches and transaction-control statements; label that limit and time the affected phase separately. Read actual database constraints before adding a defensive fixture or branch. The "26-11-14" importer follow-up retained all three full-data tests and improved their matched two-worker run from 456.851s to 379.458s; see [the measured optimization](executive-summary-verification.md#import-lookup-optimization).
+Smoke-test profiling hooks on one small case and inspect the emitted data before starting an expensive benchmark. Laravel query events omit direct PDO batches and transaction-control statements; label that limit and time the affected phase separately. Read actual database constraints before adding a defensive fixture or branch. The "26-11-14" importer follow-up retained all three full-data tests and improved their matched two-worker run from 456.851s to 379.458s; see [the measured optimization](../plan/archive/26-11-14-executive-summary-only.md#import-optimization-follow-up).
 
 Pest 4 on PostgreSQL with PostGIS. Run one file with `php artisan test --compact tests/Feature/PostgisTest.php`, one test with `--filter="hides sales"`, everything with `php artisan test --compact`.
 
@@ -92,7 +92,7 @@ Style: Pest functions (`it()`, `test()`, `expect()`). Create new files with `php
 
 ## Speed
 
-Aim for focused working checks under a minute. Full integration currently takes several minutes because it includes committed-data imports and full-seeder coverage; see the [measured report](executive-summary-verification.md). Keep that coverage and select it at the appropriate checkpoint.
+Aim for focused working checks under a minute. Full integration currently takes several minutes because it includes committed-data imports and full-seeder coverage; see the [measured report](../plan/archive/26-11-14-executive-summary-only.md#import-optimization-follow-up). Keep that coverage and select it at the appropriate checkpoint.
 
 - **Unit tests for pure logic.** The privacy guard, band selection, and enum helpers need no database and run in milliseconds. Put them in `tests/Unit/` and do not boot the database there.
 - **Transactions, not migrations.** `RefreshDatabase` migrates once, then wraps each test in a transaction that rolls back.

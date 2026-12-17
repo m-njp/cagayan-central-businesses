@@ -47,7 +47,7 @@ The live Admin Government Finances queue, historical report years, Tuguegarao re
 
 Full `composer ci:check` passed: 481 Laravel tests, 3,519 assertions, frontend checks, Pint and PHPStan. The initial configuration line-ending failure was corrected, then full CI passed. Final dataset/path changes passed the focused import regression (1 test, 11 assertions). Composer validation, source/hash checks, canonical Executive Summary preservation and documentation checks passed. Parser Python modules were unchanged during ingestion; their 802-test suite had passed in the preceding historical hardening work.
 
-Closed operational evidence now lives in `storage/app/source-review/coa/archives/26-11-13-ingestion-and-cleanup-evidence.zip`; readable summaries and indexes are in `storage/app/source-review/coa/summaries/`. See the [developer/AI handoff](../../engineering/coa-workbook-handoff.md) and [completed cleanup record](26-11-13-coa-workbook-cleanup-handoff.md). The generic reader still supports the broader catalog; a maintained current-inventory, nine-line promotion gate remains explicitly deferred rather than falsely claimed implemented.
+Closed operational evidence now lives in `storage/app/source-review/coa/archives/26-11-13-ingestion-and-cleanup-evidence.zip`; readable summaries and indexes are in `storage/app/source-review/coa/summaries/`. See the [completed cleanup record](26-11-13-coa-workbook-cleanup-handoff.md). The generic reader still supports the broader catalog; a maintained current-inventory, nine-line promotion gate remains explicitly deferred rather than falsely claimed implemented.
 
 
 ## Owner Clarification and Cleanup Follow-Up

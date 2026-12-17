@@ -7,9 +7,6 @@ use App\Models\Municipality;
 use App\Models\TownFact;
 use App\Queries\TownAtlasQuery;
 
-/**
- * @param  list<array{TownMeasure, int, int}>  $facts
- */
 function townWith(string $name, array $facts): Municipality
 {
     $town = Municipality::factory()->create(['name' => $name]);

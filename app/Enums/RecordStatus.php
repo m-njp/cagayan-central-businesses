@@ -9,14 +9,4 @@ enum RecordStatus: string
     case Submitted = 'submitted';
     case Returned = 'returned';
     case Approved = 'approved';
-
-    public function label(): string
-    {
-        return match ($this) {
-            self::Draft => 'Draft',
-            self::Submitted => 'Pending',
-            self::Returned => 'Returned',
-            self::Approved => 'Verified',
-        };
-    }
 }

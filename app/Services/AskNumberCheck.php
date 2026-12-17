@@ -94,8 +94,8 @@ final class AskNumberCheck
         }
 
         $target = abs($number['value']);
-        $of = fn (array $list, bool $percent): array => array_values(array_filter($list, fn (array $operand): bool => $operand['percent'] === $percent));
-        [$percents, $amounts] = [$of($operands, true), $of($operands, false)];
+        $byPercent = fn (array $list, bool $percent): array => array_values(array_filter($list, fn (array $operand): bool => $operand['percent'] === $percent));
+        [$percents, $amounts] = [$byPercent($operands, true), $byPercent($operands, false)];
 
         if ($this->any($number['percent'] ? $percents : $amounts, fn (array $operand): bool => abs(abs($operand['value']) - $target) <= $number['tolerance'])) {
             return true;
@@ -104,15 +104,15 @@ final class AskNumberCheck
         $ratio = fn (float $a, float $b): ?float => abs($b) < 1e-9 ? null : $a / $b;
         $operations = $number['percent']
             ? [
-                [$of($anchors, true), $percents, [fn (float $a, float $b): float => $a - $b]],
-                [$of($anchors, false), $amounts, [
+                [$byPercent($anchors, true), $percents, [fn (float $a, float $b): float => $a - $b]],
+                [$byPercent($anchors, false), $amounts, [
                     fn (float $a, float $b): ?float => $ratio(($a - $b) * 100, abs($b)),
                     fn (float $a, float $b): ?float => $ratio(($b - $a) * 100, abs($a)),
                     fn (float $a, float $b): ?float => $ratio($a * 100, $b),
                     fn (float $a, float $b): ?float => $ratio($b * 100, $a),
                 ]],
             ]
-            : [[$of($anchors, false), $amounts, [
+            : [[$byPercent($anchors, false), $amounts, [
                 fn (float $a, float $b): float => $a - $b,
                 fn (float $a, float $b): float => $a + $b,
                 fn (float $a, float $b): float => ($a + $b) / 2,
@@ -121,16 +121,16 @@ final class AskNumberCheck
             ]]];
 
         foreach ($operations as [$firsts, $seconds, $functions]) {
-            foreach ($firsts as $a) {
-                foreach ($seconds as $b) {
-                    if ($a['value'] !== $b['value'] && $this->any($functions, fn (callable $function): bool => $this->reaches($function, $a, $b, $number))) {
+            foreach ($firsts as $first) {
+                foreach ($seconds as $second) {
+                    if ($first['value'] !== $second['value'] && $this->any($functions, fn (callable $function): bool => $this->reaches($function, $first, $second, $number))) {
                         return true;
                     }
                 }
             }
         }
 
-        // Check true multi-year ordered series sums & averages from SQL facts first (fixes interleaved rank/delta bug).
+        // Sums and averages of an ordered multi-year series are checked against the SQL facts first.
         if (! $number['percent'] && $facts !== null) {
             foreach ($facts->series as $sequence) {
                 $len = count($sequence);
@@ -150,7 +150,7 @@ final class AskNumberCheck
             }
         }
 
-        // Fallback contiguous run check when structured facts are not supplied (e.g. unit tests with raw text).
+        // Without structured facts, any contiguous run of the given amounts may make the sum or average.
         $count = count($amounts);
 
         for ($start = 0; ! $number['percent'] && $start < $count; $start++) {
@@ -172,17 +172,17 @@ final class AskNumberCheck
 
     /**
      * @param  callable(float, float): ?float  $function
-     * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $a
-     * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $b
+     * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $first
+     * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $second
      * @param  array{text: string, value: float, tolerance: float, percent: bool, integer: bool}  $number
      */
-    private function reaches(callable $function, array $a, array $b, array $number): bool
+    private function reaches(callable $function, array $first, array $second, array $number): bool
     {
         $results = [];
 
-        foreach ([-1, 1] as $aSide) {
-            foreach ([-1, 1] as $bSide) {
-                $result = $function($a['value'] + $aSide * $a['tolerance'], $b['value'] + $bSide * $b['tolerance']);
+        foreach ([-1, 1] as $firstSide) {
+            foreach ([-1, 1] as $secondSide) {
+                $result = $function($first['value'] + $firstSide * $first['tolerance'], $second['value'] + $secondSide * $second['tolerance']);
 
                 if ($result === null) {
                     return false;

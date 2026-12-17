@@ -33,13 +33,11 @@ afterEach(function () {
     }
 });
 
-/** @return array<string, mixed> */
 function sourceEvidenceIssue(string $kind, string $line = '', string $severity = 'error'): array
 {
     return ['severity' => $severity, 'code' => $kind, 'line' => $line, 'message' => 'Inspect the source evidence.', 'location' => 'page 1'];
 }
 
-/** @param list<array<string, mixed>> $issues */
 function sourceEvidenceUpload(FinanceDocument $document, array $issues, int $minutesAgo = 0): FinanceUpload
 {
     return FinanceUpload::factory()->create([
@@ -49,7 +47,6 @@ function sourceEvidenceUpload(FinanceDocument $document, array $issues, int $min
     ]);
 }
 
-/** @param list<array<string, string>> $issues */
 function registeredSourceEvidence(array $issues): void
 {
     $root = test()->evidenceRoot;
@@ -202,7 +199,6 @@ it('fails closed when registered source diagnostics are missing or malformed', f
     $contents = File::get($path);
     $header = substr($contents, 0, strpos($contents, "\n") + 1);
     if ($problem === 'not a file') {
-        // Windows can keep a deleted file pending while another process holds it open.
         File::move($path, $this->evidenceRoot.'/previous-issues.csv');
         File::ensureDirectoryExists($path);
     } else {

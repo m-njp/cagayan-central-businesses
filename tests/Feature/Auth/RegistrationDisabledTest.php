@@ -6,8 +6,6 @@ use Laravel\Fortify\Features;
 
 uses(RefreshDatabase::class);
 
-// Public registration is off (decisions.md, D9). Admin accounts come from the seeder or an Artisan command.
-
 test('the registration feature is turned off', function () {
     expect(Features::enabled(Features::registration()))->toBeFalse()
         ->and(Route::has('register'))->toBeFalse()

@@ -2,9 +2,6 @@
 
 use Illuminate\Support\Facades\File;
 
-// D20. Built JavaScript is public, so the login path must never be compiled into it.
-// Runs after `npm run build` (the pre-push hook builds first). Skipped when there is no build.
-
 test('the built assets do not contain the login path', function () {
     $assets = public_path('build/assets');
 

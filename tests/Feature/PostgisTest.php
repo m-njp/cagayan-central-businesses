@@ -7,7 +7,6 @@ uses(RefreshDatabase::class);
 
 test('tests run against the PostGIS test database', function () {
     expect(DB::connection()->getDriverName())->toBe('pgsql')
-        // Parallel runs add a worker suffix to the database name.
         ->and(DB::connection()->getDatabaseName())->toStartWith('cagayan_business_test');
 
     $version = DB::scalar('SELECT PostGIS_Version()');
@@ -16,7 +15,6 @@ test('tests run against the PostGIS test database', function () {
 });
 
 test('a point is found inside a polygon that contains it', function () {
-    // A small square around Tuguegarao City centre, in longitude and latitude (SRID 4326).
     $square = 'POLYGON((121.72 17.60, 121.75 17.60, 121.75 17.63, 121.72 17.63, 121.72 17.60))';
 
     $inside = DB::scalar(

@@ -12,7 +12,6 @@ beforeEach(function () {
     $this->evidenceRoot = storage_path('framework/testing/report-differences-printout-'.Str::uuid());
     File::ensureDirectoryExists($this->evidenceRoot.'/issues');
     $this->app->instance(FinanceReportIssues::class, new FinanceReportIssues($this->evidenceRoot));
-    // One real registered report, so its stored PDF page resolves as it does in production.
     $source = collect(array_map('str_getcsv', file(base_path('data/towns/executive-summaries/sources.csv'), FILE_IGNORE_NEW_LINES)))
         ->first(fn (array $row) => $row[0] === '2017' && $row[2] === 'Lasam');
     $this->lasam = Municipality::factory()->create(['psgc_code' => $source[1], 'name' => 'Lasam']);
@@ -49,7 +48,6 @@ it('prints every municipality with a report for the year, in the chosen categori
             ->component('capitol/report-differences/printout/index')
             ->where('printout.year', 2017)
             ->where('printout.families', ['report'])
-            // Alcala has no 2017 report, so it is not printed; the rest are in name order.
             ->where('printout.towns.0.town', 'Abulug')
             ->where('printout.towns.1.town', 'Lasam')
             ->has('printout.towns', 2)
@@ -69,7 +67,6 @@ it('prints one municipality with both categories', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->has('printout.towns', 1)
             ->where('printout.towns.0.town', 'Lasam')
-            // Extraction Limits are never printed.
             ->where('printout.towns.0.items', fn ($items) => collect($items)->pluck('family')->all() === ['report', 'between_reports']));
 });
 

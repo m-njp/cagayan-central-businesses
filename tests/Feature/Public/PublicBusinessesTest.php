@@ -9,7 +9,6 @@ use App\Models\Municipality;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// Admin-class values that must never reach a public route (P8).
 const PUBLIC_OWNER = 'Sentinel Public Owner';
 const PUBLIC_OWNER_PHONE = '09990001111';
 const PUBLIC_TIN = '987-654-321-000';

@@ -21,13 +21,13 @@ use Illuminate\Support\Facades\DB;
  * Signs off parsed figures only when independent evidence agrees (D45, D47). Everything else stays Pending for a person.
  *
  * - Two reports: a year's own Executive Summary and the next one print the same amount, or amounts at most ₱1.00
- *   apart, for the same line, basis and definition (since 26-11-12, the ₱1.00 limit since 26-11-14). The later report
- *   prevails and the note records any difference; the extractor's restated finding keeps it visible to reviewers.
+ *   apart, for the same line, basis and definition. The later report prevails and the note records any difference;
+ *   the extractor's restated finding keeps it visible to reviewers.
  * - Newest year: a government's latest available Executive Summary has no later one to confirm it, so its figure for
  *   that year is shown.
  *
- * An automatic sign-off that a current finding now holds (the rules tightened on 26-11-14) is reopened to Pending with
- * its automatically superseded companion. A person's sign-off is never reopened here.
+ * An automatic sign-off that a current finding now holds is reopened to Pending with its automatically superseded
+ * companion. A person's sign-off is never reopened here.
  *
  * Neither rule applies when a blocking or error finding covers the figure, the same amount is recorded for another
  * government, or the figure changed more than three times from the year before.
@@ -37,7 +37,7 @@ final class CorroborateFinanceFigures
     /** Findings that hold automatic sign-off even as warnings: a person must confirm them first. */
     private const array HOLDING_KINDS = ['implausible_change', 'duplicate_across_governments'];
 
-    /** Two reports this close agree for sign-off (owner, 26-11-14); every difference is still flagged for review. */
+    /** Two reports this close agree for sign-off; every difference is still flagged for review. */
     private const string AGREEMENT_LIMIT = '1.00';
 
     public function __construct(

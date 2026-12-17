@@ -29,11 +29,6 @@ const SHA_2024 = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
 const SHA_WORKBOOK_2024 = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
-/**
- * Two Abulug reports: the 2024 report restates 2023 revenue as 400.00, the 2023 report had 390.00.
- *
- * @param  array{extracted?: list<string>, reviews?: list<string>}  $override
- */
 function writeFinanceFolder(array $override = []): void
 {
     test()->financeFolder = 'storage/framework/testing/finances-'.Str::uuid();
@@ -328,21 +323,18 @@ it('imports the committed COA data with every reviewed figure signed off and no 
 
     $tuguegarao = collect(app(TownAtlasQuery::class)->get()->towns)->firstWhere('code', '0201529000');
     $gattaran = Municipality::query()->where('psgc_code', '0201513000')->sole();
-    // Nothing is half reviewed: every pending figure is a parsed one with no reviewer.
     expect(FinanceFigure::query()->where('status', FinanceFigureStatus::Pending)
         ->where(fn ($pending) => $pending->whereNotNull('reviewed_by')->orWhereNotNull('reviewed_on')->orWhere('entry_method', '!=', FinanceEntryMethod::Parsed))
         ->count())->toBe(0)
         ->and(FinanceFigure::query()->where('status', FinanceFigureStatus::Verified)->distinct()->count('municipality_id'))->toBe(29)
         ->and(FinanceDocument::query()->where('kind', '!=', 'executive_summary')->exists())->toBeFalse()
         ->and(FinanceLine::query()->whereNotIn('source', ['executive_summary', 'derived'])->exists())->toBeFalse()
-        // Executive Summary lines beyond the totals load for every government (D47, 26-11-13).
         ->and(FinanceFigure::query()->where('line_code', 'position.assets')->distinct()->count('municipality_id'))->toBe(29)
         // Assets as printed in the 2025 Executive Summary, page 1 (metrics.md M35).
         ->and(FinanceFigure::query()->whereHas('municipality', fn ($town) => $town->where('psgc_code', '0201529000'))
             ->where(['status' => FinanceFigureStatus::Verified, 'fiscal_year' => 2025, 'line_code' => 'position.assets'])->value('value'))->toBe('5157038108.96')
         ->and($tuguegarao?->revenue?->value)->toBe('1679019473.60')
         ->and($tuguegarao?->expenditure?->value)->toBe('1403269517.37')
-        // The 2024 report heads its columns 2024 then 2023 but prints 2023 first; the parser reads printed order.
         ->and(FinanceFigure::query()->whereBelongsTo($gattaran)->where(['status' => FinanceFigureStatus::Verified, 'fiscal_year' => 2024, 'line_code' => 'performance.revenue'])->value('value'))->toBe('401727932.51');
 });
 

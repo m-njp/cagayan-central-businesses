@@ -15,7 +15,6 @@ beforeEach(function () {
     $this->route = route('capitol.finances.figures.store', ['town' => '0201529000', 'year' => 2025]);
 });
 
-/** A report grid save with one or more changed cells. */
 function gridSave(array $changes, array $shared = []): array
 {
     return ['submission' => (string) Str::uuid(), 'document_kind' => 'executive_summary', 'page' => 2, ...$shared, 'changes' => $changes];

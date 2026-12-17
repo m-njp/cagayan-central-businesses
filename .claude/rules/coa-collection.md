@@ -36,12 +36,11 @@ Verification corrections from "26-11-13":
 - Check that the existing PostGIS container is healthy before full repository CI. A stopped Docker engine can leave Pest waiting without progress. A sandbox-only unreadable PHPStan configuration is an environment restriction; retry the authorized check outside the sandbox instead of repeatedly running the same failing command.
 
 
-Owner corrections from "26-11-13" cleanup:
+Workbooks:
 
-- All 29 governments and 2014–2025 are authorized, but new intake uses only the nine observed Tuguegarao fields in [the handoff](../../docs/engineering/coa-workbook-handoff.md). The broader catalog is not permission to expand fields. Other Shares from National Taxes was removed from this batch; no new M23/check-only figures are authorized.
-- Distinguish a withdrawn measure (`displayed=0`, M23) from Pending, Superseded, missing coverage or a locked verified entry. Gray UI styling alone is not an exclusion rule. Tuguegarao's Revenue Sources and Business Taxes and Fees are enabled; Budget and Actual Amounts is disabled.
+- Workbook reading is retired (D49). Workbooks are collected, registered in `financial-statements/index.csv` and offered for download only; no figure is read from them. See the [workbook cleanup record](../../docs/plan/archive/26-11-13-coa-workbook-cleanup-handoff.md#folded-handoff-record).
+- Distinguish a withdrawn measure (`displayed=0`, M23) from Pending, Superseded, missing coverage or a locked verified entry. Gray UI styling alone is not an exclusion rule. Budget and Actual Amounts is disabled.
 - Use municipality folders for registered source copies; keep PSGC strings and hashes in metadata. Preserve collection originals and update database/CSV paths with checksum verification when organizing copies.
-- `financial-statements/index.csv` is the workbook register and the `intake` column of `finances/lines.csv` is the nine-field gate (26-11-13). Stage with `composer data:finances:workbooks`, check every changed value against its cell, then promote; never edit the gate to let a new field through without an owner decision.
 - Never trust a file's label. COA's files can keep another government's sheet (Enrile 2019 Annexes held Solana's statement). Keep the sheet-government check, the cross-government duplicate check, reconciliation and two-report agreement in place; never loosen them to raise coverage (26-11-14).
 - Remove disposable test fixtures after recording results. Archive closed baselines/final evidence with per-member checksums before deleting expanded copies. One-off inspection scripts belong in historical evidence, not active workflows; maintained commands remain in Composer/tools/coa.
 

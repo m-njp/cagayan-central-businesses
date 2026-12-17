@@ -151,7 +151,7 @@ An urgent production bug follows the same path, only faster: a `bug/` branch ins
 | :- | :- | :- |
 | `git commit` | Blocks commits on `main` and `staging`, secrets, build output, and debugging leftovers. Then, for the file types you changed: PHP format (Pint), PHPStan, front end format and lint, TypeScript. Docs-only commits skip the checks. | About 5 to 25 seconds |
 | Commit message | Strips AI attribution, checks the Conventional Commit format | Instant |
-| `git push` | Blocks pushes to `main` and `staging`. Builds the front end and runs `composer ci:check`, the same checks as CI, including all tests. Needs the database running. | Several minutes with the current full-data coverage; see [measured timings](../engineering/executive-summary-verification.md) |
+| `git push` | Blocks pushes to `main` and `staging`. Builds the front end and runs `composer ci:check`, the same checks as CI, including all tests. Needs the database running. | Several minutes with the current full-data coverage; see [measured timings](../plan/archive/26-11-14-executive-summary-only.md#import-optimization-follow-up) |
 | Pull request | GitHub runs CI on PostGIS, and checks the title format | A few minutes |
 
 If a hook fails, fix the cause: `composer lint` for PHP formatting, `npm run check:fix` for front end formatting and lint. Never skip a hook with `--no-verify`. AI agents are blocked from doing so.
