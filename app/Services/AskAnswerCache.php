@@ -24,7 +24,7 @@ final class AskAnswerCache
 {
     private const string VERSION_KEY = 'ask:version';
 
-    private const string RECIPE = '26-12-07-offers';
+    private const string RECIPE = '26-12-09-history-moved';
 
     public function forget(): void
     {
@@ -81,7 +81,7 @@ final class AskAnswerCache
                     note: $table['note'] ?? null,
                     ranked: (bool) ($table['ranked'] ?? false),
                 ), $cached['tables'] ?? [])),
-                offers: array_values(array_map(fn (array $offer): AskOffer => new AskOffer((string) $offer['label'], (string) $offer['question']), $cached['offers'] ?? [])),
+                offers: array_values(array_map(fn (array $offer): AskOffer => new AskOffer((string) $offer['label'], (string) $offer['question'], isset($offer['ask']) ? (string) $offer['ask'] : null), $cached['offers'] ?? [])),
                 links: array_values(array_map(fn (array $link): AskSource => new AskSource(...$link), $cached['links'] ?? [])),
             ),
             'figures' => is_array($cached['figures'] ?? null) ? $this->figureQuestion($cached['figures']) : null,

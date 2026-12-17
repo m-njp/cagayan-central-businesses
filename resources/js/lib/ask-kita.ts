@@ -50,9 +50,6 @@ export type AskTable = {
     ranked?: boolean;
 };
 
-// A next step Kita offers under its latest answer: the label drawn, the question a tap (or a "yes") asks.
-export type AskOffer = { label: string; question: string };
-
 export type AskAnswer = {
     status: AskStatus;
     text: string;
@@ -60,7 +57,6 @@ export type AskAnswer = {
     links?: AskSource[];
     voice: AskVoice | null;
     tables: AskTable[];
-    offers: AskOffer[];
     // The signed conversation the next question sends back; the browser cannot read it.
     thread: string | null;
 };
@@ -75,7 +71,6 @@ export type AskReply =
           links?: [];
           voice: null;
           tables?: [];
-          offers?: [];
           thread?: null;
       };
 
@@ -279,13 +274,6 @@ export function parseAnswer(body: string): AskAnswer | null {
                     ? { id: voice.id, parts: voice.parts }
                     : null,
             tables: Array.isArray(data.tables) ? data.tables : [],
-            offers: Array.isArray(data.offers)
-                ? data.offers.filter(
-                      (offer): offer is AskOffer =>
-                          typeof offer?.label === 'string' &&
-                          typeof offer?.question === 'string',
-                  )
-                : [],
             thread: typeof data.thread === 'string' ? data.thread : null,
         };
     } catch {

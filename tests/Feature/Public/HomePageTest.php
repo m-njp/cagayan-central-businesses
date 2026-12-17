@@ -79,7 +79,7 @@ test('the home page gives the sample wish cloud its aggregates and no raw submis
     $this->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('overview.wishes.source', 'Sample Data')
-            ->has('overview.wishes.items', 21)
-            ->where('overview.wishes.items.0', ['id' => 'types:pharmacy', 'label' => 'Pharmacy', 'count' => 18]))
+            ->has('overview.wishes.items', 32)
+            ->where('overview.wishes.items.0', ['id' => 'types:pharmacy', 'label' => 'Pharmacy', 'count' => 94]))
         ->assertDontSee('PRIVATE COMPANY SENTINEL')->assertDontSee('PRIVATE REASON SENTINEL');
 });

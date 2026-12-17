@@ -146,13 +146,13 @@ void test('only a well formed answer is read from the response', () => {
             links: [{ title: 'See Word Cloud on Home', url: '/#wish-cloud' }],
             voice: null,
             tables: [],
-            offers: [],
             thread: null,
         },
     );
+    // Offers stay in the sealed thread on the server (26-12-09); an older reply that still carries them keeps none.
     assert.deepEqual(
         parseAnswer(
-            '{"data":{"status":"clarify","text":"Rank by what?","sources":[],"offers":[{"label":"Highest Income","question":"Which town has the highest income?"},{"label":"Broken"},"Lowest Income"],"thread":"sealed"}}',
+            '{"data":{"status":"clarify","text":"Rank by what?","sources":[],"offers":[{"label":"Highest Income","question":"Which town has the highest income?"}],"thread":"sealed"}}',
         ),
         {
             status: 'clarify',
@@ -161,12 +161,6 @@ void test('only a well formed answer is read from the response', () => {
             links: [],
             voice: null,
             tables: [],
-            offers: [
-                {
-                    label: 'Highest Income',
-                    question: 'Which town has the highest income?',
-                },
-            ],
             thread: 'sealed',
         },
     );

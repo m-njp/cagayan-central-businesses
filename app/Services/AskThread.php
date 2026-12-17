@@ -12,8 +12,9 @@ use JsonException;
 
 /**
  * The conversation an answer remembers, sealed by the server: the last turns' questions, a digest of each answer,
- * what each asked for and the offers under it (so a later "yes" takes the right one). The browser keeps the token
- * and sends it back; it cannot read or tamper with it, and nothing is stored on the server (privacy-rules.md, P16).
+ * what each asked for and the offer behind its closing question (so a later "yes" takes the right one). The browser
+ * keeps the token and sends it back; it cannot read or tamper with it, and nothing is stored on the server
+ * (privacy-rules.md, P16).
  */
 final class AskThread
 {
@@ -42,7 +43,7 @@ final class AskThread
             'figures' => is_array($turn['figures'] ?? null) ? $this->figureQuestion($turn['figures']) : null,
             'business' => is_array($turn['business'] ?? null) ? $this->businessQuestion($turn['business']) : null,
             'offers' => array_values(array_map(
-                fn (array $offer): AskOffer => new AskOffer((string) $offer['label'], (string) $offer['question']),
+                fn (array $offer): AskOffer => new AskOffer((string) $offer['label'], (string) $offer['question'], isset($offer['ask']) ? (string) $offer['ask'] : null),
                 array_filter((array) ($turn['offers'] ?? []), is_array(...)),
             )),
         ], (array) ($payload['turns'] ?? [])));

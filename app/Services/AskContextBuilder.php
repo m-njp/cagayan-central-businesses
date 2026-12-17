@@ -19,7 +19,10 @@ final class AskContextBuilder
 {
     private const string SUM_LABEL = 'Sum of Reporting Towns';
 
-    public function __construct(private readonly PesoFormat $pesos) {}
+    public function __construct(
+        private readonly PesoFormat $pesos,
+        private readonly FinanceYears $financeYears,
+    ) {}
 
     /**
      * @param  list<array{title: string, text: string, page: ?string, source_url: ?string, topic?: string}>  $entries
@@ -43,6 +46,11 @@ final class AskContextBuilder
 
         if ($finance !== null) {
             $sections[] = $this->formatFinance($finance, $exact, $leaders);
+            $years = $this->yearsNote($finance);
+
+            if ($years !== null) {
+                $sections[] = $years;
+            }
 
             if ($finance->notAvailable !== []) {
                 $sections[] = 'NOT AVAILABLE: '.Str::limit(implode('; ', $finance->notAvailable), 350);
@@ -221,6 +229,26 @@ final class AskContextBuilder
      * Dense matrix encoding of verified COA rows: keeps all 29 towns and all 12 years in ~200-350 tokens instead of
      * verbose per-cell pipe tables (~1,400 tokens). Preserves province comparison for any town decline year.
      */
+    /**
+     * A question with no year loads only the latest year, so the model is told the other years exist; without this it
+     * read "CONTEXT holds FY2025" as "Kita has only FY2025" and wrote MISSING (owner report, 26-12-09).
+     */
+    private function yearsNote(AskFinanceContext $finance): ?string
+    {
+        $first = $this->financeYears->publishedFirstYear();
+        $last = $this->financeYears->publishedLastYear();
+        $from = $finance->question->fromYear;
+        $to = $finance->question->toYear;
+
+        if ($from <= $first && $to >= $last) {
+            return null;
+        }
+
+        $held = $from === $to ? "FY{$from}" : "FY{$from} to FY{$to}";
+
+        return "YEARS: CONTEXT holds {$held}. Kita has verified figures from FY{$first} to FY{$last}.";
+    }
+
     private function formatFinance(AskFinanceContext $finance, bool $exact, ?int $leaders): string
     {
         $lines = ['VERIFIED COA GOVERNMENT FIGURES'];

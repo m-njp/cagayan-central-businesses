@@ -57,6 +57,19 @@ final class AskFigureIntent
             && ($this->mentions($text, config('cagayan.ask.business_data_words')) || $towns !== [] || $parts['province'] || $parts['ranking'] || $businessTrends)
             && ! $asksDefinition
             && ! $asksHowTo;
+        $topic = match (true) {
+            $wishes && $parts['lines'] === [] => AskTopic::Wishes,
+            $startBusiness => AskTopic::StartBusiness,
+            $parts['lines'] === [] && $this->mentions($text, config('cagayan.ask.non_figure_words')) => AskTopic::UsingKita,
+            $parts['lines'] === [] && $asksDefinition && $terms !== [] => AskTopic::Glossary,
+            $parts['lines'] === [] && $asksHowTo => AskTopic::UsingKita,
+            $parts['lines'] === [] && $asksBusinessData => AskTopic::Businesses,
+            $parts['lines'] !== [] || $towns !== [] || $parts['province'] => AskTopic::Finances,
+            $terms !== [] => AskTopic::Glossary,
+            default => AskTopic::Other,
+        };
+        // A message with no subject of its own that asks to see something reads the one being discussed.
+        $follows = $follows || ($hasPrevious && $topic === AskTopic::Other && $this->mentions($text, config('cagayan.ask.show_words')));
 
         return new AskReading(
             act: match (true) {
@@ -64,17 +77,7 @@ final class AskFigureIntent
                 $hasPrevious && $this->formatOnly($question) => AskAct::FormatChange,
                 default => AskAct::Question,
             },
-            topic: match (true) {
-                $wishes && $parts['lines'] === [] => AskTopic::Wishes,
-                $startBusiness => AskTopic::StartBusiness,
-                $parts['lines'] === [] && $this->mentions($text, config('cagayan.ask.non_figure_words')) => AskTopic::UsingKita,
-                $parts['lines'] === [] && $asksDefinition && $terms !== [] => AskTopic::Glossary,
-                $parts['lines'] === [] && $asksHowTo => AskTopic::UsingKita,
-                $parts['lines'] === [] && $asksBusinessData => AskTopic::Businesses,
-                $parts['lines'] !== [] || $towns !== [] || $parts['province'] => AskTopic::Finances,
-                $terms !== [] => AskTopic::Glossary,
-                default => AskTopic::Other,
-            },
+            topic: $topic,
             townIds: $towns,
             lineCodes: $parts['lines'],
             categoryIds: $categories,

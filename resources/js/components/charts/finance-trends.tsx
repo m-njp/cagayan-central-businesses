@@ -20,7 +20,7 @@ const VARIANTS: Record<string, FinanceChartVariant> = {
     budget: 'bars',
 };
 
-/** 3Y, 5Y and All in the report header; the years themselves show only in column headings and axes. */
+/** 3Y and 5Y in the report header, plus All in Charts because every year as table columns is too wide; the years themselves show only in column headings and axes. */
 export function PeriodToggle({
     filters,
     onChange,
@@ -63,9 +63,11 @@ export function PeriodToggle({
             <ToggleGroupItem value="5y" className={item}>
                 5Y
             </ToggleGroupItem>
-            <ToggleGroupItem value="all" className={item}>
-                All
-            </ToggleGroupItem>
+            {filters.presentation === 'trends' && (
+                <ToggleGroupItem value="all" className={item}>
+                    All
+                </ToggleGroupItem>
+            )}
         </ToggleGroup>
     );
 }

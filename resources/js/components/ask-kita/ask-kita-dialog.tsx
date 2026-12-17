@@ -55,8 +55,8 @@ function Thinking() {
     );
 }
 
-// Ask Kita in the full-page blur: centered empty state with starter cards, Surface tables, offers under the latest
-// answer, smart auto-scroll with Jump to Latest, Stop/Cancel support, and Talk With Kita in the same thread.
+// Ask Kita in the full-page blur: centered empty state with starter cards, Surface tables, smart auto-scroll with
+// Jump to Latest, Stop/Cancel support, and Talk With Kita in the same thread.
 export function AskKitaDialog({
     settings,
     onClosed,
@@ -325,11 +325,6 @@ export function AskKitaDialog({
                                                     first={index === 0}
                                                     noteMax={settings.noteMax}
                                                     busy={pending !== null}
-                                                    latest={
-                                                        index ===
-                                                        turns.length - 1
-                                                    }
-                                                    onAsk={send}
                                                     onReveal={handleReveal}
                                                     onNavigate={handleNavigate}
                                                     onFeedback={(vote) =>

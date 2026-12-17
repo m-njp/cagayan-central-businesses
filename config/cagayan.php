@@ -103,24 +103,125 @@ return [
     */
     'simulation' => [
         'seed' => 20261028,
-        'businesses_per_thousand_residents' => 2,
+        'businesses_per_thousand_residents' => 3,
         'minimum_per_barangay' => 3,
         // No barangay lists more than this many records, pending ones included.
-        'max_per_barangay' => 20,
-        // The presentation story: food near schools and home-based online work grow each year, one barangay declines.
+        'max_per_barangay' => 50,
+        // The presentation story: dynamic growth, decline with rising closures, flat sectors, rebound, and early warnings.
         'trends' => [
             'school_barangays' => ['Carig Norte', 'Carig Sur', 'Ugac Norte', 'Ugac Sur', 'Caritan Centro', 'Centro 10'],
             'food_types' => ['coffee-shop', 'restaurant', 'eatery', 'bakery'],
-            'food_new_per_barangay' => 1,
-            'food_yearly_growth' => 0.2,
+            'food_new_per_barangay' => 2,
+            'food_yearly_growth' => 0.25,
             'online_types' => ['online-seller', 'digital-services'],
             'online_first_year' => 2021,
-            'online_new_first_year' => 3,
-            'online_yearly_growth' => 0.3,
+            'online_new_first_year' => 4,
+            'online_yearly_growth' => 0.35,
             'declining_barangay' => 'Linao East',
+            'declining_total' => 30,
             // Non-renewals per year in the declining barangay, rising so M14 fires (seeder requirement 7).
-            'declining_non_renewals' => [2024 => 3, 2025 => 4, 2026 => 5],
-            'pending' => ['submitted' => 10, 'returned' => 4, 'draft' => 5],
+            'declining_non_renewals' => [2024 => 4, 2025 => 6, 2026 => 9],
+            'declining_closures' => [2022 => 1, 2023 => 2],
+            'pending' => ['submitted' => 12, 'returned' => 5, 'draft' => 6],
+            // Declarative sector stories so Business Activity Over Time shows clear increasing, decreasing, flat,
+            // peak-then-closing, and dip-and-recovery trends across Business Categories and PSIC Industries.
+            'sectors' => [
+                'vehicle_parts' => [
+                    'types' => ['auto-repair'],
+                    'base' => 38,
+                    'new' => [2020 => 4, 2021 => 2, 2022 => 2, 2023 => 1, 2024 => 1, 2025 => 1, 2026 => 0],
+                    'closed' => [2021 => 2, 2022 => 3, 2023 => 4, 2024 => 6, 2025 => 8, 2026 => 10],
+                    'not_renewed' => [2022 => 1, 2023 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                ],
+                'education' => [
+                    'types' => ['tutorial-center'],
+                    'base' => 28,
+                    'new' => [2020 => 3, 2021 => 2, 2022 => 1, 2023 => 1, 2024 => 1, 2025 => 0, 2026 => 0],
+                    'closed' => [2021 => 1, 2022 => 2, 2023 => 3, 2024 => 4, 2025 => 5, 2026 => 6],
+                    'not_renewed' => [2023 => 1, 2024 => 1, 2025 => 2, 2026 => 3],
+                ],
+                'lodging' => [
+                    'types' => ['boarding-house'],
+                    'base' => 34,
+                    'new' => [2020 => 4, 2021 => 2, 2022 => 2, 2023 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                    'closed' => [2021 => 1, 2022 => 2, 2023 => 3, 2024 => 4, 2025 => 5, 2026 => 6],
+                    'not_renewed' => [2021 => 1, 2022 => 1, 2023 => 1, 2024 => 2, 2025 => 3, 2026 => 5],
+                ],
+                'finance' => [
+                    'types' => ['bank', 'lending'],
+                    'base' => 24,
+                    'new' => [2020 => 2, 2021 => 2, 2022 => 2, 2023 => 3, 2024 => 2, 2025 => 2, 2026 => 2],
+                    'closed' => [2021 => 1, 2022 => 2, 2023 => 1, 2024 => 2, 2025 => 1, 2026 => 2],
+                    'not_renewed' => [2021 => 1, 2023 => 1, 2024 => 1, 2025 => 1],
+                ],
+                'agriculture' => [
+                    'types' => ['crop-farm', 'livestock-farm'],
+                    'rural' => true,
+                    'base' => 46,
+                    'new' => [2020 => 4, 2021 => 4, 2022 => 3, 2023 => 4, 2024 => 4, 2025 => 3, 2026 => 4],
+                    'closed' => [2021 => 2, 2022 => 2, 2023 => 2, 2024 => 2, 2025 => 2, 2026 => 2],
+                    'not_renewed' => [2021 => 2, 2022 => 1, 2023 => 2, 2024 => 1, 2025 => 2, 2026 => 2],
+                ],
+                'fishery' => [
+                    'types' => ['fishpond'],
+                    'rural' => true,
+                    'base' => 15,
+                    'new' => [2020 => 1, 2021 => 1, 2022 => 1, 2023 => 2, 2024 => 1, 2025 => 1, 2026 => 1],
+                    'closed' => [2021 => 1, 2022 => 1, 2023 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                    'not_renewed' => [2023 => 1],
+                ],
+                'tourism' => [
+                    'types' => ['hotel'],
+                    'base' => 24,
+                    'new' => [2020 => 1, 2021 => 0, 2022 => 1, 2023 => 5, 2024 => 6, 2025 => 7, 2026 => 8],
+                    'closed' => [2021 => 6, 2022 => 4, 2023 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                    'not_renewed' => [2021 => 2, 2022 => 1],
+                ],
+                'health' => [
+                    'types' => ['clinic', 'dental-clinic', 'veterinary-clinic'],
+                    'base' => 20,
+                    'new' => [2020 => 3, 2021 => 5, 2022 => 6, 2023 => 7, 2024 => 8, 2025 => 9, 2026 => 11],
+                    'closed' => [2021 => 1, 2022 => 1, 2023 => 1, 2024 => 2, 2025 => 2, 2026 => 2],
+                    'not_renewed' => [2022 => 1, 2023 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                ],
+                'fitness' => [
+                    'types' => ['gym'],
+                    'base' => 16,
+                    'new' => [2020 => 2, 2021 => 3, 2022 => 3, 2023 => 3, 2024 => 1, 2025 => 1, 2026 => 0],
+                    'closed' => [2022 => 1, 2023 => 1, 2024 => 2, 2025 => 4, 2026 => 6],
+                    'not_renewed' => [2023 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                ],
+                'personal_services' => [
+                    'types' => ['salon', 'laundry', 'repair-shop'],
+                    'base' => 34,
+                    'new' => [2020 => 6, 2021 => 7, 2022 => 8, 2023 => 7, 2024 => 5, 2025 => 4, 2026 => 3],
+                    'closed' => [2021 => 1, 2022 => 2, 2023 => 3, 2024 => 5, 2025 => 8, 2026 => 11],
+                    'not_renewed' => [2021 => 1, 2022 => 1, 2023 => 1, 2024 => 2, 2025 => 2, 2026 => 2],
+                ],
+                'food_processing' => [
+                    'types' => ['bakery', 'water-refilling', 'rice-mill'],
+                    'exclude_school' => true,
+                    'base' => 32,
+                    'new' => [2020 => 5, 2021 => 6, 2022 => 7, 2023 => 8, 2024 => 9, 2025 => 10, 2026 => 11],
+                    'closed' => [2021 => 2, 2022 => 2, 2023 => 3, 2024 => 3, 2025 => 4, 2026 => 4],
+                    'not_renewed' => [2021 => 1, 2022 => 1, 2023 => 1, 2024 => 1, 2025 => 2, 2026 => 2],
+                ],
+                'food_city' => [
+                    'types' => ['coffee-shop', 'restaurant', 'eatery'],
+                    'exclude_school' => true,
+                    'base' => 28,
+                    'new' => [2020 => 4, 2021 => 6, 2022 => 7, 2023 => 9, 2024 => 11, 2025 => 13, 2026 => 15],
+                    'closed' => [2021 => 2, 2022 => 2, 2023 => 3, 2024 => 3, 2025 => 4, 2026 => 4],
+                    'not_renewed' => [2021 => 1, 2022 => 1, 2023 => 1, 2024 => 1, 2025 => 2, 2026 => 2],
+                ],
+                'printing' => [
+                    'types' => ['printing-shop'],
+                    'base' => 18,
+                    'new' => [2020 => 2, 2021 => 1, 2022 => 1, 2023 => 1, 2024 => 1, 2025 => 0, 2026 => 0],
+                    'closed' => [2021 => 1, 2022 => 1, 2023 => 2, 2024 => 2, 2025 => 3, 2026 => 3],
+                    'not_renewed' => [2022 => 1, 2024 => 1, 2025 => 1, 2026 => 1],
+                ],
+            ],
         ],
     ],
 
@@ -263,6 +364,8 @@ return [
     | typed: mobile 09XXXXXXXXX or +639XXXXXXXXX, or a landline of digits, spaces, parentheses and a plus sign.
     */
     'registry' => [
+        // Capitol Businesses rows per page, few enough to fit a laptop screen without scrolling.
+        'directory_page_size' => 10,
         'permit_expiring_days' => 30,
         // M34 Operating Milestone badges, in years since the business was established.
         'milestones' => [5, 10, 20],
@@ -437,6 +540,9 @@ return [
         'non_figure_words' => ['permit', 'permits', 'license', 'licence', 'register', 'registration', 'requirement', 'requirements', 'apply', 'clearance', 'dti', 'bir', 'sec', 'map', 'page', 'suggest a business', 'share my wish', 'privacy', 'public', 'word cloud'],
         // A question with no figure words of its own reads the previous question's figures only when it points back.
         'follow_up_words' => ['it', 'its', 'that', 'those', 'they', 'them', 'there', 'why', 'how about', 'what about', 'compared', 'ito', 'iyan', 'yan', 'bakit', 'paano naman'],
+        // A message with no subject of its own that asks to see something ("then show what is existing") reads the
+        // subject being discussed (owner report, 26-12-09).
+        'show_words' => ['show', 'give', 'display', 'what you have', 'existing', 'available', 'ipakita', 'patingin'],
         // A question naming no year reads the latest year, a named year reads that year; each row carries its change from
         // the year before. History, trend and heading words read every year (26-12-07).
         'default_years' => 1,

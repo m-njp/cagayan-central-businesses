@@ -1,7 +1,7 @@
 ---
 title: "Business Registry Records"
 created: "26-10-28"
-updated: "26-11-10"
+updated: "26-12-07"
 status: in-progress
 branch: "feat/business-registry"
 base: staging
@@ -51,6 +51,7 @@ Agreed 26-10-29 (D40, D41):
 | "26-10-29" | Plan started and approved with the user's answers: public name, badges and business contact; Staff prepare and Admins review; pin first; own BIR badge; trend story; permit, DTI SEC CDA, TIN and RDO fields | User request for the seeded presentation set and the Registered Businesses UI |
 | "26-10-29" | Slices 1 to 4 built: schema and seeder, Capitol record and review, form with pin and uploads, public directory and profile | This branch |
 | "26-10-29" | Businesses and Economy polish; Declared Sales and Share of Town removed from Business Trends (query, Data, Help); word cloud and wishView removed; M34 added | User screenshot review; plan check-the-images-in-steady-teacup |
+| "26-12-07" | Expanded simulated business counts (`max_per_barangay` 20 -> 50) and added declarative sector trend stories (increasing, decreasing with rising closures, flat consistent, peak-then-closing, dip-and-recovery) across all 13 categories and 10 PSIC industries; enriched `demo.php` wishes (21 -> 32 items, wider count spread) and multi-town `WishSeeder` | User request for stronger variance, dynamic trends, and a fuller word cloud for demonstrations |
 
 ## Verification and Handoff
 
@@ -82,3 +83,9 @@ Restoration verification "26-10-30": npm run check, npm run types:check and npm 
 Which businesses match my filters, and where are they? Keep the filters, list and map together in the first screenful. Use one divided filter card, reduce the gap above the results, and use a 56 px public navbar with no divider beside the appearance switch. Align the shared profile detail grid to the surface padding on both public and Capitol profiles.
 
 Verified in the local browser at 1440 px and 375 px. The directory uses the card surface in both themes, leaves 16 px above the results, and provides 44 px dropdown targets on phones. The public About and Contact grids meet the inside edge of their borders and align their labels to the headings. Town selection works from the keyboard. The Capitol profile uses the same grid primitive and was reviewed in source. The production build and `composer ci:check` passed on PostGIS with 378 PHP tests.
+
+### Simulated Variance and Word Cloud Expansion "26-12-07"
+
+Expanded `SimulatedBusinessSeeder` and `config/cagayan.php` (`max_per_barangay` 20 to 50; 464 to 1,462 total businesses across all 49 barangays, 1,439 approved and 23 pending) with declarative sector trend stories across all 13 Business Categories and all 10 PSIC Industries: increasing (`food-and-beverage`, `food-processing`, `health-services`, `retail`, PSIC M), decreasing with rising closures (`vehicle-motor-parts`, `education`/PSIC P, `lodging-and-rentals`), flat consistent (`finance`/PSIC K, `agriculture`/PSIC A, `fishery`), peak-then-rising-closures (`personal-and-repair-services`, PSIC R, PSIC S), and dip-and-rebound (`tourism`, previously 0). Enriched `data/economic-performance/demo.php` from 21 items (counts 3 to 18) to 32 items (counts 5 to 94), expanded `WishSeeder` to 2,077 wishes across 11 Cagayan municipalities (matching `demo.php` exactly for Tuguegarao City), and raised `CommunityWishesQuery`'s word cloud cap from 10 to 18.
+
+Verified "26-12-07": Pint passed, PHPStan reported 0 errors, and targeted PostGIS Pest suites (`SimulatedBusinessSeederTest`, `WishSeederTest`, `EconomicPerformanceTest`, `HomePageTest`, `AskAnswerTest`, `CommunityWishesTest`, `BusinessTrendsPrivacyTest`) passed 101 tests with 849 assertions. Reseeded local `cagayan_business_finance` (`SimulatedBusinessSeeder`, `WishSeeder`, `metrics:refresh`) and verified every category and industry series in `stats_area_year`. `git diff --check` passed. Full `composer ci:check` and browser check of the 32-item Word Cloud layout remain open.
