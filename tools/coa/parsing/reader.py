@@ -14,6 +14,36 @@ from parsing.models import Progress, emit
 from parsing.settings import AUTO_LIMIT, fileType
 
 ENGINES = ("pdfplumber", "pdfium")
+# Characters a PDF can carry that would hide a label from the patterns: a non-breaking space, a soft hyphen, PDFium's
+# soft line-break hyphen U+FFFE ("Appropriations￾Continuing", Gattaran 2020) and the fi and fl ligatures.
+_CHARACTERS = str.maketrans({" ": " ", "­": "-", "￾": "-", "ﬁ": "fi", "ﬂ": "fl"})
+
+
+class EncryptedPdfError(ValueError):
+    """The PDF opens only with a password. Most COA PDFs carry owner restrictions and open without one."""
+
+
+def inspectPageCount(path: Path) -> int:
+    """The page count alone, without reading any text."""
+    try:
+        document = pypdfium2.PdfDocument(path)
+    except pypdfium2.PdfiumError as error:
+        if error.err_code == pypdfium2.raw.FPDF_ERR_PASSWORD:
+            raise EncryptedPdfError(f"{path.name} needs a password to open") from error
+        raise
+    try:
+        return len(document)
+    finally:
+        document.close()
+
+
+def readFirstPages(path: Path, count: int) -> list[tuple[int, str]]:
+    """pdfplumber's text of the first pages only, to confirm what the fast reader found before refusing a file."""
+    with pdfplumber.open(path, pages=list(range(1, count + 1))) as pdf:
+        pages = [(page.page_number, (page.extract_text() or "").translate(_CHARACTERS)) for page in pdf.pages]
+        for page in pdf.pages:
+            page.close()
+    return pages
 
 
 def otherEngine(engine: str) -> str:
@@ -50,7 +80,7 @@ def _readWithPdfplumber(path: Path, progress: Progress) -> list[tuple[int, str]]
                 total=total,
                 engine="pdfplumber",
             )
-            pages.append((number, page.extract_text() or ""))
+            pages.append((number, (page.extract_text() or "").translate(_CHARACTERS)))
             page.close()
     return pages
 
@@ -75,8 +105,7 @@ def _readWithPdfium(path: Path, progress: Progress) -> list[tuple[int, str]]:
             try:
                 textPage = page.get_textpage()
                 try:
-                    # PDFium marks a soft line-break hyphen as U+FFFE ("Appropriations\ufffeContinuing", Gattaran 2020).
-                    pages.append((number, textPage.get_text_range().replace("\ufffe", "-").replace("\u00ad", "-")))
+                    pages.append((number, textPage.get_text_range().translate(_CHARACTERS)))
                 finally:
                     textPage.close()
             finally:

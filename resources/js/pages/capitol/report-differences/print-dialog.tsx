@@ -18,7 +18,7 @@ import {
 import { icons } from '@/lib/icons';
 import { printout } from '@/routes/capitol/report-differences';
 import type { ReportDifferenceFamily } from '@/types/finance';
-import { FAMILY_LABELS } from './finding-guide';
+import { FAMILY_LABELS } from '@/lib/finding-guide';
 
 const PRINTED: ReportDifferenceFamily[] = ['report', 'between_reports'];
 const ALL = 'all';

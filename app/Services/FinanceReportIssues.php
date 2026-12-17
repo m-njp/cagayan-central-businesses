@@ -11,6 +11,12 @@ use Illuminate\Support\Collection;
 /** @phpstan-type SourceIssue array{severity: string, kind: string, line: string, message: string, location: ?string, fiscal_year?: int} */
 final class FinanceReportIssues
 {
+    /** Findings that mark an upload as the wrong file: it is refused and never becomes the year's source (tools/coa ADMISSION_ERROR_KINDS). */
+    public const array REJECTED_KINDS = [
+        'not_coa_report', 'wrong_document_kind', 'encrypted_pdf', 'no_text_layer', 'municipality_mismatch',
+        'province_mismatch', 'document_year_mismatch', 'duplicate_document_elsewhere',
+    ];
+
     private readonly string $root;
 
     public function __construct(?string $root = null)
@@ -97,6 +103,8 @@ final class FinanceReportIssues
     {
         $documentWide = in_array($issue['kind'], [
             'checksum_mismatch', 'unsupported_units', 'unsupported_fund_scope', 'municipality_mismatch', 'municipality_unconfirmed',
+            'province_mismatch', 'no_highlights_section', 'not_coa_report', 'wrong_document_kind', 'encrypted_pdf',
+            'duplicate_document_elsewhere', 'year_order_unproven',
             'document_year_mismatch', 'header_year_mismatch', 'header_year_context_changed', 'header_years_missing', 'header_years_repeated',
             'no_text_layer', 'parser_failed', 'issue_source_mismatch', 'digits_unconfirmed', 'engine_failed', 'no_financial_rows',
         ], true);
@@ -113,7 +121,7 @@ final class FinanceReportIssues
         }
 
         return $issue['severity'] === 'error' || in_array($issue['kind'], [
-            'digits_unconfirmed', 'engine_failed', 'header_years_missing', 'header_years_repeated', 'found_after_section_end', 'line_not_found',
+            'digits_unconfirmed', 'engine_failed', 'header_years_missing', 'header_years_repeated', 'line_not_found',
         ], true);
     }
 

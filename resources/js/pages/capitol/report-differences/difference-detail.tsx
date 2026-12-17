@@ -17,7 +17,7 @@ import type {
     ReportDifferenceDetail,
     ReportDifferenceFamily,
 } from '@/types/finance';
-import { FAMILY_LABELS, findingEntry, kindLabel } from './finding-guide';
+import { FAMILY_LABELS, findingEntry, kindLabel } from '@/lib/finding-guide';
 
 function ReportLink({ href, label }: { href: string; label: string }) {
     return (

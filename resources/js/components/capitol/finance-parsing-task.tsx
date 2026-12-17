@@ -81,12 +81,14 @@ export function FinanceParsingTask({
     open,
     onOpenChange,
     onUploaded,
+    onUploadAnother,
 }: {
     report: FinanceReport;
     id: string | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onUploaded: (id: string) => void;
+    onUploadAnother: () => void;
 }) {
     const { task, error, reconnect } = useFinanceUploadTask(
         report.town.value,
@@ -98,6 +100,7 @@ export function FinanceParsingTask({
     const progress = task?.progress;
     const finished = task?.status === 'done';
     const failed = task?.status === 'failed';
+    const notAccepted = failed && task?.notAccepted;
     const running = !finished && !failed;
     const issues =
         progress?.issues.filter((issue) => issue.severity !== 'info').length ??
@@ -106,15 +109,17 @@ export function FinanceParsingTask({
     const scanning = events.at(-1)?.kind === 'scan' && progress?.total != null;
     const Outcome = failed ? icons.close : icons.parsed;
 
-    const title = failed
-        ? 'Parsing Stopped'
-        : finished
-          ? issues
-              ? 'Completed With Issues'
-              : progress?.found === 0
-                ? 'No Eligible Figures'
-                : 'Report Ready'
-          : 'Parsing Report';
+    const title = notAccepted
+        ? 'File Not Accepted'
+        : failed
+          ? 'Parsing Stopped'
+          : finished
+            ? issues
+                ? 'Completed With Issues'
+                : progress?.found === 0
+                  ? 'No Eligible Figures'
+                  : 'Report Ready'
+            : 'Parsing Report';
     const detail = failed
         ? task?.message
         : finished
@@ -235,7 +240,12 @@ export function FinanceParsingTask({
                             Reconnect
                         </Button>
                     )}
-                    {(failed || finished) && (
+                    {notAccepted && (
+                        <Button variant="outline" onClick={onUploadAnother}>
+                            Upload Another File
+                        </Button>
+                    )}
+                    {(failed || finished) && !notAccepted && (
                         <Button
                             variant="outline"
                             disabled={retryForm.processing}
@@ -263,7 +273,11 @@ export function FinanceParsingTask({
                         variant={finished ? 'default' : 'outline'}
                         onClick={() => onOpenChange(false)}
                     >
-                        {finished ? 'View Figures' : 'Continue in Background'}
+                        {finished
+                            ? 'View Figures'
+                            : notAccepted
+                              ? 'Close'
+                              : 'Continue in Background'}
                     </Button>
                 </div>
             </div>

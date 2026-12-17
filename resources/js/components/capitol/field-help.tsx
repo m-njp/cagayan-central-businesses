@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -7,16 +8,22 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { icons } from '@/lib/icons';
+import { cn } from '@/lib/utils';
 
 export function FieldHelp({
     label,
+    icon: Help = icons.help,
+    triggerLabel = `Help for ${label}`,
+    className,
     children,
 }: {
     label: string;
+    icon?: LucideIcon;
+    triggerLabel?: string;
+    className?: string;
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
-    const Help = icons.help;
     return (
         <TooltipProvider>
             <Tooltip open={open} onOpenChange={setOpen}>
@@ -25,8 +32,8 @@ export function FieldHelp({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-8 shrink-0"
-                        aria-label={`Help for ${label}`}
+                        className={cn('size-8 shrink-0', className)}
+                        aria-label={triggerLabel}
                         onClick={(event) => {
                             event.preventDefault();
                             setOpen(true);

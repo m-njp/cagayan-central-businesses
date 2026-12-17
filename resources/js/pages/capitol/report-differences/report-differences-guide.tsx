@@ -8,7 +8,7 @@ import type { GuideTab } from '@/components/guide-dialog';
 import { Surface } from '@/components/ui/surface';
 import { cn } from '@/lib/utils';
 import type { ReportDifferenceFamily } from '@/types/finance';
-import { FAMILIES, FINDINGS, findingEntry } from './finding-guide';
+import { FAMILIES, FINDINGS, findingEntry } from '@/lib/finding-guide';
 
 const FAMILY_ORDER: ReportDifferenceFamily[] = [
     'report',

@@ -1,7 +1,7 @@
 ---
 title: "COA Parser Restructure, Findings, Print, Public API and Laravel Cloud"
 created: "26-12-03"
-updated: "26-12-03"
+updated: "26-12-17"
 status: in-progress
 branch: feat/coa-restructure
 base: staging
@@ -100,6 +100,7 @@ The owner rejected the `__main__` structure and the current Python file and iden
 | "26-12-03" | Slices 3 and 4 details. The print route is `capitol.report-differences.printout` at `/capitol/report-differences/printout`, because URLs carry nouns, not verbs (`architecture.md`, "Clean URLs"). Cells that do not apply read N/A rather than "Not applicable", which fits the narrow Year and Page columns and matches the finance tables. The printout skips the workspace layout in `app.tsx`: Inertia falls back to the default layout when a page's own layout returns its argument. It switches to the light theme before printing, since dark text colours would print pale. The findings view's blank Year and Page cells now read N/A (design check). | Owner: "finish and do until slice 5". |
 | "26-12-03" | Slice 2 details. Label suggestions cover `line_not_found` only: `unreadable_label` already quotes the printed label it could not match. A `blank_cell` needs both readers to print the same lone amount; otherwise the row stays `incomplete_row` (Rizal 2018 overlaps its assets amounts in the text layer, and pdfium keeps only the first). `FinanceReportIssues::blocksVerification` needs no change: warnings block only when listed, so the new warnings are non-blocking and `blank_cell`, an error, blocks like `incomplete_row` did. Uploads run `unexplainedCells` but never place a blank cell, because they have no neighbouring reports. | Owner: "finish and do until slice 5". |
 | "26-12-03" | Slice 1 details. The two protected corpus tests got mechanical renames in their bodies, not only their imports, and are excluded from Ruff so their reviewed text stays as it is. Ruff ignores E501 (long reviewer messages) and B905 (columns zipped with years on purpose). `checkRestatements` returns findings per report year. `requirements-dev.txt` installs locally; `requirements.txt` alone is what Cloud installs. CI gains a Ruff check. AGENTS.md gains the Python layout rule. | The renamed API made the old names fail; the forward-rename proof replaces "bodies unchanged" until the owner accepts it. |
+| "26-12-17" | Parser work continues in [COA Parser Hardening](26-12-17-coa-parser-handoff.md) (1.9.0, D53): uploads get the batch checks with neighbouring reports, proven-figure confidence, admission before parsing and Remove Upload. Laravel Cloud and the public API stay in this plan. | Owner handoff brief, "26-12-17" |
 
 ## Verification and Handoff
 

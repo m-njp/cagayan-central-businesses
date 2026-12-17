@@ -3,25 +3,25 @@ what changed against the files it replaced. Run through `composer data:finances:
 
 import argparse
 import logging
+import os
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from parsing.checks import (
-    checkReportArithmetic,
     checkRestatements,
+    checkWithNeighbours,
     crossGovernmentDuplicates,
     implausibleChanges,
-    mislabelledYears,
-    placeBlankCells,
-    staleHeaderFigures,
-    swapYears,
-    unexplainedCells,
+    repairWithPreviousReport,
+    storableFigures,
 )
 from parsing.models import Figure, Finding, ParseResult, finding, findingRow
 from parsing.report import readExecutiveSummary
 from parsing.settings import FINANCES, LOG_FILE, ROOT, SUMMARIES, VERSION, readCsv, sha256, writeCsv
-from parsing.table import CatalogLine, defaultCatalog
+from parsing.table import defaultCatalog
 
 EXTRACTED_COLUMNS = [
     "psgc_code",
@@ -71,12 +71,89 @@ DOCUMENT_COLUMNS = [
 KEY_FIELDS = ("psgc_code", "reported_in_year", "document_kind", "fiscal_year", "line_code", "basis")
 
 log = logging.getLogger("coa")
+# Reading is the slow part and each report reads on its own; past six workers the disk, not the CPU, sets the pace.
+MAX_WORKERS = 6
+
+
+@dataclass
+class SourceReading:
+    """One registered report as a worker read it: the parse, or the finding that replaces it, and the log lines the
+    worker wrote, replayed by the parent in report order so the log reads the same with any number of workers."""
+
+    result: ParseResult | None = None
+    failure: Finding | None = None
+    logLines: list[tuple[int, str]] = field(default_factory=list)
+
+
+class _Collector(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.lines: list[tuple[int, str]] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        # The message with any exception traceback, as the file handler would write it.
+        self.lines.append((record.levelno, logging.Formatter("%(message)s").format(record)))
+
+
+def addArguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=min(os.cpu_count() or 1, MAX_WORKERS),
+        help=f"Processes that read reports at once (default: CPU count up to {MAX_WORKERS}; 1 reads in this process)",
+    )
 
 
 def run(arguments: argparse.Namespace) -> int:
     configureLogging()
-    extract()
+    extract(workers=max(1, arguments.workers))
     return 0
+
+
+def readSource(source: dict[str, str]) -> SourceReading:
+    """Read one registered report, with the log lines it wrote."""
+    collector = _Collector()
+    log.addHandler(collector)
+    logging.getLogger("pdfminer").setLevel(logging.ERROR)
+    try:
+        reading = _read(source)
+    finally:
+        log.removeHandler(collector)
+    reading.logLines = collector.lines
+    return reading
+
+
+def _read(source: dict[str, str]) -> SourceReading:
+    """A file whose checksum differs from sources.csv, before or after reading, gives no figures."""
+    year, path = int(source["year"]), SUMMARIES / source["file"]
+    try:
+        if sha256(path) != source["sha256"]:
+            return SourceReading(
+                failure=finding("checksum_mismatch", "File differs from sources.csv; no figures emitted")
+            )
+        result = readExecutiveSummary(
+            path, year, *defaultCatalog(), expectedTown=source["town"], expectedProvince="Cagayan"
+        )
+        if sha256(path) != source["sha256"]:
+            return SourceReading(
+                failure=finding("checksum_mismatch", "Source changed during extraction; no figures emitted")
+            )
+        return SourceReading(result=result)
+    except Exception as error:
+        # One unreadable file must not stop the run; its figures are simply absent and the finding says why.
+        log.exception("%s %s: parser failed", year, source["town"])
+        return SourceReading(
+            failure=finding("parser_failed", f"{type(error).__name__}: {error}; see tools/coa/logs/extract.log")
+        )
+
+
+def readSources(sources: list[dict[str, str]], workers: int) -> list[SourceReading]:
+    if workers == 1:
+        readings = [readSource(source) for source in sources]
+    else:
+        with ProcessPoolExecutor(workers) as pool:
+            readings = list(pool.map(readSource, sources, chunksize=4))
+    return readings
 
 
 def configureLogging() -> None:
@@ -92,8 +169,9 @@ def configureLogging() -> None:
     logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 
-def extract(output: Path = FINANCES) -> None:
-    """Every report is read on its own; checks across reports and governments run once all are read."""
+def extract(output: Path = FINANCES, workers: int = 1) -> None:
+    """Every report is read on its own, by `workers` processes; checks across reports and governments then run in
+    (year, town) order, so the files written do not depend on the number of workers."""
     output = output.resolve()
     log.info("Extractor version %s", VERSION)
     catalog, aliases = defaultCatalog()
@@ -104,50 +182,17 @@ def extract(output: Path = FINANCES) -> None:
     read: dict[tuple[str, int], tuple[dict[str, Any], ParseResult, list[Finding]]] = {}
     ordered = sorted(sources, key=lambda row: (int(row["year"]), row["town"]))
 
-    for source in ordered:
-        year, path = int(source["year"]), SUMMARIES / source["file"]
+    for source, reading in zip(ordered, readSources(ordered, workers), strict=True):
+        year = int(source["year"])
         document = documentFields(source, year)
-        try:
-            if sha256(path) != source["sha256"]:
-                issues[year].append(
-                    findingRow(
-                        document,
-                        finding(
-                            "checksum_mismatch",
-                            "File differs from sources.csv; no figures emitted",
-                        ),
-                    )
-                )
-                continue
-            result = readExecutiveSummary(
-                path, year, catalog, aliases, expectedTown=source["town"], expectedProvince="Cagayan"
-            )
-            if sha256(path) != source["sha256"]:
-                issues[year].append(
-                    findingRow(
-                        document,
-                        finding(
-                            "checksum_mismatch",
-                            "Source changed during extraction; no figures emitted",
-                        ),
-                    )
-                )
-                continue
-            documentFindings = repairWithPreviousReport(result, byTown[source["psgc_code"]].get(year - 1, []), year)
-            documentFindings += result.findings
-        except Exception as error:
-            # One unreadable file must not stop the run; its figures are simply absent and the finding says why.
-            log.exception("%s %s: parser failed", year, source["town"])
-            issues[year].append(
-                findingRow(
-                    document,
-                    finding(
-                        "parser_failed",
-                        f"{type(error).__name__}: {error}; see tools/coa/logs/extract.log",
-                    ),
-                )
-            )
+        for level, line in reading.logLines:
+            log.log(level, line)
+        if reading.result is None:
+            issues[year].append(findingRow(document, reading.failure))
             continue
+        result = reading.result
+        documentFindings = repairWithPreviousReport(result, byTown[source["psgc_code"]].get(year - 1, []), year)
+        documentFindings += result.findings
         byTown[source["psgc_code"]][year] = result.figures
         read[(source["psgc_code"], year)] = (document, result, documentFindings)
 
@@ -157,8 +202,8 @@ def extract(output: Path = FINANCES) -> None:
         if (code, year) not in read:
             continue
         document, result, documentFindings = read[(code, year)]
-        placed, documentFindings = placeBlankCells(
-            result.rows,
+        checked = checkWithNeighbours(
+            result,
             documentFindings,
             byTown[code].get(year - 1, []),
             byTown[code].get(year + 1, []),
@@ -166,9 +211,8 @@ def extract(output: Path = FINANCES) -> None:
             catalog,
             aliases,
         )
-        figures = byTown[code][year] = result.figures + placed
-        documentFindings += checkReportArithmetic(figures, result.printedChanges, year)
-        documentFindings += unexplainedCells(figures, documentFindings, year)
+        figures, documentFindings = checked.figures, checked.findings
+        byTown[code][year] = figures
         storedFigures = storableFigures(figures, catalog)
         extracted[year] += [extractedRow(document, figure) for figure in storedFigures]
         issues[year] += [findingRow(document, item) for item in documentFindings]
@@ -199,34 +243,6 @@ def extract(output: Path = FINANCES) -> None:
     printChanges(before, observations(output))
 
 
-def repairWithPreviousReport(result: ParseResult, earlier: list[Figure], year: int) -> list[Finding]:
-    """The two repairs the previous report can prove: swapped column years and a stale budget heading."""
-    catalog, aliases = defaultCatalog()
-    findings = []
-    if mislabelledYears(result.figures, result.printedChanges, earlier, year):
-        result.figures = swapYears(result.figures, year)
-        findings.append(
-            finding(
-                "header_years_swapped",
-                f"The columns are headed {year} and {year - 1}, but the {year - 1} report and the Increase (Decrease) "
-                f"column show the amounts are printed in the order {year - 1} and {year}. The amounts were assigned to the "
-                "years those reports confirm.",
-            )
-        )
-    if restored := staleHeaderFigures(result.rows, earlier, year, catalog, aliases):
-        result.figures += restored
-        result.findings = [item for item in result.findings if item.kind != "header_year_context_changed"]
-        findings.append(
-            finding(
-                "header_years_stale",
-                f"Some rows are headed {year - 1} and {year - 2}, which does not match the {year} report. The {year - 1} "
-                f"report shows the same amounts for {year - 1} in the second column, so the amounts were assigned to "
-                f"{year} and {year - 1}. Confirm against the page.",
-            )
-        )
-    return findings
-
-
 def documentFields(source: dict[str, str], year: int) -> dict[str, Any]:
     """A source register row in the shape findingRow() reads."""
     return {
@@ -252,11 +268,6 @@ def extractedRow(document: dict[str, Any], figure: Figure) -> dict[str, Any]:
         # Executive Summary figures are printed, never computed from inputs.
         "input_values": "[]",
     }
-
-
-def storableFigures(figures: list[Figure], catalog: dict[str, CatalogLine]) -> list[Figure]:
-    """Lines in the "checks" group are read for the arithmetic and section boundaries, never written."""
-    return [figure for figure in figures if catalog[figure.lineCode].group != "checks"]
 
 
 def documentRegister(sources: list[dict]) -> list[dict]:

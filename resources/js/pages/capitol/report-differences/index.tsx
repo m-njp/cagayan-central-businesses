@@ -34,7 +34,7 @@ import type {
     ReportDifferences,
 } from '@/types/finance';
 import { DifferenceDetail } from './difference-detail';
-import { FAMILY_LABELS } from './finding-guide';
+import { FAMILY_LABELS } from '@/lib/finding-guide';
 import { PrintDialog } from './print-dialog';
 import { ReportDifferencesGuide } from './report-differences-guide';
 

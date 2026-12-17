@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState } from 'react';
 import { FinanceReviewDialog } from '@/components/capitol/finance-review-dialog';
+import { SourceCheckFlag } from '@/components/capitol/source-checks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/surface';
@@ -16,14 +17,16 @@ import {
     formatFinanceSource,
 } from '@/lib/performance-format';
 import { FIGURE_STATUS } from '@/lib/registry';
-import type { FinanceReport } from '@/types/finance';
+import type { FinanceIssue, FinanceReport } from '@/types/finance';
 
 export function FinanceFiguresTable({
     report,
     fiscalYear,
+    checks,
 }: {
     report: FinanceReport;
     fiscalYear: number;
+    checks: FinanceIssue[];
 }) {
     const [reviewing, setReviewing] = useState(false);
     const [selected, setSelected] = useState<string[]>([]);
@@ -194,8 +197,18 @@ export function FinanceFiguresTable({
                                                 </TableCell>
                                             )}
                                             <TableCell className="whitespace-normal">
-                                                <span className="type-body">
-                                                    {figure.label}
+                                                <span className="flex items-start justify-between gap-1">
+                                                    <span className="type-body">
+                                                        {figure.label}
+                                                    </span>
+                                                    <SourceCheckFlag
+                                                        subject={figure.label}
+                                                        issues={checks.filter(
+                                                            (issue) =>
+                                                                issue.line ===
+                                                                figure.line,
+                                                        )}
+                                                    />
                                                 </span>
                                                 {figure.basis ===
                                                     'budget_final' && (

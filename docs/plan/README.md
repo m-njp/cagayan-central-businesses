@@ -8,6 +8,7 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 
 | Plan | Status | Scope |
 | :- | :- | :- |
+| [COA Parser Hardening, Proven Confidence, Upload Admission and Remove Upload](active/26-12-17-coa-parser-handoff.md) | In review | Parser 1.9.0 built and verified, uncommitted: year-order proof and neighbour parity for uploads, proven-figure confidence, File Not Accepted, Remove Upload, Source Checks flags, parallel extract; [handoff](../engineering/coa-parser-handoff.md) |
 | [COA Parser Restructure, Findings, Print, Public API and Laravel Cloud](active/26-12-03-coa-restructure-findings-api-cloud.md) | In progress | Laravel Cloud guide (D50) done; Python restructure with one `cli.py`, blank-cell and new checks, Difference column and Print dialog, public API (D51), parser on Cloud |
 | [Ask Kita Question Box](active/26-12-06-ask-kita.md) | In progress | Public question box with verified figures, Groq answers, feedback log, voice and Talk With Kita done; browser checks open |
 | [Capitol Dashboard and Right Panel Refresh](active/26-11-10-capitol-dashboard-right-panels.md) | In verification | Dashboard tiles, rank movement, shared filters, review pagination and themed scrollbars |

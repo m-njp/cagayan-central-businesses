@@ -20,5 +20,6 @@ final readonly class FinanceFigureRow
         public string $group,
         public string $groupLabel,
         public ?string $sourceUrl,
+        public string $line,
     ) {}
 }

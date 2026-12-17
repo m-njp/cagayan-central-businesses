@@ -2,11 +2,14 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { FinanceFiguresTable } from '@/components/capitol/finance-figures-table';
 import { PageHeader } from '@/components/capitol/page-header';
+import {
+    SourceChecks,
+    checksForYear,
+} from '@/components/capitol/source-checks';
 import { FinanceReportGrid } from '@/components/capitol/finance-report-grid';
 import { FinanceUploads } from '@/components/capitol/finance-upload';
 import { FinanceParsingTask } from '@/components/capitol/finance-parsing-task';
 import { WorkspaceFilters } from '@/components/capitol/workspace-filters';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
@@ -49,6 +52,12 @@ export default function FinanceReportPage({
     ].sort((a, b) => b - a);
     const requested = Number(pageSearchParams(url).get('fiscalYear'));
     const year = years.includes(requested) ? requested : years[0];
+    const checks = checksForYear(report.issues, year);
+    const shownLines = new Set(
+        report.figures
+            .filter((figure) => figure.fiscalYear === year)
+            .map((figure) => figure.line),
+    );
     const sources = report.documents.filter(
         (document) => document.available && document.sourceUrl,
     );
@@ -94,6 +103,7 @@ export default function FinanceReportPage({
                 open={uploading}
                 onOpenChange={setUploading}
                 onUploaded={openUpload}
+                onUploadAnother={() => openUpload(null)}
             />
             <div
                 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 type-meta"
@@ -167,45 +177,16 @@ export default function FinanceReportPage({
                     aria-label={`Figures for fiscal year ${year}`}
                     className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1"
                 >
-                    {report.issues.length > 0 && (
-                        <details className="border-b pb-3">
-                            <summary className="cursor-pointer type-body">
-                                Source Checks
-                            </summary>
-                            <ul className="mt-3 flex flex-col gap-3">
-                                {report.issues.map((issue, index) => (
-                                    <li
-                                        key={index}
-                                        className="flex items-start gap-2 type-body"
-                                    >
-                                        <Badge
-                                            variant={
-                                                issue.severity === 'error'
-                                                    ? 'destructive'
-                                                    : 'outline'
-                                            }
-                                        >
-                                            {issue.severity === 'error'
-                                                ? 'Error'
-                                                : 'Warning'}
-                                        </Badge>
-                                        <span>
-                                            {issue.message}
-                                            {issue.location && (
-                                                <span className="ml-2 font-mono type-meta">
-                                                    {issue.location}
-                                                </span>
-                                            )}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </details>
-                    )}
+                    <SourceChecks
+                        issues={checks.filter(
+                            (issue) => !shownLines.has(issue.line),
+                        )}
+                    />
                     <FinanceFiguresTable
                         key={year}
                         report={report}
                         fiscalYear={year}
+                        checks={checks}
                     />
                 </section>
             </div>

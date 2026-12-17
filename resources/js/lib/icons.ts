@@ -1,4 +1,5 @@
 import {
+    Trash2,
     ClipboardPen,
     UsersRound,
     LayoutDashboard,
@@ -104,6 +105,7 @@ export const icons = {
     previous: ChevronLeft,
     next: ChevronRight,
     print: Printer,
+    remove: Trash2,
 } as const;
 
 // One icon per starter Business Category; a category added later falls back to the store icon.

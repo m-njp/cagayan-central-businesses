@@ -59,6 +59,7 @@ def buildParser() -> argparse.ArgumentParser:
     extracting = commands.add_parser(
         "extract", help="Read every registered Executive Summary into data/towns/finances/"
     )
+    extract.addArguments(extracting)
     extracting.set_defaults(run=extract.run)
     uploading = commands.add_parser("upload", help="Read one uploaded Executive Summary for the queue job")
     upload.addArguments(uploading)
