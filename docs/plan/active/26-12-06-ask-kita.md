@@ -116,7 +116,7 @@ Slice 10: Router ("26-12-06", built, then removed the same day by the owner)
 - [x] Talk: a message mid-conversation with no knowledge, figures or counts, and a greeting after the first turn, gets one answer-model call from the conversation alone (`shapes/talk.txt`), keeping the thread's figures. Test written, not run.
 
 Slice 11: RAG upgrade ("26-12-07", built by another agent on this branch, committed as checkpoint `8c2f896`)
-- [x] Optional native tool calling on gpt-oss-20b (`AskTools`, off unless `ASK_USE_TOOLS=true`), falling back to the one-call planner.
+- [x] Optional native tool calling on gpt-oss-20b (`AskTools`, off unless `ASK_USE_TOOLS=true`), falling back to the one-call planner. Removed "26-12-18": never switched on, see the change history.
 - [x] `AskRetriever` (Upstash plus word matching), `AskContextBuilder` (compact finance matrix, business trend series, Word Cloud tallies, number-check facts), `AskSourceResolver` (sources versus page links).
 - [x] Finance summaries (average, median, counts) for rankings; ranking sort, direction and filters (deficit, increased); business trend series by year; public Word Cloud tallies (`AskWishesQuery`).
 - [x] Series-aware `AskNumberCheck` with `AskVerificationFacts`.
@@ -178,6 +178,7 @@ Slice 13: One closing question, no offer buttons, a remembered subject ("26-12-0
 
 | Date | Change | Reason / Reference |
 | :- | :- | :- |
+| "26-12-18" | Removed the opt-in tool-calling path (`AskTools`, `GroqReply`, `ask.use_tools`, `ask.tool_model`); every question uses the one-call planner | Off by default, set in no environment (owner confirmed for Laravel Cloud); [Surgical Backend Cleanup](26-12-18-backend-cleanup.md) |
 | "26-12-06" | Replaced the Capitol-only report RAG draft with a public FAQ and figures box | Owner: "more tailored towards FAQ, or QNA", with figures from the database |
 | "26-12-06" | Dropped the pgvector-first design; Upstash holds a copy of repository JSON | Owner: "stop being bias, think as an architect" |
 | "26-12-06" | Reduced the models to gpt-oss-120b, whisper-large-v3 and browser speech; Orpheus dropped | Owner: "Too many models" |

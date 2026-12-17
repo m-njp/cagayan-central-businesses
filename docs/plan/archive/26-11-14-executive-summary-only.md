@@ -74,7 +74,7 @@ Out of scope: changes to the Executive Summary parser. Its modules and version 1
 
 Owner clarification during implementation: preserve the blur overlay, Python phase events and existing 0.5-second upload pacing. Development iterations use small fixtures or a selected Executive Summary PDF. Only the approved before/after benchmarks use all committed finance data, in isolated test databases. This optimization adds no bulk-import selector or UI pacing change.
 
-Optimization completed "26-11-14": matched two-worker command wall time **456.851s to 379.458s**, saving **77.393s (16.9%)**. Each full-data case eliminates 4,509 SQL query events. All three retain the same 28 assertions and matching normalized hashes for 5,174 ledger rows and 2,828 statistics rows. The cost is 14 to 16 MiB more peak PHP memory (maximum 100 MiB). The reseed's unchanged metric refresh still takes 188.618s. Final targeted verification passed **104 tests / 717 assertions**, including one real PDF queue case, in 25.838s wall; scoped Pint/PHPStan pass. All 1,482 preservation checksums match and temporary probes are removed. Detailed phases, SQL-event timing limits, corrected profiling setup and retained coverage are in the [timing report](../../engineering/executive-summary-verification.md#import-lookup-optimization). No full CI, browser test, province-wide development reload or parser suite was repeated for this optimization. The original integration/pre-push gate remains pending separately.
+Optimization completed "26-11-14": matched two-worker command wall time **456.851s to 379.458s**, saving **77.393s (16.9%)**. Each full-data case eliminates 4,509 SQL query events. All three retain the same 28 assertions and matching normalized hashes for 5,174 ledger rows and 2,828 statistics rows. The cost is 14 to 16 MiB more peak PHP memory (maximum 100 MiB). The reseed's unchanged metric refresh still takes 188.618s. Final targeted verification passed **104 tests / 717 assertions**, including one real PDF queue case, in 25.838s wall; scoped Pint/PHPStan pass. All 1,482 preservation checksums match and temporary probes are removed. Detailed phases, SQL-event timing limits, corrected profiling setup and retained coverage are in the timing report, see [Folded Handoff Record](#folded-handoff-record). No full CI, browser test, province-wide development reload or parser suite was repeated for this optimization. The original integration/pre-push gate remains pending separately.
 
 Final review follow-up: an uppercase manual-UUID fixture exposed case normalization needed by the preloaded map. The corrected lowercase/uppercase pair passed 2 tests / 8 assertions; scoped Pint/PHPStan passed again. Only that affected pair was rerun. All benchmark cases have no manual figures, so their matched evidence remains valid.
 
@@ -107,12 +107,56 @@ Static design review covered shared surfaces, tabbed guides, N/A reasons, report
 
 Fresh pre-commit verification: `composer test:fast` passed all 497 tests with 3,678 assertions (458.336 seconds reported by Pest); `composer data:finances:test` passed all 694 tests in 29.21 seconds. The first sandboxed PHP attempt could not connect to local PostgreSQL; the successful run used local database access. `git diff --check` passed. The normal commit and pre-push hooks still enforce frontend checks, PHP static checks, build and aggregate CI.
 
-The [consolidated Executive Summary Only handoff](../../engineering/executive-summary-handoff.md) is the entry point for the next developer. It records inherited D49 scope separately from this session's changes, known limits, targeted commands, local-only artifacts and the completed integration gate. `composer dev` was started at about 15:05 PHT on "26-11-14"; HTTP 200 was rechecked at 19:58 PHT, with Vite on port 5173. Reuse existing services and recheck transient server state before starting another instance. This documentation refresh ran link and whitespace checks only; no application tests, build or import was needed.
+The consolidated Executive Summary Only handoff was the entry point for the next developer; its lasting content is in the [Folded Handoff Record](#folded-handoff-record). It records inherited D49 scope separately from this session's changes, known limits, targeted commands, local-only artifacts and the completed integration gate. `composer dev` was started at about 15:05 PHT on "26-11-14"; HTTP 200 was rechecked at 19:58 PHT, with Vite on port 5173. Reuse existing services and recheck transient server state before starting another instance. This documentation refresh ran link and whitespace checks only; no application tests, build or import was needed.
 
 ## Earlier Verification Before Final Integration
 
-See the [verification and timing report](../../engineering/executive-summary-verification.md). All 25 staged output files match canonical CSVs. Both history manifests pass, and all parser modules match the continuation's starting hashes; the handoff's 694-test parser result is retained. The retirement migration is applied; all 5,174 Executive Summary figure/review checksums match before and after migration, import and final verification. The import loaded 348 documents and 5,174 figures with no new, changed-to-Pending or removed figures (85.602 seconds).
+See the verification and timing report in the [Folded Handoff Record](#folded-handoff-record). All 25 staged output files match canonical CSVs. Both history manifests pass, and all parser modules match the continuation's starting hashes; the handoff's 694-test parser result is retained. The retirement migration is applied; all 5,174 Executive Summary figure/review checksums match before and after migration, import and final verification. The import loaded 348 documents and 5,174 figures with no new, changed-to-Pending or removed figures (85.602 seconds).
 
 Initial full Pest profile: 490 tests, 484 passed, two failed assertions and four fixture errors (581.845 seconds wall). These were fixed; targeted import/Economy/download checks passed 76 tests in 20.397 seconds. The latest aggregate CI took 486.608 seconds: frontend checks, 33 Node tests, Pint and PHPStan passed, then Pest passed 491/492 in 417.797 seconds with one additional Windows fixture error. That fixture was fixed; all 29 evidence-review tests passed in 22.818 seconds. After the source-formatter correction, all 13 analytics tests passed in 2.464 seconds. Final frontend check, TypeScript, build, scoped Pint and the newly built login-path security test pass. No full green aggregate run is claimed.
 
 Actual source verification: all 520 individual workbook download lookups pass; the complete archive contains 868 reports and verifies every member checksum (56.249 seconds). All 521 collection copies are preserved; one identical duplicate shares a download. The old 516 register rows are byte-preserved, with four new rows appended. Scoped static design/privacy review found no remaining blocker; browser checks were excluded by the owner. Nothing was committed or pushed. The remaining plan checkbox is the integration/pre-push aggregate gate, not a request to rerun every test after documentation edits.
+
+## Folded Handoff Record
+
+Added "26-12-18" by the [Surgical Backend Cleanup](../active/26-12-18-backend-cleanup.md). The Executive Summary Only handoff and its verification and timing report were folded into this plan and removed from `docs/engineering/`. The full text of both, including the per-phase profiling tables, is in Git: `git show 206f169:docs/engineering/executive-summary-handoff.md` and `git show 206f169:docs/engineering/executive-summary-verification.md`.
+
+### Retired by D49
+
+| Area | Retired Behavior |
+| :- | :- |
+| Python | Workbook reader, workbook audit, their commands and workbook-reading tests |
+| Finance CSV intake | Workbook lines and dependent derived lines, the `intake` column, workbook documents and figures in active CSVs, replay of frozen history |
+| Laravel | Workbook and ZIP upload and extraction branches, `workbook_towns`, workbook-specific corroboration and finding paths |
+| Interface | Revenue Sources, workbook report-kind selection and related guide and finding copy |
+
+The workbook collector, archive helpers, source register, individual downloads and the ZIP download stay. Collecting and downloading workbooks is separate from reading figures. The source library labels four workbook kinds: Financial Statements, General Fund Annex, AAPSI and Appendices.
+
+### Frozen History
+
+| History Folder | Preserved Rows |
+| :- | :- |
+| `data/towns/finances/history/26-11-14-workbook-reading-retirement/` | 1,217 figures, 423 findings, 1,381 reviews, 516 documents, with checksum manifest |
+| `data/towns/finances/history/26-11-14-workbook-retirement/` | Earlier 1,062 figures and 3,577 findings, with checksum manifest |
+
+The importer never reads these folders.
+
+### Matched Import Results
+
+Two workers, the same three tests and 28 assertions before and after. Combined command wall time fell from 456.851s to 379.458s (16.9%).
+
+| Case | JUnit Seconds Before | JUnit Seconds After | Query Events Before / After | Peak PHP MiB Before / After |
+| :- | -: | -: | -: | -: |
+| Committed COA import | 125.269 | 96.264 | 20,013 / 15,504 | 72 / 88 |
+| Full seeder creating demo accounts | 126.388 | 97.348 | 20,431 / 15,922 | 74 / 90 |
+| Full reseed preserving an existing account | 325.656 | 277.475 | 20,424 / 15,915 | 86 / 100 |
+
+Worker times overlap, so their sum is not the combined wall time.
+
+### Rules That Carry Forward
+
+- Do not restore a workbook reader, workbook upload, `intake` column, `workbook_towns`, history replay or Revenue Sources without a new owner decision.
+- Verify every changed Executive Summary value against its original PDF page.
+- Develop with small fixtures or one selected municipality and year PDF. The bulk CSV importer is not the blur-overlay pipeline.
+- Keep the upload's blur progress overlay and its 0.5-second pacing. Never slow database work to hold the progress screen open.
+- If the Vite dev server keeps serving an old file after a change, compare `http://localhost:5173/resources/js/<file>` with the file on disk and save the file again.

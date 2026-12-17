@@ -9,8 +9,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// P3 with P12 and D21. Anonymous, one new wish per cooldown, a few edits per window.
-
 const COOKIE = 'wish_submitter';
 
 beforeEach(function () {
@@ -19,9 +17,6 @@ beforeEach(function () {
     $this->bakery = BusinessType::factory()->create(['code' => 'bakery', 'name' => 'Bakery']);
 });
 
-/**
- * A valid submission, with a form token issued as if the page was opened a little while ago.
- */
 function wishPayload(array $overrides = []): array
 {
     return [
@@ -116,7 +111,6 @@ test('the network is kept only as a keyed hash that changes every day', function
 test('one network can bring in only so many new respondents a day', function () {
     config(['cagayan.wishes.new_respondents_per_network_per_day' => 2]);
 
-    // Each request has no cookie, as when someone clears cookies between submissions.
     foreach (range(1, 2) as $respondent) {
         $this->post(route('public.wishes.store'), wishPayload())->assertSessionHasNoErrors();
     }
@@ -251,7 +245,6 @@ test('unknown towns and types are rejected', function () {
 test('the form is rate limited per network address', function () {
     config(['cagayan.wishes.per_hour_per_ip' => 2]);
 
-    // Fresh browsers each time, as when cookies are cleared. The hourly limit still holds.
     $this->post(route('public.wishes.store'), wishPayload());
     $this->post(route('public.wishes.store'), wishPayload());
     $this->post(route('public.wishes.store'), wishPayload())->assertTooManyRequests();

@@ -7,7 +7,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** A Business Type or Focus Tag name: plain text, unique ignoring case, and with a usable slug for its code. */
+/** A Business Category or Business Type name: plain text, unique ignoring case, and with a usable slug for its code. */
 final class CategoryName implements ValidationRule
 {
     /** A renamed record keeps its code, so only a new one is checked against codes. */

@@ -28,7 +28,6 @@ it('matches demo.php for Tuguegarao City, seeds other towns, and preserves non-s
         ->and($townsWithWishes)->toBeGreaterThan(5)
         ->and(Wish::query()->whereKey($residentWish->id)->exists())->toBeTrue();
 
-    // Rerunning replaces seeded rows cleanly without duplicating them or removing resident submissions.
     $this->seed(WishSeeder::class);
 
     expect(Wish::query()->count())->toBe($firstTotal)

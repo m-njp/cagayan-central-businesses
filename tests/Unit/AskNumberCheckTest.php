@@ -3,7 +3,6 @@
 use App\Data\AskVerificationFacts;
 use App\Services\AskNumberCheck;
 
-/** The model was given Income of ₱1,328,465,373.12 in FY2023 and ₱1,465,000,000.00 in FY2024. */
 const ASK_GIVEN = 'Tuguegarao City|Income|FY2023|₱1.33 billion; FY2024|₱1.47 billion; exact 1328465373.12 and 1465000000.00';
 
 it('passes a number the model was given, in words, short or exact form', function (string $answer) {

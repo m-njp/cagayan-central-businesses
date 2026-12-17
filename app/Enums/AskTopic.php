@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** What a question to Ask Kita is about (26-12-06), so a town named in a permit question reads no figures. */
+/** What a question to Ask Kita is about, so a town named in a permit question reads no figures. */
 enum AskTopic: string
 {
     case Finances = 'finances';

@@ -26,19 +26,9 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use RuntimeException;
 
+/** Application defaults, rate limiters, authorization gates and the sign-in audit listeners. */
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        //
-    }
-
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         $this->configureDefaults();

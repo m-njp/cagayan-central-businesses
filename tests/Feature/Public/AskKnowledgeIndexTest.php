@@ -30,11 +30,6 @@ afterEach(function () {
     }
 });
 
-/**
- * Points the index at a fresh directory holding one entries file (Windows fixture rule, testing.md).
- *
- * @param  list<array<string, mixed>>  $entries
- */
 function askKnowledgeFixture(array $entries): void
 {
     $relative = 'storage/framework/testing/ask-'.uniqid();
@@ -43,7 +38,6 @@ function askKnowledgeFixture(array $entries): void
     config(['cagayan.ask.knowledge_path' => '../'.$relative]);
 }
 
-/** @return list<array<string, mixed>> */
 function askUpsertedItems(): array
 {
     return Http::recorded(fn (Request $request): bool => $request->url() === ASK_UPSERT)
@@ -195,8 +189,6 @@ it('wipes the namespace and sends every entry again, with finance lines and Busi
 it('loads every shipped entry with a known page and every braced word filled', function () {
     ['entries' => $entries, 'skipped' => $skipped] = app(AskKnowledge::class)->load();
 
-    // Start a business pointers wait for a team member to verify their source (.claude/rules/content.md); nothing else
-    // may be skipped.
     $unexpected = collect($skipped)->reject(fn (string $reason, string $id): bool => str_starts_with($id, 'start-business-')
         && in_array($reason, ['no page and no verified_on', 'no page and no verified_by'], true));
 

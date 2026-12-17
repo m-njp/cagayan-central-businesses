@@ -16,7 +16,7 @@ final class AskWishesQuery
 {
     public function __construct(private readonly SampleWishesQuery $sampleWishes) {}
 
-    public function get(?string $kind = null, int $limit = 15): ?AskWishes
+    public function get(): ?AskWishes
     {
         $snapshot = $this->sampleWishes->get();
 
@@ -29,17 +29,13 @@ final class AskWishesQuery
 
         foreach ($snapshot->items as $item) {
             [$itemKind, $code] = explode(':', $item['id'], 2);
-            $normalizedKind = $itemKind === 'specific' ? 'specific' : 'type';
-
-            if ($kind !== null && $kind !== 'all' && $normalizedKind !== $kind) {
-                continue;
-            }
+            $kind = $itemKind === 'specific' ? 'specific' : 'type';
 
             $items[] = new AskWishItem(
                 label: $item['label'],
                 count: $item['count'],
-                kind: $normalizedKind,
-                active: $normalizedKind === 'type' ? ($active[$code] ?? null) : null,
+                kind: $kind,
+                active: $kind === 'type' ? ($active[$code] ?? null) : null,
             );
         }
 
@@ -50,7 +46,7 @@ final class AskWishesQuery
             asOf: $snapshot->asOf,
             period: $snapshot->period,
             sourceLabel: $snapshot->source,
-            items: array_slice($items, 0, max(1, min(30, $limit))),
+            items: array_slice($items, 0, (int) config('cagayan.ask.wishes_max')),
             totalWishes: $total,
         );
     }

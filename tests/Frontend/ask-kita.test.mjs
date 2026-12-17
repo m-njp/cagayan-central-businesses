@@ -149,7 +149,6 @@ void test('only a well formed answer is read from the response', () => {
             thread: null,
         },
     );
-    // Offers stay in the sealed thread on the server (26-12-09); an older reply that still carries them keeps none.
     assert.deepEqual(
         parseAnswer(
             '{"data":{"status":"clarify","text":"Rank by what?","sources":[],"offers":[{"label":"Highest Income","question":"Which town has the highest income?"}],"thread":"sealed"}}',

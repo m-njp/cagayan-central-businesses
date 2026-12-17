@@ -98,7 +98,7 @@ final class TownAtlasQuery
      */
     private function province(array $row): TownProfile
     {
-        $total = fn (string $m) => TownFigure::fromNullable($row["total_{$m}"] ?? null, $row["total_{$m}_year"] ?? null, $row["total_{$m}_source"] ?? null);
+        $total = fn (string $measure) => TownFigure::fromNullable($row["total_{$measure}"] ?? null, $row["total_{$measure}_year"] ?? null, $row["total_{$measure}_source"] ?? null);
 
         return new TownProfile(
             code: '0201500000',

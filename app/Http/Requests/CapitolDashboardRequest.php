@@ -35,7 +35,7 @@ final class CapitolDashboardRequest extends FormRequest
             }
             if ($this->filled('barangay')) {
                 $census = app(WorkspaceMapQuery::class)->census($this->string('town')->toString());
-                if (! collect($census['features'] ?? [])->contains(fn (array $f) => $f['properties']['psgc_code'] === $this->input('barangay'))) {
+                if (! collect($census['features'] ?? [])->contains(fn (array $feature) => $feature['properties']['psgc_code'] === $this->input('barangay'))) {
                     $validator->errors()->add('barangay', 'Choose a barangay in the selected town.');
                 }
             }

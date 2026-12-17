@@ -14,7 +14,7 @@ use stdClass;
 
 /**
  * M28 active, new and closed business counts for the connected town by industry or Business Category, summed from
- * stats_area_year in SQL. No sales figure is sent: declared sales were removed from Business Trends (26-10-29).
+ * stats_area_year in SQL. Counts only, no sales.
  */
 final class BusinessTrendsQuery
 {

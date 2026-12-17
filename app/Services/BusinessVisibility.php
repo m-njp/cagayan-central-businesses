@@ -10,7 +10,7 @@ final class BusinessVisibility
 {
     public static function apply(Builder $query, string $alias = 'b'): Builder
     {
-        return $query->when(! config('cagayan.simulated'), fn (Builder $q) => $q->where("{$alias}.is_simulated", false));
+        return $query->when(! config('cagayan.simulated'), fn (Builder $visible) => $visible->where("{$alias}.is_simulated", false));
     }
 
     public static function allows(Business $business): bool

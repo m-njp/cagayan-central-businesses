@@ -57,9 +57,4 @@ class BusinessFactory extends Factory
     {
         return $this->state(fn () => ['record_status' => $status]);
     }
-
-    public function size(SizeCategory $size): static
-    {
-        return $this->state(fn () => ['size_category' => $size]);
-    }
 }

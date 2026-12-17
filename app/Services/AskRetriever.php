@@ -37,13 +37,13 @@ final class AskRetriever
      * @param  list<array{entry: AskKnowledgeEntry, aliases: list<string>}>  $terms
      * @return list<array{title: string, text: string, page: ?string, source_url: ?string, topic: string}>
      */
-    public function retrieve(string $query, ?string $previousQuestion = null, array $terms = [], bool $prependTerms = true): array
+    public function retrieve(string $query, ?string $previousQuestion, array $terms): array
     {
         $aliases = $terms === [] ? [] : array_merge(...array_map(fn (array $term): array => $term['aliases'], $terms));
         $search = trim(implode(' ', [$previousQuestion ?? '', $query, ...$aliases]));
         $found = $this->search($search, $query);
 
-        // Blend top local lexical hits when Upstash returns few matches so exact title/acronym questions stay accurate.
+        // Word matches fill in when Upstash returns few entries, so exact title and acronym questions still find theirs.
         $topK = (int) config('cagayan.ask.top_k');
 
         if (count($found) < $topK) {
@@ -61,7 +61,7 @@ final class AskRetriever
             }
         }
 
-        foreach ($prependTerms ? $terms : [] as $term) {
+        foreach ($terms as $term) {
             if (! in_array($term['entry']->title, array_column($found, 'title'), true)) {
                 array_unshift($found, $this->row($term['entry']));
             }

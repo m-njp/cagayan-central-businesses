@@ -64,13 +64,13 @@ final class BusinessDirectoryQuery
                 DB::table('business_permits as p')->whereColumn('p.business_id', 'b.id')->orderByDesc('p.year')->limit(1)->select('p.valid_until'),
                 'permit',
             )
-            ->when($filters['q'], fn ($q, string $term) => $q->whereRaw('lower(b.business_name) like ?', ['%'.mb_strtolower(addcslashes($term, '%_\\')).'%']))
-            ->when($filters['record'], fn ($q, string $record) => $q->where('b.record_status', $record))
-            ->when($filters['barangay'], fn ($q, string $code) => $q->where('g.psgc_code', $code))
-            ->when($filters['category'], fn ($q, string $code) => $q->where('c.code', $code))
-            ->when($filters['type'], fn ($q, string $code) => $q->where('t.code', $code))
-            ->when($filters['industry'], fn ($q, string $section) => $q->where('t.psic_section', $section))
-            ->when($filters['status'], fn ($q, string $status) => $q->where('latest.status', $status))
+            ->when($filters['q'], fn ($query, string $term) => $query->whereRaw('lower(b.business_name) like ?', ['%'.mb_strtolower(addcslashes($term, '%_\\')).'%']))
+            ->when($filters['record'], fn ($query, string $record) => $query->where('b.record_status', $record))
+            ->when($filters['barangay'], fn ($query, string $code) => $query->where('g.psgc_code', $code))
+            ->when($filters['category'], fn ($query, string $code) => $query->where('c.code', $code))
+            ->when($filters['type'], fn ($query, string $code) => $query->where('t.code', $code))
+            ->when($filters['industry'], fn ($query, string $section) => $query->where('t.psic_section', $section))
+            ->when($filters['status'], fn ($query, string $status) => $query->where('latest.status', $status))
             ->select('b.public_id', 'b.business_name', 't.name as type_name', 'c.code as category',
                 'g.name as barangay', 'b.year_established', 'latest.status', 'b.record_status')
             ->selectRaw(PermitStatus::SQL.' as permit_status', PermitStatus::bindings());

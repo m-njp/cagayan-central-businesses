@@ -12,7 +12,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// Admin-class values that must never reach the directory (P8).
 const OWNER_SENTINEL = 'Sentinel Owner Zed';
 const CONTACT_SENTINEL = '09998887777';
 const DIRECTORY_SALES = '8765432.10';

@@ -37,7 +37,7 @@ final class AnalyticsCatalogQuery
 
     /**
      * The catalog with the Sum of Reporting Towns and the selected town's finances. Other towns load once on demand
-     * through town(), so the first page stays small (frontend.md, "Local Selection Contract", 26-11-14).
+     * through town(), so the first page stays small (frontend.md, "Local Selection Contract").
      */
     public function get(string $town): AnalyticsCatalog
     {

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * A town's barangays (Tuguegarao City unless another is named) with their published census population and M18
  * shade, computed in SQL (metrics.md, "Town figures"). Maps read this, not the boundary files, so a verified
- * count shows without a rebuild (Data Entry, Phase 4).
+ * count shows without a rebuild.
  */
 final class BarangayAtlasQuery
 {

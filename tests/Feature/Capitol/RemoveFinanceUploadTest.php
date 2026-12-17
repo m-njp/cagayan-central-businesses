@@ -23,7 +23,6 @@ beforeEach(function () {
     $this->staff->assignedTowns()->attach($this->town->id);
 });
 
-/** An upload that was read, with the year's document it created and one pending figure on it. */
 function readUpload(Municipality $town, FinanceFigureStatus $status = FinanceFigureStatus::Pending): FinanceUpload
 {
     $upload = FinanceUpload::factory()->for($town)->create(['status' => FinanceUploadStatus::Done]);

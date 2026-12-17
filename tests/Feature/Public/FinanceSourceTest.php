@@ -10,14 +10,11 @@ use App\Services\PublicWorkbooks;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// The stored COA report behind a signed-off figure. Only verified figures resolve; the file comes from the ledger, never the request.
-
 beforeEach(function () {
     $this->app->instance(PublicExecutiveSummaries::class, new PublicExecutiveSummaries(base_path('data/towns/zz-source-test')));
     $this->app->instance(PublicWorkbooks::class, new PublicWorkbooks(base_path('data/towns/zz-source-test')));
 });
 
-/** A COA workbook copy registered the way data/towns/financial-statements/index.csv records it. */
 function registeredWorkbook(array $overrides = []): array
 {
     $root = base_path('data/towns/zz-source-test');

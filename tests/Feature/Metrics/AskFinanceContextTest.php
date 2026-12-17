@@ -19,7 +19,6 @@ function askQuestion(array $townIds, string $line, int $from, int $to, bool $spa
     return new AskFigureQuestion($townIds, [$line], $from, $to, $span, $ranking);
 }
 
-/** @param  list<AskFigureRow>  $rows */
 function askRow(array $rows, string $town, int $year): ?AskFigureRow
 {
     return collect($rows)->first(fn (AskFigureRow $row): bool => $row->town === $town && $row->fiscalYear === $year);
@@ -96,25 +95,26 @@ it('reads towns, lines and years from the words of a question', function () {
     $santoNino = Municipality::factory()->create(['name' => 'Santo Niño']);
     $lalLo = Municipality::factory()->create(['name' => 'Lal-Lo']);
     $intent = app(AskFigureIntent::class);
+    $read = fn (string $question) => $intent->figures($intent->reading($question));
     $last = (int) config('cagayan.performance.last_year');
 
-    $span = $intent->read('What is the increase of Tuguegarao income from 2021 to 2024?');
-    $single = $intent->read('Why did Sto. Nino net income drop in FY2023?');
+    $span = $read('What is the increase of Tuguegarao income from 2021 to 2024?');
+    $single = $read('Why did Sto. Nino net income drop in FY2023?');
 
     expect([$span?->townIds, $span?->lineCodes, $span?->fromYear, $span?->toYear, $span?->namedSpan])
         ->toBe([[$tuguegarao->id], ['performance.revenue'], 2021, 2024, true])
         ->and([$single?->townIds, $single?->lineCodes, $single?->fromYear, $single?->toYear])
         ->toBe([[$santoNino->id], ['performance.surplus'], 2023, min($last, 2023 + config('cagayan.ask.follow_years'))])
-        ->and($intent->read('How is Lallo doing?')?->lineCodes)->toBe(config('cagayan.ask.figure_default_lines'))
-        ->and($intent->read('How is Lallo doing?')?->townIds)->toBe([$lalLo->id])
-        ->and($intent->read('Which town has the highest income?')?->ranking)->toBeTrue()
-        ->and([$intent->read('Which town had the highest income in 2022?')?->fromYear, $intent->read('Which town had the highest income in 2022?')?->toYear])->toBe([2022, 2022])
-        ->and($intent->read('What is Kita?'))->toBeNull()
-        ->and($intent->read('What does Kita show about Tuguegarao?')?->lineCodes)->toBe(config('cagayan.ask.figure_default_lines'))
-        ->and($intent->read('Magkano ang kita ng Tuguegarao?')?->lineCodes)->toBe(['performance.revenue'])
-        ->and($intent->read('How much more did Tuguegarao owe than Lallo?')?->lineCodes)->toBe(['position.liabilities'])
+        ->and($read('How is Lallo doing?')?->lineCodes)->toBe(config('cagayan.ask.figure_default_lines'))
+        ->and($read('How is Lallo doing?')?->townIds)->toBe([$lalLo->id])
+        ->and($read('Which town has the highest income?')?->ranking)->toBeTrue()
+        ->and([$read('Which town had the highest income in 2022?')?->fromYear, $read('Which town had the highest income in 2022?')?->toYear])->toBe([2022, 2022])
+        ->and($read('What is Kita?'))->toBeNull()
+        ->and($read('What does Kita show about Tuguegarao?')?->lineCodes)->toBe(config('cagayan.ask.figure_default_lines'))
+        ->and($read('Magkano ang kita ng Tuguegarao?')?->lineCodes)->toBe(['performance.revenue'])
+        ->and($read('How much more did Tuguegarao owe than Lallo?')?->lineCodes)->toBe(['position.liabilities'])
         ->and($intent->continues('What can you say about Project Kita?'))->toBeFalse()
         ->and($intent->continues('Why did it drop?'))->toBeTrue()
-        ->and($intent->read('Paano mag-apply ng business permit sa Tuguegarao?'))->toBeNull()
-        ->and($intent->read('What is net income?'))->toBeNull();
+        ->and($read('Paano mag-apply ng business permit sa Tuguegarao?'))->toBeNull()
+        ->and($read('What is net income?'))->toBeNull();
 });

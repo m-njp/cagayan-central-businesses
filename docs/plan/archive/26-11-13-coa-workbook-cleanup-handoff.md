@@ -42,7 +42,7 @@ No further broad ingestion or automatic sign-off. No original source deletion, f
 
 ## Verification and Handoff
 
-Completed "26-11-13". The [developer/AI handoff](../../engineering/coa-workbook-handoff.md) is the primary operational context; current source navigation is [the workbook index](../../../data/towns/financial-statements/index.csv). [The intake record](26-11-13-workbook-ingestion-all-governments.md) retains initial authorization and the owner's later scope correction.
+Completed "26-11-13". The developer/AI handoff was the primary operational context; see [Folded Handoff Record](#folded-handoff-record); current source navigation is [the workbook index](../../../data/towns/financial-statements/index.csv). [The intake record](26-11-13-workbook-ingestion-all-governments.md) retains initial authorization and the owner's later scope correction.
 
 ### Final Results
 
@@ -65,3 +65,13 @@ No commit, PR, push or deployment was requested or created. The local server was
 The cleanup does not globally rewrite metric definitions, the generic parser or upload contracts. The nine-line subset is the owner's approved promotion scope for this curated dataset. Future work must integrate the collection-backed 516-source inventory and explicit promotion gate before unscoped canonical regeneration; legacy `sources.csv` covers only the earlier 34 copies. Do not restore archived canonical snapshots over current data or treat a gray status as permission to remove a valid field. Source verification remains separate from import: the 2,177 new observations are Pending because no new sign-off was authorized or performed.
 
 Evidence: `storage/app/source-review/coa/summaries/REPORT.md`, `final-state.csv`, `verification.csv`, `checks.txt`, `source-path-changes.csv`, `excluded-extra-field.csv` and the indexed archives. Known future integration/review work remains explicitly listed in the handoff; it is not hidden by this completion status.
+
+## Folded Handoff Record
+
+Added "26-12-18" by the [Surgical Backend Cleanup](../active/26-12-18-backend-cleanup.md). Workbook reading was retired on "26-11-14" ([D49](../../engineering/decisions.md#d49-executive-summary-only-and-parallel-tests)), so the COA workbook handoff no longer described current work and was removed from `docs/engineering/`. Its full text, including layout limits, UI exclusions and the four expense reconciliations, is in Git: `git show 206f169:docs/engineering/coa-workbook-handoff.md`. The [retirement plan](26-11-14-executive-summary-only.md) explains why workbook parsing was dropped.
+
+What still applies:
+
+- **Where workbooks live.** `data/towns/financial-statements/<report year>/<Municipality>/` holds the registered copies, and [the workbook index](../../../data/towns/financial-statements/index.csv) lists each with its path, SHA-256 and official URL. The unchanged collection originals stay under the ignored `storage/app/source-review/coa/excel-collection*/workbooks/`. Old numeric folder names were PSGC codes, not amounts.
+- **Collection contract.** Official COA Annual Audit Report ZIPs only, newest year first, with a durable checkpoint per download. Keep every `.xlsx` member, reject unsafe archive paths, keep a failed ZIP for retry, and delete a successful ZIP only after its checkpoint. Resume unchanged checkpoints; revalidate a retried or changed source. Never modify an original. Commands live in [the collection guide](../../../tools/coa/COLLECTION.md).
+- **No figures from workbooks.** Workbooks are collected and offered for download only. Totals come from the Executive Summaries.

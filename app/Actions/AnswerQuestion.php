@@ -29,7 +29,6 @@ use App\Services\AskRetriever;
 use App\Services\AskSourceResolver;
 use App\Services\AskTables;
 use App\Services\AskThread;
-use App\Services\AskTools;
 use App\Services\FinanceYears;
 use App\Services\GroqChat;
 use App\Services\SpokenAnswers;
@@ -40,11 +39,11 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Answers one Ask Kita question. Zero-token guards handle the off switch, privacy/injection refusals, first-turn
- * greetings, a "no" to Kita's offer, unpublished years, format-only follow-ups and cache hits. Real questions use the
- * deterministic one-call planner (or optional native tool calling), verify every number against structured SQL facts,
- * build tables from SQL when the answer is a grid or a list, and end with the one next step Kita offers (Slices 12 and
- * 13): the answer covers what was asked, the server writes the closing question, and "yes" takes that offer.
+ * Answers one Ask Kita question. Fixed replies with no model call cover the off switch, privacy and injection
+ * refusals, first-turn greetings, a "no" to Kita's offer, unpublished years, format-only follow-ups and cache hits.
+ * Other questions read their facts from SQL and the knowledge entries, make one model call, check every number in the
+ * reply against those facts, add SQL-built tables where prose cannot carry the answer, and end with the one next step
+ * Kita offers, whose closing question the server writes so a "yes" takes exactly that offer.
  *
  * @phpstan-type Turn array{question: string, digest: string, figures: ?AskFigureQuestion, business: ?AskBusinessQuestion, offers: list<AskOffer>}
  * @phpstan-type Format array{table: bool, exact: bool, expound: bool, list: bool}
@@ -52,7 +51,7 @@ use Throwable;
  */
 final class AnswerQuestion
 {
-    /** Spoken after a table goes into the chat; rotated so Kita does not repeat itself (owner, 26-12-07). */
+    /** Spoken after a table goes into the chat; rotated so Kita does not repeat itself. */
     private const array SPOKEN_TABLE_LINES = [
         'I\'ve put the table in the chat.',
         'The full table is in the chat now.',
@@ -67,7 +66,6 @@ final class AnswerQuestion
         private readonly AskRetriever $retriever,
         private readonly AskContextBuilder $context,
         private readonly AskSourceResolver $sources,
-        private readonly AskTools $tools,
         private readonly GroqChat $chat,
         private readonly AskDailyCap $dailyCap,
         private readonly SpokenAnswers $spoken,
@@ -98,8 +96,8 @@ final class AnswerQuestion
         }
 
         // A turn that answered nothing (not found, MISSING, clarify) keeps the chat's subject, as talk and "no" already
-        // do, so a later "show what you have" stays on the town being discussed (owner report, 26-12-09). A knowledge
-        // answer sets its own subject, so "What is NTA?" then "why does it matter?" is not read as the town's figures.
+        // do, so a later "show what you have" stays on the town being discussed. A knowledge answer sets its own
+        // subject, so "What is NTA?" then "why does it matter?" is not read as the town's figures.
         $previous = $turns === [] ? null : $turns[array_key_last($turns)];
 
         if ($figures === null && $business === null && $previous !== null && $answer->status !== AskAnswerStatus::Answered) {
@@ -203,171 +201,19 @@ final class AnswerQuestion
             return $this->talk($reading, $question, $turns, $spoken, $cacheKey);
         }
 
-        if ((bool) config('cagayan.ask.use_tools', true)) {
-            $toolResult = $this->answerWithTools($question, $turns, $reading, $format, $spoken, $cacheKey);
-
-            if ($toolResult !== null) {
-                return $toolResult;
-            }
-        }
-
-        return $this->deterministicAnswer($question, $turns, $reading, $previous, $format, $spoken, $cacheKey);
+        return $this->groundedAnswer($question, $turns, $reading, $previous, $format, $spoken, $cacheKey);
     }
 
     /**
-     * Native tool-calling loop on gpt-oss-120b (max 1 tool round trip). Returns null to fall back cleanly to the
-     * deterministic 1-call planner if the provider rejects tool JSON or if the model tries to quote numbers without
-     * invoking a tool.
-     *
-     * @param  list<Turn>  $turns
-     * @param  Format  $format
-     * @return Reply|null
-     */
-    private function answerWithTools(string $question, array $turns, AskReading $reading, array $format, bool $spoken, string $cacheKey): ?array
-    {
-        if (! $this->dailyCap->take()) {
-            return $this->busy();
-        }
-
-        $maxTokens = $format['expound'] && ! $spoken ? (int) config('cagayan.ask.max_completion_tokens_expound') : null;
-        $messages = $this->toolMessages($question, $turns, $spoken, $format['expound']);
-
-        $toolModel = (string) config('cagayan.ask.tool_model', 'openai/gpt-oss-20b');
-
-        try {
-            $firstReply = $this->chat->completeWithTools($messages, $this->tools->schemas(), 400, $toolModel);
-        } catch (RequestException $exception) {
-            if ($exception->response->status() === 429) {
-                return $this->busy();
-            }
-
-            // Groq occasionally returns 400 tool_use_failed on OSS models; fall back seamlessly to 1-call planner.
-            if ($exception->response->status() === 400) {
-                Log::info('Ask Kita tool call fell back to deterministic planner', ['status' => 400]);
-
-                return null;
-            }
-
-            Log::warning('Ask Kita tool call failed', ['status' => $exception->response->status()]);
-
-            return null;
-        } catch (Throwable $exception) {
-            Log::warning('Ask Kita tool call failed', ['error' => class_basename($exception)]);
-
-            return null;
-        }
-
-        // Case A: model answered directly without calling a tool (e.g. conversational follow-up or clarification).
-        if ($firstReply->toolCalls === []) {
-            $raw = $firstReply->content ?? '';
-            [$stripped] = $this->cited($raw);
-            $missing = preg_match('/\bMISSING:/', $stripped) === 1;
-            $text = $this->clean((string) preg_replace('/\**\bMISSING:\**\s*/', '', $stripped));
-            $previous = $turns === [] ? null : $turns[array_key_last($turns)];
-            $given = implode(' ', [$question, ...array_column($turns, 'question'), ...array_column($turns, 'digest')]);
-
-            // If the model wrote numbers without fetching data, or said MISSING on a domain question, fall back to SQL/Upstash.
-            if ($text === '' || $missing || ! $this->numbers->passes($text, $given)) {
-                return null;
-            }
-
-            // On a brand-new turn that looks like a data or site question, verify via deterministic retrieval rather than memory.
-            if ($turns === [] && $reading->topic !== AskTopic::Other) {
-                return null;
-            }
-
-            if ($spoken) {
-                $text = $this->clipSpoken($text);
-            }
-
-            return $this->remember($cacheKey, new AskAnswer(
-                status: AskAnswerStatus::Answered,
-                text: $text,
-            ), $previous['figures'] ?? null, $previous['business'] ?? null);
-        }
-
-        // Case B: execute requested read-only PHP tools, build SQL tables, and run pass 2 for the grounded prose answer.
-        $executed = $this->tools->execute($firstReply->toolCalls, $format['exact']);
-        $entries = $executed['entries'];
-        $finance = $executed['finance'];
-        $figures = $executed['figures'];
-        $counts = $executed['counts'];
-        $business = $executed['business'];
-        $wishes = $executed['wishes'];
-        $kind = $this->kind($reading, $figures, $business, $wishes);
-        $tables = $this->tablesFor($finance, $counts, $wishes, $format, false);
-        $offers = $this->offers->for($kind, $figures, $business, $tables, $turns, $wishes);
-
-        if (! $this->dailyCap->take()) {
-            return $this->facts($entries, $finance, $counts, $wishes, $figures, $business, $kind, $turns, $spoken);
-        }
-
-        $pass2Messages = [
-            ...$messages,
-            $firstReply->rawMessage ?? ['role' => 'assistant', 'content' => null, 'tool_calls' => []],
-            ...$executed['messages'],
-        ];
-
-        $guidance = $this->finalGuidance($kind, $tables, $wishes, $counts, $spoken, $format['expound']);
-
-        if ($guidance !== '') {
-            $pass2Messages[] = ['role' => 'system', 'content' => $guidance];
-        }
-
-        $primaryModel = (string) config('cagayan.ask.chat_model');
-
-        try {
-            $raw = $this->completeWithFallback($pass2Messages, $maxTokens, $primaryModel);
-        } catch (RequestException $exception) {
-            if ($exception->response->status() === 413) {
-                return $this->tokenIntensive($finance, $counts, $wishes, $tables, $figures, $business);
-            }
-
-            if ($exception->response->status() === 429) {
-                return $this->busy();
-            }
-
-            Log::warning('Ask Kita answer pass failed', ['status' => $exception->response->status()]);
-
-            return $this->facts($entries, $finance, $counts, $wishes, $figures, $business, $kind, $turns, $spoken);
-        } catch (Throwable $exception) {
-            Log::warning('Ask Kita answer pass failed', ['error' => class_basename($exception)]);
-
-            return $this->facts($entries, $finance, $counts, $wishes, $figures, $business, $kind, $turns, $spoken);
-        }
-
-        $toolContext = implode("\n\n", array_column($executed['messages'], 'content'));
-
-        return $this->finalizeAnswer(
-            raw: $raw,
-            toolContext: $toolContext,
-            question: $question,
-            turns: $turns,
-            reading: $reading,
-            entries: $entries,
-            finance: $finance,
-            figures: $figures,
-            counts: $counts,
-            business: $business,
-            wishes: $wishes,
-            tables: $tables,
-            offers: $offers,
-            kind: $kind,
-            spoken: $spoken,
-            cacheKey: $cacheKey,
-        );
-    }
-
-    /**
-     * Upgraded deterministic 1-call path: uses AskFigureIntent, AskFinanceContextQuery, AskBusinessCountsQuery,
-     * AskWishesQuery and AskRetriever directly, then makes one Groq call.
+     * Reads the question's figures, business counts, wishes and knowledge, then makes one model call to write the
+     * answer from them.
      *
      * @param  list<Turn>  $turns
      * @param  Turn|null  $previous
      * @param  Format  $format
      * @return Reply
      */
-    private function deterministicAnswer(
+    private function groundedAnswer(
         string $question,
         array $turns,
         AskReading $reading,
@@ -376,8 +222,8 @@ final class AnswerQuestion
         bool $spoken,
         string $cacheKey,
     ): array {
-        $business = $this->businessQuestion($reading, $previous, false);
-        $figures = $business !== null ? null : $this->figureQuestion($reading, $previous, false);
+        $business = $this->businessQuestion($reading, $previous);
+        $figures = $business !== null ? null : $this->intent->figures($reading, $reading->followsPrevious ? $previous['figures'] ?? null : null);
         $wishes = ($reading->wishes || $reading->topic === AskTopic::Wishes) ? $this->wishes->get() : null;
 
         // For "best businesses to start" questions, also pull growing Business Categories if simulated/real counts exist.
@@ -403,8 +249,8 @@ final class AnswerQuestion
         $counts = $business === null ? null : $this->businesses->get($business);
         $hasSqlData = $finance !== null || $counts !== null || $wishes !== null;
 
-        // Save ~700-1,000 input tokens on SQL-answered questions by skipping Upstash blurbs unless the visitor asked
-        // to expound on a named glossary term. Non-SQL questions still get full hybrid Upstash + lexical retrieval.
+        // A question SQL answers sends no knowledge entries unless the visitor asked to expound on a named glossary
+        // term; other questions search the knowledge entries.
         $entries = $hasSqlData
             ? ($reading->terms !== [] && $format['expound']
                 ? array_slice(array_map(fn (array $term): array => [
@@ -419,11 +265,9 @@ final class AnswerQuestion
                 $question,
                 $reading->followsPrevious ? $previous['question'] ?? null : null,
                 $this->retriever->glossaryByTitles($reading->terms),
-                true,
             );
 
-        // Only return the fixed "still gathering business records" reply when there are ALSO no wishes or knowledge hits.
-        // Not cached: the reply should change as soon as records arrive.
+        // Not cached, so the reply changes as soon as business records arrive.
         if ($business !== null && ($counts === null || ($counts->rows === [] && $counts->series === [])) && $wishes === null && $entries === []) {
             return [
                 'answer' => new AskAnswer(AskAnswerStatus::NotFound, __('Kita does not have business counts for that yet. It is still gathering business records.')),
@@ -445,7 +289,6 @@ final class AnswerQuestion
         $context = $this->context->build($entries, $finance, $counts, $wishes, $tables, $format['exact'], $leaders);
         $messages = $this->messages($context, $question, $turns, $kind, $spoken, $format['expound'], $tables);
 
-        // Pre-flight token guard: stop before spending a 413 Groq call and return an honest message (+ SQL tables).
         if ($this->chat->estimateTokens($messages) > (int) config('cagayan.ask.max_input_tokens', 4500)) {
             Log::info('Ask Kita skipped oversized prompt', ['estimated_tokens' => $this->chat->estimateTokens($messages), 'kind' => $kind->value]);
 
@@ -485,7 +328,7 @@ final class AnswerQuestion
 
         return $this->finalizeAnswer(
             raw: $raw,
-            toolContext: $context,
+            context: $context,
             question: $question,
             turns: $turns,
             reading: $reading,
@@ -504,9 +347,9 @@ final class AnswerQuestion
     }
 
     /**
-     * Cleans model prose, checks MISSING, runs series-aware AskNumberCheck, resolves real sources vs honest page links,
-     * and caches the final AskAnswer. A MISSING reply or a failed number check is returned but never cached, so one
-     * bad model turn cannot pin a degraded answer for everyone.
+     * Cleans the model's reply, checks its numbers against the facts, resolves its sources and caches the answer. A
+     * MISSING reply or a failed number check is returned but never cached, so one bad model turn cannot pin a degraded
+     * answer for everyone.
      *
      * @param  list<Turn>  $turns
      * @param  list<array{title: string, text: string, page: ?string, source_url: ?string, topic: string}>  $entries
@@ -516,7 +359,7 @@ final class AnswerQuestion
      */
     private function finalizeAnswer(
         string $raw,
-        string $toolContext,
+        string $context,
         string $question,
         array $turns,
         AskReading $reading,
@@ -540,11 +383,11 @@ final class AnswerQuestion
             $text = $this->clipSpoken($text);
         }
 
-        $given = $toolContext.' '.$question.' '.implode(' ', array_column($turns, 'digest'));
+        $given = $context.' '.$question.' '.implode(' ', array_column($turns, 'digest'));
         $facts = $this->context->facts($finance, $counts, $wishes);
         $unverified = $text === '' ? '(empty answer)' : $this->numbers->unverified($text, $given, $facts);
 
-        // No offer after "Kita does not have that": a closing question there read as the contradiction the owner reported.
+        // No offer after "Kita does not have that": a closing question there would contradict it.
         if ($missing) {
             $reply = $unverified === null
                 ? new AskAnswer(AskAnswerStatus::NotFound, $text)
@@ -559,8 +402,8 @@ final class AnswerQuestion
             return $this->facts($entries, $finance, $counts, $wishes, $figures, $business, $kind, $turns, $spoken);
         }
 
-        // The table already lists every row; prose that lists them again buries the answer and ran past the completion
-        // limit on a full history (owner report, 26-12-09). Never cached, so the next ask gets a fresh answer.
+        // The table already lists every row; prose that lists them again buries the answer. Never cached, so the next
+        // ask gets a fresh answer.
         if ($tables !== [] && $this->repeatsTable($text)) {
             Log::info('Ask Kita answer repeated its table', ['kind' => $kind->value]);
 
@@ -625,22 +468,8 @@ final class AnswerQuestion
     }
 
     /** @param  Turn|null  $previous */
-    private function figureQuestion(AskReading $reading, ?array $previous, bool $formatOnly): ?AskFigureQuestion
+    private function businessQuestion(AskReading $reading, ?array $previous): ?AskBusinessQuestion
     {
-        if ($formatOnly) {
-            return $previous['figures'] ?? null;
-        }
-
-        return $this->intent->figures($reading, $reading->followsPrevious ? $previous['figures'] ?? null : null);
-    }
-
-    /** @param  Turn|null  $previous */
-    private function businessQuestion(AskReading $reading, ?array $previous, bool $formatOnly): ?AskBusinessQuestion
-    {
-        if ($formatOnly) {
-            return $previous['business'] ?? null;
-        }
-
         $asks = $reading->topic === AskTopic::Businesses;
         $before = $reading->followsPrevious ? $previous['business'] ?? null : null;
 
@@ -681,10 +510,8 @@ final class AnswerQuestion
     }
 
     /**
-     * Tables only where prose cannot carry the answer (owner, 26-12-07): when the visitor asked for a table or the
-     * whole list, after a format-only follow-up, or when the answer is a grid (at least table_grid_rows rows across at
-     * least table_grid_years years) or a filtered list longer than the leaders the prose names. A single figure, a
-     * leader or a one-line trend stays in prose, with a "Show as a Table" offer.
+     * Tables only where prose cannot carry the answer: when the visitor asked for a table or the whole list, after a
+     * format-only follow-up, or when the answer is a grid or a filtered list longer than the leaders the prose names.
      *
      * @param  Format  $format
      * @return list<AskTable>
@@ -735,63 +562,6 @@ final class AnswerQuestion
 
     /**
      * @param  list<Turn>  $turns
-     * @return list<array<string, mixed>>
-     */
-    private function toolMessages(string $question, array $turns, bool $spoken, bool $expound): array
-    {
-        $path = resource_path(config('cagayan.ask.knowledge_path'));
-        $parts = [
-            trim(File::get("{$path}/instructions.txt")),
-            'TOOLS: Call the provided tools to fetch verified government finances, rankings/filters, multi-year business trends, public Business Wish Word Cloud tallies, or Kita knowledge before answering any factual question. You may call multiple tools in one turn (for example, call both get_community_wishes and get_business_trends when asked what businesses to start). Only skip tools for pure conversational remarks (thanks, greetings, clarifying your previous reply). Never answer a factual question from memory.',
-            $spoken ? trim(File::get("{$path}/spoken.txt")) : $this->length($expound),
-        ];
-
-        $messages = [['role' => 'system', 'content' => implode("\n\n", $parts)]];
-
-        foreach ($turns as $turn) {
-            $messages[] = ['role' => 'user', 'content' => $turn['question']];
-            $messages[] = ['role' => 'assistant', 'content' => $turn['digest']];
-        }
-
-        $messages[] = ['role' => 'user', 'content' => $question];
-
-        return $messages;
-    }
-
-    /** @param  list<AskTable>  $tables */
-    private function finalGuidance(AskQuestionKind $kind, array $tables, ?AskWishes $wishes, ?AskBusinessCounts $counts, bool $spoken, bool $expound): string
-    {
-        $path = resource_path(config('cagayan.ask.knowledge_path'));
-        $parts = [];
-        $shape = "{$path}/shapes/{$kind->value}.txt";
-
-        if (File::exists($shape)) {
-            $parts[] = trim(File::get($shape));
-        }
-
-        if ($tables !== []) {
-            $parts[] = $this->tableNote($tables);
-        }
-
-        if ($wishes !== null) {
-            $parts[] = 'Remind the visitor to see the Business Wish Word Cloud on Home for the full picture, and note that wishes are voluntary sample data rather than guaranteed demand or investment advice.';
-        }
-
-        if ($counts !== null && $counts->simulated) {
-            $parts[] = 'Note clearly that business counts and trends are simulated data for presentation purposes.';
-        }
-
-        if ($spoken) {
-            $parts[] = trim(File::get("{$path}/spoken.txt"));
-        } elseif ($expound) {
-            $parts[] = 'The visitor asked for a thorough explanation: give clear, well-structured detail grounded strictly in the tool results.';
-        }
-
-        return implode("\n\n", array_filter($parts));
-    }
-
-    /**
-     * @param  list<Turn>  $turns
      * @param  list<AskTable>  $tables
      * @return list<array{role: string, content: string}>
      */
@@ -816,8 +586,7 @@ final class AnswerQuestion
 
         $messages[] = ['role' => 'user', 'content' => $question];
 
-        // After the question, as on the tools path: "Show Piat over all years" with the rule only in the system prompt
-        // still listed all 36 figures and ran past the completion limit (owner report, 26-12-09).
+        // The table rule follows the question, where the model heeds it; in the system prompt alone it was ignored.
         if ($tables !== []) {
             $messages[] = ['role' => 'system', 'content' => $this->tableNote($tables)];
         }
@@ -1123,8 +892,8 @@ final class AnswerQuestion
     }
 
     /**
-     * Calls the chosen model and automatically falls back once to the paired model (20b <-> 120b) on HTTP 429 so
-     * both Groq free-tier rate-limit buckets are used seamlessly before returning busy.
+     * Calls the chosen model and, on HTTP 429, retries once on the other configured model, which has its own rate
+     * limit.
      *
      * @param  list<array<string, mixed>>  $messages
      */
@@ -1148,8 +917,8 @@ final class AnswerQuestion
     }
 
     /**
-     * Honest callback when a request exceeds the safe token ceiling or Groq responds 413: tells the visitor the task
-     * is token-intensive while still presenting any verified SQL tables and sources already built.
+     * The reply when a prompt is over the token ceiling or Groq answers 413: says so, and still shows any verified
+     * tables and sources already built.
      *
      * @param  list<AskTable>  $tables
      * @return Reply

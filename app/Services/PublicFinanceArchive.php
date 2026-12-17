@@ -46,7 +46,7 @@ final class PublicFinanceArchive
             $files[$file['archiveName']] = ['path' => $file['path'], 'sha256' => $file['sha256']];
             $bytes += (int) filesize($file['path']);
         }
-        // Every registered workbook (26-11-14), so the download matches the report library.
+        // Every registered workbook, so the download matches the report library.
         foreach ($this->workbooks->files() as $file) {
             $files[$file['archiveName']] = ['path' => $file['path'], 'sha256' => $file['sha256']];
             $bytes += (int) filesize($file['path']);

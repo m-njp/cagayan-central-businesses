@@ -11,7 +11,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * The knowledge files and the database are the source of truth and Upstash holds a copy (plan 26-12-06). Only changed
+ * The knowledge files and the database are the source of truth and Upstash holds a copy. Only changed
  * entries are sent, entries that no longer exist are removed, so a second run with no edits changes nothing. --fresh
  * empties the namespace first and sends everything; --optional lets the data scripts run on a laptop with no Upstash.
  */

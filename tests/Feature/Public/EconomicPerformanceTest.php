@@ -65,7 +65,6 @@ test('verified years before the configured first year extend the catalog and the
     FinanceFigure::factory()->for($town)->line('performance.revenue', 2012, '11111111.11')->create();
     $this->artisan('metrics:refresh')->assertSuccessful();
 
-    // The Pending 2012 figure is not published, so the earliest year is the verified 2014.
     $this->get(route('public.economic-performance', ['town' => '0201501000', 'year' => 2014]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -267,15 +266,12 @@ test('public sources trace signed-off and derived figures without exposing pendi
         ->where('performance.catalog.finances.0201529000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['sourceRefs'] === [$revenue->public_id]
             && $points['performance.surplus']['value'] === '300.15'
             && $points['performance.surplus']['sourceRefs'] === [$revenue->public_id, $expenses->public_id])
-        // One evidence entry per figure; the link is our stored copy of the report, never COA's address.
         ->where('performance.catalog.sources.'.$revenue->public_id, [
             'documentKey' => hash('sha256', $file),
             'kind' => 'executive_summary', 'label' => 'Executive Summary', 'town' => 'Tuguegarao City',
             'fiscalYear' => 2024, 'reportYear' => 2025, 'page' => 2, 'location' => 'page 2', 'inputs' => [],
             'url' => route('public.finance-sources.show', $revenue->public_id, absolute: false),
         ])
-        // The Sum of Reporting Towns cites COA Annual Audit Reports as a whole, so the first page carries only the
-        // selected town's evidence; another town's arrives with that town.
         ->where('performance.catalog.finances.0201500000.totals.rows.5.observations', fn ($points) => $points['performance.surplus']['sourceRefs'] === [])
         ->missing('performance.catalog.sources.'.$anotherRevenue->public_id))
         ->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE')->assertDontSee('PENDING REVIEW NOTE')
@@ -301,7 +297,6 @@ test('the first page carries the Sum of Reporting Towns and the selected town on
 
     $this->getJson(route('public.economic-performance.town', '0201501000'))->assertOk()
         ->assertJsonPath('finances.0201501000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['value'] === '50.00');
-    // A town without signed-off figures is not available, never a fetched empty dataset that reads as zero.
     $this->getJson(route('public.economic-performance.town', '0201502000'))->assertOk()->assertExactJson(['finances' => [], 'sources' => []]);
     $this->getJson(route('public.economic-performance.town', '0209999000'))->assertNotFound();
 });

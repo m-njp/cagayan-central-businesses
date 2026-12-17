@@ -32,7 +32,6 @@ function uploadReport(User $user, Municipality $town, string $contents = '%PDF-1
     ]);
 }
 
-/** What `cli.py upload` prints for one Executive Summary. */
 function intakeOutput(string $value = '99846291.10'): string
 {
     return json_encode(['type' => 'result', 'result' => ['parser_version' => '1.1.0', 'issues' => [], 'figures' => [[
@@ -203,7 +202,6 @@ it('refuses duplicate parser observations before any figure or document is writt
     Process::assertRan(fn ($process) => in_array('--events', $process->command, true));
 });
 
-/** What `cli.py upload` prints when admission refuses the file. */
 function refusedOutput(string $kind, string $message): string
 {
     return json_encode(['type' => 'result', 'result' => ['parser_version' => '1.9.0', 'source_sha256' => hash('sha256', 'report'),

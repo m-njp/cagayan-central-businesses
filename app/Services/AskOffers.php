@@ -12,11 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The next step Kita offers after an answer, with no model call (plan 26-12-06-ask-kita, Slices 12 and 13): what the
- * answer left out (the full history, the full ranking, a table, an explanation). The server writes the offer's closing
- * question under the answer and "yes" takes that same offer, so a reply can never jump to something else (owner report,
- * 26-12-09: the model's "Want the full history?" sent a "yes" to a Tuguegarao starter). Answers with no subject offer
- * nothing. Each question is worded so the word lists read it as meant.
+ * The next step Kita offers after an answer, with no model call: what the answer left out (the full history, the full
+ * ranking, a table, an explanation). The server writes the offer's closing question under the answer and "yes" takes
+ * that same offer, so a reply can never jump to something else. Answers with no subject offer nothing. Each question
+ * is worded so the word lists read it as meant.
  */
 final class AskOffers
 {

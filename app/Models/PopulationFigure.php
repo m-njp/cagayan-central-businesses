@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * A proposed census population for a town (no barangay) or one barangay. Nothing here is read by a map: a verified
- * figure is published into town_facts or barangays, and the proposal stays as history (Data Entry, Phase 4).
+ * figure is published into town_facts or barangays, and the proposal stays as history.
  *
  * @property int $id
  * @property string $public_id

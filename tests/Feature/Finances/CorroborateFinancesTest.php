@@ -33,14 +33,12 @@ function corroborationReport(int $year): FinanceDocument
     ]);
 }
 
-/** A figure read from a report: its own year's column, or the prior-year column of the next report. */
 function corroborationFigure(FinanceDocument $report, int $fiscalYear, string $value, array $attributes = []): FinanceFigure
 {
     return FinanceFigure::factory()->for(test()->town)->line('performance.revenue', $fiscalYear, $value)
         ->create(['finance_document_id' => $report->id, ...$attributes]);
 }
 
-/** @param list<array{year: int, severity: string, kind: string, line: string}> $issues */
 function corroborationIssues(array $issues): void
 {
     $root = test()->evidenceRoot;
@@ -67,7 +65,6 @@ it('signs off both reports when they print the same amount to the cent and refre
 
     $this->artisan('finances:corroborate')->assertSuccessful();
 
-    // The 2016 report is the later one, so it is the current figure and the 2015 report's own column is superseded (D35).
     expect($repeated->fresh()->status)->toBe(FinanceFigureStatus::Verified)
         ->and($own->fresh()->status)->toBe(FinanceFigureStatus::Superseded)
         ->and($repeated->fresh()->note)->toBe('Corroborated: the 2015 and 2016 COA reports print the same amount')
@@ -87,7 +84,6 @@ it('keeps figures Pending when the reports differ, are not both available or nam
         ->and($repeated?->fresh()->status ?? FinanceFigureStatus::Pending)->toBe(FinanceFigureStatus::Pending);
     $this->assertDatabaseCount('stats_finance_year', 0);
 })->with([
-    // More than ₱1.00 apart waits for a person (owner, 26-11-14).
     'one peso and one centavo apart' => ['61234568.90', null, true],
     'restated in the later report' => ['70000000.00', null, true],
     'another definition' => ['61234567.89', 'includes_subsidy_from_other_funds', true],
@@ -150,7 +146,6 @@ it('only counts the figures on a dry run', function () {
 it('shows a newest-year figure no later report can confirm yet, with a note saying so, unless a finding covers it', function (array $issues, FinanceFigureStatus $expected) {
     corroborationIssues($issues);
     $newest = corroborationFigure($this->report2016, 2016, '500.00');
-    // 2015 has a later report (2016), so its own column is not a newest-year figure.
     $older = corroborationFigure($this->report2015, 2015, '400.00');
 
     $this->artisan('finances:corroborate')->assertSuccessful();

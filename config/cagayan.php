@@ -243,7 +243,7 @@ return [
 
     ],
 
-    // Population entry (Data Entry, Phase 4, 26-11-03): census years offered, the largest count accepted, changed
+    // Population entry on Data Entry: census years offered, the largest count accepted, changed
     // places per save, and saves per person per minute.
     'population' => [
         'first_year' => 2015,
@@ -414,14 +414,14 @@ return [
     'data_entry' => ['review_per_page' => 10],
 
     /*
-    | Ask Kita question box (plan 26-12-06). Knowledge entries live in resources/content/ask and the
+    | Ask Kita question box. Knowledge entries live in resources/content/ask and the
     | Government Finances Guide; `ask:index` copies them into this environment's Upstash namespace.
     | Search keeps the top_k closest entries scoring at least similarity_min (0 to 1, higher is closer) and within
     | similarity_window of the best match.
     */
     'ask' => [
         // Off switch for the public box. The daily cap stays under Groq's free 1,000 requests a day for gpt-oss-120b,
-        // whose 8,000 tokens a minute is the tighter limit (checked on the account 26-12-06).
+        // whose 8,000 tokens a minute is the tighter limit.
         'enabled' => (bool) env('ASK_ENABLED', true),
         'question_max' => 300,
         // Long enough for the plain-figures fallback, which lists every figure the question named.
@@ -434,49 +434,43 @@ return [
         'thread_minutes' => 120,
         'thread_digest_chars' => 400,
         'thread_max' => 10000,
-        // Answer length by request: answer what was asked first, deeper when asked to explain or expand (26-12-07).
+        // Answer length by request: answer what was asked first, deeper when asked to explain or expand.
         'answer_words' => ['default' => 60, 'expound' => 280],
         'max_completion_tokens_expound' => 1600,
         // Rows in one answer table; a ranking of every government plus the Sum of Reporting Towns fits.
         'table_rows_max' => 30,
         // A table goes under an answer when asked for, on a list request, or when the answer is a grid: at least
         // table_grid_rows rows (towns, lines or groups) across at least table_grid_years years. A single figure, a leader
-        // or a one-line trend stays in prose with a "Show as a Table" offer (owner, 26-12-07).
+        // or a one-line trend stays in prose with a "Show as a Table" offer.
         'table_grid_rows' => 2,
         'table_grid_years' => 3,
         // Rankings and business lists send the model only this many leaders unless the visitor asked for the list.
         'context_leaders' => 5,
-        // Max compact rows sent to the model so all 29 towns fit for single-year rankings without downsampling.
-        'context_rows_max' => 120,
-        // Kept for compatibility where legacy callers cap a multi-year province breakdown.
-        'context_towns_max' => 5,
+        // Word Cloud wishes sent with one answer.
+        'wishes_max' => 15,
         // A spoken answer is cut to this many sentences, whatever the model wrote (Talk With Kita).
         'spoken_sentences_max' => 2,
         'search_cache_minutes' => 720,
         'requests_per_minute' => 6,
         'daily_cap' => 900,
         'cache_minutes' => 720,
-        // Default answering stays on gpt-oss-120b (1-call compact context = ~700-1,100 tokens) for best Taglish and
-        // analytical quality, with gpt-oss-20b handling optional tool selection (separate TPM pool) and 429 fallback.
+        // The fallback model has its own rate limit, so a 429 on one model retries once on the other.
         'chat_model' => env('ASK_CHAT_MODEL', 'openai/gpt-oss-120b'),
-        'tool_model' => env('ASK_TOOL_MODEL', 'openai/gpt-oss-20b'),
         'fallback_model' => env('ASK_FALLBACK_MODEL', 'openai/gpt-oss-20b'),
         // Pre-flight input token ceiling kept safely below Groq's 8,000 TPM free limit.
         'max_input_tokens' => (int) env('ASK_MAX_INPUT_TOKENS', 4500),
         // Contextual sentence-boundary chunking for Upstash Vector embeddings.
         'chunk_max_chars' => 700,
         'chunk_overlap_chars' => 100,
-        // Tool calling stays opt-in (ASK_USE_TOOLS=true) because 2-call tool loops spend extra tokens on 8k TPM.
-        'use_tools' => (bool) env('ASK_USE_TOOLS', false),
-        // Voice (26-12-06): the browser records, Groq Whisper writes it down, and the audio is never stored. A recording
-        // stops after silence_seconds of quiet (owner: 2 seconds), a tap, or record_max_seconds. Each transcription counts
+        // Voice: the browser records, Groq Whisper writes it down, and the audio is never stored. A recording
+        // stops after silence_seconds of quiet, a tap, or record_max_seconds. Each transcription counts
         // in daily_cap. Turbo is the faster Whisper, so a spoken turn is answered sooner.
         'transcription_model' => env('ASK_TRANSCRIPTION_MODEL', 'whisper-large-v3-turbo'),
         'transcription_prompt' => 'Kita, Cagayan, Tuguegarao City, Peñablanca, Lal-Lo, Sto. Niño, COA, Income, Expenses, Net Income, barangay, negosyo.',
         'record_max_seconds' => 30,
         'silence_seconds' => 2,
         'audio_max_kb' => 2048,
-        // Kita's voice (26-12-06): Groq Orpheus reads answers in one of its six English voices. Orpheus takes 200
+        // Kita's voice: Groq Orpheus reads answers in one of its six English voices. Orpheus takes 200
         // characters a request, so an answer goes in parts, each counted in daily_cap and cached with the answer. The first
         // part is short so the first sound comes sooner. A blank ASK_SPEECH_VOICE, a reply longer than speech_parts_max
         // parts, or any failure leaves it to the browser voice. The browser plays Kita's voice at speech_rate, keeping
@@ -521,7 +515,7 @@ return [
             'performance.expenses' => ['expense', 'expenses', 'expenditure', 'expenditures', 'spending', 'spend', 'spends', 'spent', 'gastos', 'gastusin'],
             'position.equity' => ['government equity', 'net assets', 'equity'],
             'position.assets' => ['asset', 'assets', 'ari-arian'],
-            // "How much does Tuguegarao owe" asks for Liabilities (owner report, 26-12-06).
+            // "How much does Tuguegarao owe" asks for Liabilities.
             'position.liabilities' => ['liability', 'liabilities', 'debt', 'debts', 'owe', 'owes', 'owed', 'owing', 'payable', 'payables', 'borrowed', 'borrowing', 'borrowings', 'utang', 'pagkakautang'],
             'budget.allotments_continuing' => ['continuing allotment', 'continuing allotments'],
             'budget.obligations_continuing' => ['continuing obligation', 'continuing obligations'],
@@ -541,10 +535,10 @@ return [
         // A question with no figure words of its own reads the previous question's figures only when it points back.
         'follow_up_words' => ['it', 'its', 'that', 'those', 'they', 'them', 'there', 'why', 'how about', 'what about', 'compared', 'ito', 'iyan', 'yan', 'bakit', 'paano naman'],
         // A message with no subject of its own that asks to see something ("then show what is existing") reads the
-        // subject being discussed (owner report, 26-12-09).
+        // subject being discussed.
         'show_words' => ['show', 'give', 'display', 'what you have', 'existing', 'available', 'ipakita', 'patingin'],
         // A question naming no year reads the latest year, a named year reads that year; each row carries its change from
-        // the year before. History, trend and heading words read every year (26-12-07).
+        // the year before. History, trend and heading words read every year.
         'default_years' => 1,
         'follow_years' => 0,
         // A follow-up naming another town with one of these adds it to the towns before instead of replacing them.
@@ -579,15 +573,14 @@ return [
         'first_year' => 2013,
         'last_year' => 2025,
         'value_max' => '999999999999.99',
-        'coa_url' => 'https://www.coa.gov.ph/reports/annual-audit-reports/aar-local-government-units/',
         'source_url_max' => 500,
         'review_batch_max' => 200,
-        // Report grid (26-11-03): changed cells per save, and finance writes per person per minute.
+        // Report grid: changed cells per save, and finance writes per person per minute.
         'entry_changes_max' => 60,
         'writes_per_minute' => 20,
         'note_max' => 500,
         'location_max' => 255,
-        // Reports uploaded on Capitol Finances (26-11-03). One file is read at a time by tools/coa (`cli.py upload`) on the
+        // Reports uploaded on Capitol Finances. One file is read at a time by tools/coa (`cli.py upload`) on the
         // queue, never the repository-wide extraction. Only an Executive Summary PDF is read (D49).
         'uploads' => [
             'file_max_kb' => 30720,

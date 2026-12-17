@@ -36,7 +36,7 @@ final class AskContextBuilder
         ?AskWishes $wishes,
         array $tables,
         bool $exact,
-        ?int $leaders = null,
+        ?int $leaders,
     ): string {
         $sections = [];
 
@@ -226,12 +226,8 @@ final class AskContextBuilder
     }
 
     /**
-     * Dense matrix encoding of verified COA rows: keeps all 29 towns and all 12 years in ~200-350 tokens instead of
-     * verbose per-cell pipe tables (~1,400 tokens). Preserves province comparison for any town decline year.
-     */
-    /**
-     * A question with no year loads only the latest year, so the model is told the other years exist; without this it
-     * read "CONTEXT holds FY2025" as "Kita has only FY2025" and wrote MISSING (owner report, 26-12-09).
+     * A question with no year loads only the latest year, so the model is told the other years exist; otherwise it
+     * reads the context as the only year Kita has.
      */
     private function yearsNote(AskFinanceContext $finance): ?string
     {
@@ -266,18 +262,18 @@ final class AskContextBuilder
             );
         }
 
-        foreach ($finance->summaries as $s) {
+        foreach ($finance->summaries as $summary) {
             $lines[] = sprintf(
                 'Stats %s FY%d (%d reporting): avg %s, med %s, %d positive, %d deficit, %d up, %d down',
-                $s->line,
-                $s->fiscalYear,
-                $s->reportingCount,
-                $s->average === null ? 'N/A' : $this->compactPeso($s->average, $exact),
-                $s->median === null ? 'N/A' : $this->compactPeso($s->median, $exact),
-                $s->positiveCount,
-                $s->negativeCount,
-                $s->increasedCount,
-                $s->decreasedCount,
+                $summary->line,
+                $summary->fiscalYear,
+                $summary->reportingCount,
+                $summary->average === null ? 'N/A' : $this->compactPeso($summary->average, $exact),
+                $summary->median === null ? 'N/A' : $this->compactPeso($summary->median, $exact),
+                $summary->positiveCount,
+                $summary->negativeCount,
+                $summary->increasedCount,
+                $summary->decreasedCount,
             );
         }
 
@@ -287,17 +283,17 @@ final class AskContextBuilder
             return implode("\n", $lines);
         }
 
-        // Ranking / single-year province view: ultra-compact ordered town list (all 29 towns in ~240 tokens).
+        // A ranking or single-year province view is one compact ordered town list.
         if ($finance->question->ranking) {
-            foreach (collect($finance->rows)->groupBy(fn (AskFigureRow $r): string => "{$r->line}|{$r->fiscalYear}") as $group) {
+            foreach (collect($finance->rows)->groupBy(fn (AskFigureRow $row): string => "{$row->line}|{$row->fiscalYear}") as $group) {
                 $first = $group->first();
 
                 if ($first === null) {
                     continue;
                 }
 
-                $sum = $group->first(fn (AskFigureRow $r): bool => $r->reportingTowns !== null);
-                $towns = $group->filter(fn (AskFigureRow $r): bool => $r->reportingTowns === null)->values();
+                $sum = $group->first(fn (AskFigureRow $row): bool => $row->reportingTowns !== null);
+                $towns = $group->filter(fn (AskFigureRow $row): bool => $row->reportingTowns === null)->values();
                 $header = "FY{$first->fiscalYear} {$first->line}";
 
                 if ($leaders !== null && $towns->count() > $leaders) {
@@ -336,8 +332,8 @@ final class AskContextBuilder
 
         // Single or multi-town time series: one compact line per (town, line). Include Sum of Reporting Towns only
         // when province itself was requested, or for the latest year and any decline year (for M26 province context).
-        $townRows = array_values(array_filter($finance->rows, fn (AskFigureRow $r): bool => $r->reportingTowns === null));
-        $sumRows = array_values(array_filter($finance->rows, fn (AskFigureRow $r): bool => $r->reportingTowns !== null));
+        $townRows = array_values(array_filter($finance->rows, fn (AskFigureRow $row): bool => $row->reportingTowns === null));
+        $sumRows = array_values(array_filter($finance->rows, fn (AskFigureRow $row): bool => $row->reportingTowns !== null));
 
         $declineKeys = [];
 
@@ -347,7 +343,7 @@ final class AskContextBuilder
             }
         }
 
-        foreach (collect($townRows)->groupBy(fn (AskFigureRow $r): string => "{$r->town}|{$r->line}") as $group) {
+        foreach (collect($townRows)->groupBy(fn (AskFigureRow $row): string => "{$row->town}|{$row->line}") as $group) {
             $first = $group->first();
 
             if ($first === null) {
@@ -386,7 +382,7 @@ final class AskContextBuilder
                 $sorted = $group->sortBy('fiscalYear')->values();
                 $kept = $provinceOnly
                     ? $sorted
-                    : $sorted->filter(fn (AskFigureRow $r): bool => $r->fiscalYear === $finance->question->toYear || isset($declineKeys["{$r->line}|{$r->fiscalYear}"]));
+                    : $sorted->filter(fn (AskFigureRow $row): bool => $row->fiscalYear === $finance->question->toYear || isset($declineKeys["{$row->line}|{$row->fiscalYear}"]));
 
                 if ($kept->isEmpty()) {
                     continue;
@@ -420,8 +416,8 @@ final class AskContextBuilder
 
             foreach ($series as $item) {
                 $byYear = collect($item->points)->keyBy('year');
-                $vals = array_map(function (int $y) use ($byYear): string {
-                    $point = $byYear->get($y);
+                $vals = array_map(function (int $year) use ($byYear): string {
+                    $point = $byYear->get($year);
 
                     return $point === null ? 'N/A' : (string) $point->active;
                 }, $counts->years);

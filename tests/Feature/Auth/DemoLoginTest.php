@@ -4,9 +4,6 @@ use App\Enums\UserRole;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
-// D33. Quick sign in is a password bypass, so it exists on a local machine only.
-
-// CSRF checking is skipped only while the environment is "testing", so these posts carry a token.
 function postDemoLogin(string $uri)
 {
     return test()->withSession(['_token' => 'token'])->post($uri, ['_token' => 'token']);

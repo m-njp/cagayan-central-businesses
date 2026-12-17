@@ -20,7 +20,7 @@ final class ReportDifferencesPrintoutRequest extends FormRequest
         return [
             'year' => ['required', 'integer', 'between:'.config('cagayan.finances.first_year').','.app(FinanceYears::class)->reportLastYear()],
             'town' => ['nullable', 'string', 'regex:/^\d{10}$/', Rule::exists('municipalities', 'psgc_code')],
-            // Extraction Limits are the parser's own and stay on screen only (owner, 26-12-03).
+            // Extraction Limits describe the parser, not the report, so they are not printed.
             'families' => ['required', 'array', 'min:1'],
             'families.*' => ['string', 'distinct', Rule::in(['report', 'between_reports'])],
         ];
