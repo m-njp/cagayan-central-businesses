@@ -12,6 +12,7 @@ import {
     withCoveredMeasure,
     executiveSummary,
     viewFilters,
+    periodFilters,
 } from '../../resources/js/lib/analytics.ts';
 
 await test('source-only AAPSI and Appendices reports remain workbook downloads', async (t) => {
@@ -532,6 +533,7 @@ await test('All is a Charts period, so returning to the table falls back to 5Y',
     assert.deepEqual(viewFilters({ ...filters, period: 'all' }, 'table'), {
         presentation: 'statement',
         period: '5y',
+        year: null,
     });
     assert.equal(
         viewFilters({ ...filters, period: '3y' }, 'table').period,
@@ -540,6 +542,27 @@ await test('All is a Charts period, so returning to the table falls back to 5Y',
     assert.deepEqual(viewFilters({ ...filters, period: 'all' }, 'charts'), {
         presentation: 'trends',
     });
+});
+
+await test('a period chip after one fiscal year returns to the table without that year', (t) => {
+    const pushed = [];
+    t.mock.method(router, 'push', (next) => pushed.push(next));
+    const yearly = { ...filters, presentation: 'summary', year: 2019 };
+    pushFilters(
+        yearly,
+        periodFilters(yearly, '5y'),
+        (query) => '?' + new URLSearchParams(query),
+        (props, next) => ({ ...props, filters: next }),
+    );
+    const params = new URLSearchParams(pushed[0].url);
+    assert.equal(params.get('presentation'), 'statement');
+    assert.equal(params.get('period'), '5y');
+    assert.equal(params.has('year'), false);
+    assert.equal(pushed[0].props({}).filters.year, null);
+    assert.deepEqual(
+        periodFilters({ ...filters, presentation: 'trends', year: 2019 }, '3y'),
+        { period: '3y', presentation: 'trends', year: null },
+    );
 });
 
 await test('the Executive Summary lines up its sections under one year range in COA order', () => {

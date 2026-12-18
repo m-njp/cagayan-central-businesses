@@ -258,12 +258,20 @@ export default function SuggestionsIndex({ page }: Props) {
                                             ].map(([label, value]) => (
                                                 <dl
                                                     key={label}
-                                                    className="flex flex-col-reverse justify-end gap-2 bg-card p-5 lg:p-6"
+                                                    className="flex min-w-0 flex-col-reverse justify-end gap-2 bg-card p-5 lg:p-6"
                                                 >
                                                     <dt className="type-label text-muted-foreground">
                                                         {label}
                                                     </dt>
-                                                    <dd className="type-figure">
+                                                    {/* Words are not a figure: the figure size clips them in a half-width cell. */}
+                                                    <dd
+                                                        className={
+                                                            value ===
+                                                            NOT_AVAILABLE
+                                                                ? 'type-heading text-muted-foreground'
+                                                                : 'type-figure'
+                                                        }
+                                                    >
                                                         {value}
                                                     </dd>
                                                 </dl>

@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import PerformanceVisual from '@/components/charts/performance-visual';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { periodFilters } from '@/lib/analytics';
 import type {
     AnalyticsFilters,
     FinancialHistory,
@@ -38,13 +39,12 @@ export function PeriodToggle({
             aria-label="Period"
             onValueChange={(period) => {
                 if (period)
-                    onChange({
-                        period: period as AnalyticsFilters['period'],
-                        presentation:
-                            filters.presentation === 'summary'
-                                ? 'statement'
-                                : filters.presentation,
-                    });
+                    onChange(
+                        periodFilters(
+                            filters,
+                            period as AnalyticsFilters['period'],
+                        ),
+                    );
             }}
         >
             {filters.period === '2y' && (

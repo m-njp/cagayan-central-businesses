@@ -123,9 +123,11 @@ export default function AreaMap({
             role="region"
             aria-label={label}
         >
+            {/* Back and Forward remount the page; reusing the map instance avoids a blank canvas while it rebuilds. */}
             <Map
                 ref={ref}
                 mapLib={maplibregl}
+                reuseMaps
                 initialViewState={{
                     bounds,
                     fitBoundsOptions: { padding: MAP_PADDING },

@@ -177,7 +177,10 @@ export function selectedBusiness(
     };
 }
 
-/** Table or Charts. All is a Charts period only, so the table falls back to 5Y. */
+/**
+ * Table or Charts. All is a Charts period only, so the table falls back to 5Y. The table is a period ending at the
+ * latest year, so it drops a fiscal year picked for the Yearly Summary.
+ */
 export function viewFilters(
     filters: AnalyticsFilters,
     view: 'table' | 'charts',
@@ -186,6 +189,22 @@ export function viewFilters(
     return {
         presentation: 'statement',
         period: filters.period === 'all' ? '5y' : filters.period,
+        year: null,
+    };
+}
+
+/** A period chip leaves the Yearly Summary for the table and drops its fiscal year. */
+export function periodFilters(
+    filters: AnalyticsFilters,
+    period: AnalyticsFilters['period'],
+): Partial<AnalyticsFilters> {
+    return {
+        period,
+        presentation:
+            filters.presentation === 'summary'
+                ? 'statement'
+                : filters.presentation,
+        year: null,
     };
 }
 
