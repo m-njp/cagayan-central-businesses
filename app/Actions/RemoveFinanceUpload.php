@@ -54,12 +54,10 @@ final class RemoveFinanceUpload
         return null;
     }
 
-    /** The year's document this upload created, when no other upload shares its file. */
+    /** The year's document this upload created; uploads are unique by municipality, year, kind and file, so none shares it. */
     private function document(FinanceUpload $upload, bool $lock = false): ?FinanceDocument
     {
-        $shared = FinanceUpload::query()->where('sha256', $upload->sha256)->whereKeyNot($upload->id)->exists();
-
-        return $shared ? null : FinanceDocument::query()->uploaded()
+        return FinanceDocument::query()->uploaded()
             ->where('municipality_id', $upload->municipality_id)->where('fiscal_year', $upload->fiscal_year)
             ->where('kind', $upload->kind)->where('sha256', $upload->sha256)
             ->when($lock, fn ($query) => $query->lockForUpdate())->first();

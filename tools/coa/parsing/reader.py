@@ -10,10 +10,11 @@ from pathlib import Path
 import pdfplumber
 import pypdfium2
 
-from parsing.models import Progress, emit
+from parsing.models import Progress, Word, emit
 from parsing.settings import AUTO_LIMIT, fileType
 
 ENGINES = ("pdfplumber", "pdfium")
+BOX_PADDING = 1.5
 # Characters a PDF can carry that would hide a label from the patterns: a non-breaking space, a soft hyphen, PDFium's
 # soft line-break hyphen U+FFFE ("Appropriations￾Continuing", Gattaran 2020) and the fi and fl ligatures.
 _CHARACTERS = str.maketrans({" ": " ", "­": "-", "￾": "-", "ﬁ": "fi", "ﬂ": "fl"})
@@ -58,6 +59,44 @@ def readPages(path: Path, engine: str, progress: Progress = None) -> list[tuple[
     if engine == "pdfplumber":
         return _readWithPdfplumber(path, progress)
     return _readWithPdfium(path, progress)
+
+
+def readWords(path: Path, pageNumber: int) -> list[Word]:
+    """pdfplumber's words on one page with their boxes, cleaned like the page text."""
+    if fileType(path) != "pdf":
+        raise ValueError(f"{path.name} is not a PDF")
+    with pdfplumber.open(path, pages=[pageNumber]) as pdf:
+        page = pdf.pages[0]
+        words = [
+            Word(item["text"].translate(_CHARACTERS), item["x0"], item["x1"], item["top"], item["bottom"])
+            for item in page.extract_words()
+        ]
+        page.close()
+    return words
+
+
+def readBoxText(path: Path, pageNumber: int, word: Word) -> str:
+    """The text pdfium finds inside one word's box, so the second reader confirms an amount at its position. The box
+    grows by BOX_PADDING points to take in a glyph's edge, never far enough to reach the next column."""
+    document = pypdfium2.PdfDocument(path)
+    try:
+        page = document[pageNumber - 1]
+        try:
+            height = page.get_height()
+            textPage = page.get_textpage()
+            try:
+                return textPage.get_text_bounded(
+                    left=word.x0 - BOX_PADDING,
+                    bottom=height - word.bottom - BOX_PADDING,
+                    right=word.x1 + BOX_PADDING,
+                    top=height - word.top + BOX_PADDING,
+                ).translate(_CHARACTERS)
+            finally:
+                textPage.close()
+        finally:
+            page.close()
+    finally:
+        document.close()
 
 
 def textLines(pages: list[tuple[int, str]]) -> list[tuple[int, str]]:

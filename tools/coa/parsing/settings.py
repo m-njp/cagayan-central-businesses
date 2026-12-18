@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 # Bump when extraction rules change, so imported rows show which rules produced them.
-VERSION = "1.9.0"
+VERSION = "2.0.0"
 
 TOOL = Path(__file__).resolve().parents[1]
 ROOT = TOOL.parents[1]
@@ -33,6 +33,11 @@ CHANGE_FACTOR = Decimal("3")
 CHANGE_FLOOR = Decimal("1000000")
 # The longest committed Executive Summary has 15 pages; a full Annual Audit Report runs past a hundred.
 MAX_SUMMARY_PAGES = 35
+
+# An amount is under a column when its right edge is within this share of the gap between the two year columns from
+# that column's edge, and at least the rest of the gap from every other column. Learned per page, so no coordinate is
+# fixed; the 348 committed reports place every clean figure in its own year this way (shadow run "26-12-18").
+POSITION_MARGIN = 0.2
 
 # Older Gattaran summaries wrap the expense label and its qualifier across six lines.
 LABEL_LINES = 8

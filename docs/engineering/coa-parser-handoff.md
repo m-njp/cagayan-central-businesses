@@ -1,5 +1,7 @@
 # COA Parser 1.9.0 Handoff
 
+> Superseded by parser 2.0.0 on "26-12-18" (D54). Start from [the 2.0.0 plan](../plan/active/26-12-18-coa-parser-v2-accuracy.md) and [tools/coa/ARCHITECTURE.md](../../tools/coa/ARCHITECTURE.md). This page records 1.9.0 as handed off.
+
 Written "26-12-18" for a reader with no chat history. Plan: [COA Parser Hardening](../plan/active/26-12-17-coa-parser-handoff.md). Parser guide: [tools/coa/README.md](../../tools/coa/README.md). Decision: D53.
 
 ## Current State

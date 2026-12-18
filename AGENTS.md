@@ -149,6 +149,7 @@ If a product rule, metric, or privacy rule looks wrong, or two docs disagree, st
 | Feature status | `docs/team/roadmap.md` |
 | Boundary files | `data/boundaries/README.md` |
 | Town figures (population, budgets) | `data/towns/README.md` |
+| COA parser (`tools/coa/`) | `tools/coa/ARCHITECTURE.md`, `tools/coa/GLOSSARY.md` |
 | Barangay population | `data/barangays/README.md` |
 
 ## Skills

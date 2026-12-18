@@ -60,6 +60,17 @@ class TableRow:
 
 
 @dataclass(frozen=True)
+class Word:
+    """One word pdfplumber finds on a page, with its box in points from the top left corner."""
+
+    text: str
+    x0: float
+    x1: float
+    top: float
+    bottom: float
+
+
+@dataclass(frozen=True)
 class LineMatch:
     """The catalog line a printed label names, its definition variant and the label text that matched."""
 
@@ -116,14 +127,17 @@ KINDS: dict[str, tuple[str, str]] = {
     "unsupported_units": ("reading", "error"),
     "wrong_document_kind": ("reading", "error"),
     "year_order_unproven": ("reading", "error"),
+    # Reading, for information only.
+    "province_unconfirmed": ("reading", "info"),
     # Reading, shown for review.
     "cell_unexplained": ("reading", "warning"),
     "implausible_change": ("reading", "warning"),
     "line_not_found": ("reading", "warning"),
     "municipality_unconfirmed": ("reading", "warning"),
     "page_without_text": ("reading", "warning"),
-    "province_unconfirmed": ("reading", "warning"),
     "read_with_fallback_engine": ("reading", "warning"),
+    # Placed by where it is printed and confirmed by the second reader, so a person still confirms it on the page.
+    "read_by_position": ("reading", "warning"),
     # The report's own page.
     "balance_mismatch": ("report", "error"),
     "conflicting_values": ("report", "error"),

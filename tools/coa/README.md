@@ -1,10 +1,10 @@
 # Finance Parser
 
-The parser reads COA Executive Summary PDFs into figures and findings (version 1.9.0). It reads nothing else: workbook reading was retired on "26-11-14" (D49), and the original workbooks stay downloadable. The retired reader is described in the [workbook cleanup record](../../docs/plan/archive/26-11-13-coa-workbook-cleanup-handoff.md#folded-handoff-record).
+The parser reads COA Executive Summary PDFs into figures and findings (version 2.0.0). It reads nothing else: workbook reading was retired on "26-11-14" (D49), and the original workbooks stay downloadable. The retired reader is described in the [workbook cleanup record](../../docs/plan/archive/26-11-13-coa-workbook-cleanup-handoff.md#folded-handoff-record).
 
 Python reads official COA files. Laravel decides what may be stored. Parsing never verifies or publishes a figure.
 
-For downloading the PDFs and workbooks from COA, see [COA PDF Collection](COLLECTION.md).
+How a report flows through the parser, stage by stage, is in [ARCHITECTURE.md](ARCHITECTURE.md). The words used for it are in [GLOSSARY.md](GLOSSARY.md). For downloading the PDFs and workbooks from COA, see [COA PDF Collection](COLLECTION.md).
 
 ## Start Here
 
@@ -16,6 +16,8 @@ For downloading the PDFs and workbooks from COA, see [COA PDF Collection](COLLEC
 | Read every committed report into the CSVs | `composer data:finances:extract` (add `-- --workers 1` to read in one process) |
 | Read one PDF as an upload | `composer data:finances:parse -- <pdf> <year> --town "Tuguegarao City" --events --pace 0` |
 | Load the CSVs into the database | `composer data:finances` |
+| Score the figures against cells people read off the page | `composer data:finances:accuracy` (answer key in `data/towns/finances/answer-key.csv`) |
+| Draw a sample for people to read into the answer key | `composer data:finances:sample` |
 
 `cli.py` is the only entry point. On first use it creates `.venv` from `requirements-dev.txt`, then runs itself inside it. `requirements.txt` (pdfplumber and pypdfium2) is what the parser needs at run time and what Laravel Cloud installs. Python code uses camelCase (AGENTS.md, "Python layout").
 
@@ -25,14 +27,15 @@ For downloading the PDFs and workbooks from COA, see [COA PDF Collection](COLLEC
 | :- | :- |
 | `parsing/` | One PDF in, figures and findings out. Never writes files or prints. |
 | `parsing/report.py` | `readExecutiveSummary` (the fallback ladder, second-reader confirmation, town check) and `admitUpload` (whether an upload is the expected Executive Summary at all). |
-| `parsing/reader.py` | The two PDF readers, their character clean-up and the peso grammar. |
+| `parsing/reader.py` | The two PDF readers, their character clean-up and the peso grammar; word positions and the second reader's text inside one cell. |
+| `parsing/geometry.py` | Pure placement of a held row's amounts under year columns learned from the same page (2.0.0). |
 | `parsing/table.py` | Finds the Financial Highlights table and matches row labels to `data/towns/finances/lines.csv`. |
 | `parsing/checks.py` | Checks inside one report, checks between reports, the repairs a neighbouring report proves, and `confidenceScore`. |
 | `parsing/models.py` | Data types, and `KINDS`: every finding kind with its family and severity. |
 | `parsing/settings.py` | Version, paths, thresholds and file helpers. |
-| `commands/` | `extract.py` (every committed report to the CSVs), `upload.py` (one uploaded PDF to JSON for the queue job), `sample.py` (accuracy sample). |
+| `commands/` | `extract.py` (every committed report to the CSVs), `upload.py` (one uploaded PDF to JSON for the queue job), `sample.py` (accuracy sample), `accuracy.py` (score against the answer key). |
 | `collecting/` | COA downloads and the public ZIP check. |
-| `tests/` | One file per module. `test_evidence.py` and `test_tuguegarao.py` are protected corpus tests: never change them to pass a change (`.claude/rules/coa-collection.md`). |
+| `tests/` | One file per module. `test_evidence.py` and `test_tuguegarao.py` are protected corpus tests: never change them to pass a change (`.claude/rules/coa-collection.md`). `test_faults.py` damages real pages and requires the row to stay held. |
 
 ## One Upload, Start to End
 
@@ -100,16 +103,17 @@ Each amount goes down the ladder only as far as it must:
 
 1. pdfplumber reads the table, and PDFium confirms every amount on its page.
 2. When pdfplumber misses a core line or fails, PDFium reads the table instead, and pdfplumber confirms it.
-3. What one report cannot settle, a neighbouring report may prove: swapped column years, a stale budget heading, or the year of a lone amount beside a blank cell.
-4. Everything else stays a finding for a reviewer, who reads the page. A cell is never guessed and never recorded as zero.
+3. A row text reading holds (a lone amount, a split row, unreadable year headings) may be settled by where its amounts print, with the second reader reading the same digits in that cell and the arithmetic unchanged (`read_by_position`, never signed off automatically). See [ARCHITECTURE.md](ARCHITECTURE.md#position-rung-200).
+4. What one report cannot settle, a neighbouring report may prove: swapped column years, a stale budget heading, or the year of a lone amount beside a blank cell. A neighbour that contradicts a position withdraws the figure.
+5. Everything else stays a finding for a reviewer, who reads the page. A held core row gets the amount the report's own arithmetic implies as a hint, never as a figure. A cell is never guessed and never recorded as zero.
 
 Both readers map a non-breaking space to a space, a soft hyphen and PDFium's U+FFFE to a hyphen, and the fi and fl ligatures to letters before any pattern runs.
 
 ## Findings
 
-`KINDS` in `parsing/models.py` is the one list, and every finding comes from `finding(kind, message, ...)`. Each kind has a family: `report` (the summary disagrees with itself as printed), `between_reports` (two reports differ) or `reading` (the parser's limit). Never put a kind in `report` unless the printed page proves it. Laravel decides what blocks sign-off in `FinanceReportIssues::blocksVerification`, and Report Differences explains each kind in `resources/js/pages/capitol/report-differences/finding-guide.ts`.
+`KINDS` in `parsing/models.py` is the one list, and every finding comes from `finding(kind, message, ...)`. Each kind has a family: `report` (the summary disagrees with itself as printed), `between_reports` (two reports differ) or `reading` (the parser's limit). Never put a kind in `report` unless the printed page proves it. Laravel decides what blocks sign-off in `FinanceReportIssues::blocksVerification`, and `resources/js/lib/finding-guide.ts` explains each kind in plain words.
 
-To add a kind: add it to `KINDS`, raise it with `finding()`, decide in `blocksVerification` whether it holds sign-off, and add its guide entry. `test_models.py` fails while a catalogued kind is never raised.
+To add a kind, follow [Where to Change Things](ARCHITECTURE.md#where-to-change-things). Three tests fail until it is done: `test_models.py` (never raised), `tests/Unit/FinanceKindsTest.php` (no blocking decision) and `tests/Frontend/finding-guide.test.mjs` (no plain sentence).
 
 ## When a Report Does Not Read
 
@@ -131,6 +135,7 @@ To add a kind: add it to `KINDS`, raise it with `finding()`, decide in `blocksVe
 
 ## History
 
+- **2.0.0, "26-12-18"** ([plan](../../docs/plan/active/26-12-18-coa-parser-v2-accuracy.md), D54). Position settles held rows with the second reader's digits (`read_by_position`, blocking); neighbours reconcile positions; arithmetic hints on held core rows; `province_unconfirmed` is info; the accuracy answer key; plain-language guide for every kind.
 - **1.9.0, "26-12-17"** ([plan](../../docs/plan/active/26-12-17-coa-parser-handoff.md)). Uploads run the batch checks with neighbouring reports; `year_order_unproven`; proven-figure confidence; upload admission; parallel extraction.
 - **1.8.0, "26-12-03"**. Blank cells placed by a neighbouring report, every core cell read or explained, budget order and negative checks, structured printed, expected and difference amounts.
 - **1.4.0, "26-11-12"** ([plan](../../docs/plan/archive/26-11-12-coa-accuracy-and-differences.md)). One source of truth in the committed CSVs, finding families, second-reader confirmation by line, year, sign, definition and page.

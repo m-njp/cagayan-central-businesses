@@ -84,6 +84,7 @@
             "Composer\\Config::disableProcessTimeout",
             "python tools/coa/cli.py sample"
         ],
+        "data:finances:accuracy": "python tools/coa/cli.py accuracy",
         "data:finances:test": [
             "Composer\\Config::disableProcessTimeout",
             "python tools/coa/cli.py test"

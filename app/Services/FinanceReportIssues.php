@@ -17,6 +17,9 @@ final class FinanceReportIssues
         'province_mismatch', 'document_year_mismatch', 'duplicate_document_elsewhere',
     ];
 
+    /** Parser warnings that hold sign-off; FinanceKindsTest makes every other warning kind an explicit advisory one. */
+    public const array BLOCKING_WARNINGS = ['line_not_found', 'read_by_position'];
+
     private readonly string $root;
 
     public function __construct(?string $root = null)
@@ -121,7 +124,7 @@ final class FinanceReportIssues
         }
 
         return $issue['severity'] === 'error' || in_array($issue['kind'], [
-            'digits_unconfirmed', 'engine_failed', 'header_years_missing', 'header_years_repeated', 'line_not_found',
+            'digits_unconfirmed', 'engine_failed', 'header_years_missing', 'header_years_repeated', ...self::BLOCKING_WARNINGS,
         ], true);
     }
 
