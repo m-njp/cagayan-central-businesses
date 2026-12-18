@@ -1,6 +1,6 @@
 import type { FeatureCollection, Geometry } from 'geojson';
 
-export type AreaProperties = {
+type AreaProperties = {
     psgc_code: string;
     name: string;
     population?: number | null;

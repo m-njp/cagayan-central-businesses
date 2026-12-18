@@ -10,7 +10,7 @@ export function LazyProvinceMap(props: ProvinceMapProps) {
     const skeleton = (
         <Skeleton
             role="presentation"
-            className="size-full rounded-2xl bg-current/10"
+            className="size-full rounded-sm bg-current/10"
         />
     );
 

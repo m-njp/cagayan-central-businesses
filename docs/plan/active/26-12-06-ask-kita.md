@@ -178,7 +178,7 @@ Slice 13: One closing question, no offer buttons, a remembered subject ("26-12-0
 
 | Date | Change | Reason / Reference |
 | :- | :- | :- |
-| "26-12-18" | Removed the opt-in tool-calling path (`AskTools`, `GroqReply`, `ask.use_tools`, `ask.tool_model`); every question uses the one-call planner | Off by default, set in no environment (owner confirmed for Laravel Cloud); [Surgical Backend Cleanup](26-12-18-backend-cleanup.md) |
+| "26-12-18" | Removed the opt-in tool-calling path (`AskTools`, `GroqReply`, `ask.use_tools`, `ask.tool_model`); every question uses the one-call planner | Off by default, set in no environment (owner confirmed for Laravel Cloud); [Surgical Backend Cleanup](../archive/26-12-18-backend-cleanup.md) |
 | "26-12-06" | Replaced the Capitol-only report RAG draft with a public FAQ and figures box | Owner: "more tailored towards FAQ, or QNA", with figures from the database |
 | "26-12-06" | Dropped the pgvector-first design; Upstash holds a copy of repository JSON | Owner: "stop being bias, think as an architect" |
 | "26-12-06" | Reduced the models to gpt-oss-120b, whisper-large-v3 and browser speech; Orpheus dropped | Owner: "Too many models" |

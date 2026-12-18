@@ -55,7 +55,7 @@ it('counts Executive Summary findings by family and leaves uncollected reports u
             ->where('differences.years', [2017])
             ->where('differences.rows.0.town', 'Abulug')
             ->where('differences.rows.0.cells.2017', null)
-            ->where('differences.rows.1.cells.2017', ['report' => 1, 'between' => 1, 'reading' => 1, 'pending' => 1, 'verified' => 0]));
+            ->where('differences.rows.1.cells.2017', ['report' => 1, 'between' => 1, 'reading' => 1, 'pending' => 1]));
 });
 
 it('loads one report\'s findings only when it is opened, with stored PDF page links', function () {
@@ -69,7 +69,6 @@ it('loads one report\'s findings only when it is opened, with stored PDF page li
                 ->missing('differences')
                 ->where('detail.town', 'Lasam')
                 ->where('detail.pending', 1)
-                ->where('detail.sourceUrl', route('public.source-reports.show', hash('sha256', $this->document->file), absolute: false))
                 ->has('detail.items', 3)
                 ->where('detail.items.0.kind', 'identity_text_conflict')
                 ->where('detail.items.0.sourceUrl', fn (string $link) => str_ends_with($link, '#page=1'))

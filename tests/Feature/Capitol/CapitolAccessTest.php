@@ -33,5 +33,6 @@ test('only the account name reaches the browser', function () {
     $this->actingAs(User::factory()->create(['name' => 'Ana Reyes']))
         ->get(route('capitol.dashboard'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('auth.user', ['name' => 'Ana Reyes']));
+            ->missing('auth')
+            ->where('workspace.displayName', 'Ana Reyes'));
 });

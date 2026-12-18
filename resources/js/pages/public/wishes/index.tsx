@@ -2,9 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DefinitionList } from '@/components/definition-list';
-import { FigureRow } from '@/components/figure-row';
 import { LazyProvinceMap } from '@/components/map/lazy-province-map';
-import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -37,86 +35,68 @@ export default function SuggestionsIndex({ page }: Props) {
         value: page.myWish?.specificBusiness ?? '',
         visible: false,
     });
-    const [counting, setCounting] = useState(false);
-    const [countFailed, setCountFailed] = useState(false);
     const [tally, setTally] = useState(page.tally);
-    const tallyCache = useRef(new Map<string, WishTally | null>());
-    const cancelCount = useRef<(() => void) | null>(null);
-    const countVersion = useRef(0);
+    const [count, setCount] = useState<'shown' | 'counting' | 'failed'>(
+        'shown',
+    );
+    const tallies = useRef(new Map<string, WishTally | null>());
+    const cancelCount = useRef<() => void>(undefined);
     useEffect(() => () => cancelCount.current?.(), []);
     useEffect(() => {
-        tallyCache.current.clear();
+        tallies.current.clear();
         setTally(page.tally);
     }, [page]);
     // Keep the original timer while the visitor changes their selection.
     const [formToken] = useState(page.formToken);
 
-    // The town and type selection lives in the URL.
+    // The selection lives in the URL; only a count not seen yet asks the server, and a newer choice cancels it.
     const choose = (next: { town: string; type: string }, retry = false) => {
         if (!retry && next.town === town && next.type === type) return;
         setTown(next.town);
         setType(next.type);
-        const version = ++countVersion.current;
         cancelCount.current?.();
-        cancelCount.current = null;
-        setCountFailed(false);
         const query = {
             ...(next.town ? { town: next.town } : {}),
             ...(next.type ? { type: next.type } : {}),
         };
         const key = `${next.town}:${next.type}`;
-        if (
-            !next.town ||
-            !next.type ||
-            (!retry && tallyCache.current.has(key))
-        ) {
+        if (!next.town || !next.type || (!retry && tallies.current.has(key))) {
+            setTally(tallies.current.get(key) ?? null);
+            setCount('shown');
             router.replace({
                 url: index({ query }).url,
                 preserveState: true,
                 preserveScroll: true,
             });
+            return;
         }
-        if (!next.town || !next.type) {
-            setTally(null);
-            setCounting(false);
-        } else if (!retry && tallyCache.current.has(key)) {
-            setTally(tallyCache.current.get(key) ?? null);
-            setCounting(false);
-        } else {
-            setTally(null);
-            setCounting(true);
-            const fail = () => {
-                if (version === countVersion.current) setCountFailed(true);
-                return false;
-            };
-            router.get(index(), query, {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-                only: ['tally'],
-                async: true,
-                showProgress: false,
-                onCancelToken: ({ cancel }) => {
-                    cancelCount.current = cancel;
-                },
-                onSuccess: ({ props }) => {
-                    if (version !== countVersion.current) return;
-                    if (!('tally' in props)) {
-                        fail();
-                        return;
-                    }
-                    const result = props.tally as WishTally | null;
-                    tallyCache.current.set(key, result);
-                    setTally(result);
-                },
-                onError: fail,
-                onHttpException: fail,
-                onNetworkError: fail,
-                onFinish: () => {
-                    if (version === countVersion.current) setCounting(false);
-                },
-            });
-        }
+        const fail = () => {
+            setCount('failed');
+            return false;
+        };
+        setTally(null);
+        setCount('counting');
+        router.get(index(), query, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: ['tally'],
+            async: true,
+            showProgress: false,
+            onCancelToken: ({ cancel }) => {
+                cancelCount.current = cancel;
+            },
+            onSuccess: ({ props }) => {
+                if (!('tally' in props)) return void fail();
+                const result = props.tally as WishTally | null;
+                tallies.current.set(key, result);
+                setTally(result);
+                setCount('shown');
+            },
+            onError: fail,
+            onHttpException: fail,
+            onNetworkError: fail,
+        });
     };
 
     const wish = page.myWish;
@@ -138,7 +118,9 @@ export default function SuggestionsIndex({ page }: Props) {
                         <ArrowLeft aria-hidden="true" />
                     </Link>
                 </Button>
-                <PageHeader title="What Business Do You Wish for Your Town?" />
+                <h1 className="max-w-3xl type-title">
+                    What Business Do You Wish for Your Town?
+                </h1>
             </div>
 
             <Card className="overflow-hidden">
@@ -212,9 +194,8 @@ export default function SuggestionsIndex({ page }: Props) {
                                 specific={specific}
                                 onSpecificChange={setSpecific}
                                 onBeforeSubmit={() => {
-                                    ++countVersion.current;
                                     cancelCount.current?.();
-                                    setCounting(false);
+                                    setCount('shown');
                                 }}
                                 onEndEdit={() => setEditing(false)}
                             />
@@ -222,7 +203,7 @@ export default function SuggestionsIndex({ page }: Props) {
                     </div>
 
                     <aside className="flex flex-col gap-6 border-t bg-muted p-5 md:p-8 lg:border-t-0 lg:border-l">
-                        <div className="h-72 rounded-lg border bg-background p-4 text-primary md:h-96">
+                        <div className="h-72 rounded-sm border bg-background p-4 text-primary md:h-96">
                             <LazyProvinceMap
                                 water
                                 label="Map of the towns of Cagayan with the chosen town filled"
@@ -236,7 +217,7 @@ export default function SuggestionsIndex({ page }: Props) {
                             />
                         </div>
 
-                        {(tally || counting || countFailed) && (
+                        {(tally || count !== 'shown') && (
                             <section
                                 aria-labelledby="count-heading"
                                 className="flex flex-col gap-4"
@@ -244,7 +225,7 @@ export default function SuggestionsIndex({ page }: Props) {
                                 <h2 id="count-heading" className="type-heading">
                                     Suggestions So Far
                                 </h2>
-                                {counting ? (
+                                {count === 'counting' ? (
                                     <p
                                         role="status"
                                         className="flex items-center gap-2 type-meta"
@@ -253,30 +234,41 @@ export default function SuggestionsIndex({ page }: Props) {
                                     </p>
                                 ) : tally ? (
                                     <>
-                                        <FigureRow
-                                            figures={[
-                                                {
-                                                    value: formatCount(
+                                        <Card className="grid grid-cols-2 gap-px overflow-hidden bg-border py-0">
+                                            {[
+                                                [
+                                                    'Suggestions',
+                                                    formatCount(
                                                         tally.wishCount,
                                                     ),
-                                                    label: 'Suggestions',
-                                                },
+                                                ],
                                                 ...(tally.typeName
                                                     ? [
-                                                          {
-                                                              value:
-                                                                  tally.registeredCount ===
-                                                                  null
-                                                                      ? NOT_AVAILABLE
-                                                                      : formatCount(
-                                                                            tally.registeredCount,
-                                                                        ),
-                                                              label: 'Registered Now',
-                                                          },
+                                                          [
+                                                              'Registered Now',
+                                                              tally.registeredCount ===
+                                                              null
+                                                                  ? NOT_AVAILABLE
+                                                                  : formatCount(
+                                                                        tally.registeredCount,
+                                                                    ),
+                                                          ],
                                                       ]
                                                     : []),
-                                            ]}
-                                        />
+                                            ].map(([label, value]) => (
+                                                <dl
+                                                    key={label}
+                                                    className="flex flex-col-reverse justify-end gap-2 bg-card p-5 lg:p-6"
+                                                >
+                                                    <dt className="type-label text-muted-foreground">
+                                                        {label}
+                                                    </dt>
+                                                    <dd className="type-figure">
+                                                        {value}
+                                                    </dd>
+                                                </dl>
+                                            ))}
+                                        </Card>
                                         <p className="type-meta">
                                             {[
                                                 tally.typeName,

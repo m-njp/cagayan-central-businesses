@@ -37,7 +37,7 @@ resources/
       public/           public/home/index.tsx, with home-only sections beside it
     layouts/          page shells: header, bottom bar, footer, the "Simulated data" label
     components/
-      *.tsx             app-wide pieces (page header, figure row, province map)
+      *.tsx             app-wide pieces (guide dialog, row link, Kita logo)
       ui/               shadcn primitives, added with the shadcn CLI
       map/              the map and its layers
       charts/           chart wrappers
@@ -129,7 +129,7 @@ const BarangayMap = lazy(() => import('@/components/map/barangay-map'));
 - **Keep props small.** Ask the server for what you show, not everything that exists.
 - **Prefetch likely next pages** with `<Link prefetch>` on main navigation.
 - **Paginate long lists** on the server. Never render thousands of rows.
-- **The React Compiler is on**, so `useMemo` and `useCallback` are rarely needed. Add them only after measuring a slow render.
+- **The React Compiler is on**, so `useMemo` and `useCallback` are rarely needed. Add them only after measuring a slow render, or where the compiler skips a file and an effect depends on the value.
 - **No runtime calls to third parties,** with one exception: the map's basemap from OpenFreeMap, which is optional (see "The map"). Map shapes always come from our own server.
 
 ## The map

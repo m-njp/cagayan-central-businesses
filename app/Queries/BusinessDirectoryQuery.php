@@ -25,7 +25,7 @@ final class BusinessDirectoryQuery
         return new BusinessDirectory(
             rows: array_values(array_map(fn (stdClass $row) => new BusinessDirectoryRow(
                 $row->public_id, $row->business_name, $row->type_name, $row->category, $row->barangay,
-                (int) $row->year_established, $row->status, $row->record_status, $row->permit_status,
+                (int) $row->year_established, $row->status, $row->permit_status,
             ), $results->items())),
             pagination: Pagination::from($results),
             categories: array_values(DB::table('business_categories')->orderBy('sort_order')->orderBy('name')->get(['code', 'name', 'color'])
@@ -72,7 +72,7 @@ final class BusinessDirectoryQuery
             ->when($filters['industry'], fn ($query, string $section) => $query->where('t.psic_section', $section))
             ->when($filters['status'], fn ($query, string $status) => $query->where('latest.status', $status))
             ->select('b.public_id', 'b.business_name', 't.name as type_name', 'c.code as category',
-                'g.name as barangay', 'b.year_established', 'latest.status', 'b.record_status')
+                'g.name as barangay', 'b.year_established', 'latest.status')
             ->selectRaw(PermitStatus::SQL.' as permit_status', PermitStatus::bindings());
 
         match ($filters['sort']) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AskKitaDialog } from '@/components/ask-kita/ask-kita-dialog';
+import { KitaLogo } from '@/components/kita-logo';
 import { useSpring } from '@/hooks/use-spring';
 import type { AskKitaSettings } from '@/lib/ask-kita';
 
@@ -35,16 +36,7 @@ export function AskKitaLauncher({ settings }: { settings: AskKitaSettings }) {
                 onClick={() => setOpen(true)}
                 className="fixed right-gutter bottom-[calc(3.5rem+var(--spacing)*4+env(safe-area-inset-bottom))] z-30 inline-flex h-touch cursor-pointer items-center gap-2 rounded-sm border bg-card pr-4 pl-3 type-item outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:transition-colors motion-safe:duration-(--duration-quick) lg:right-6 lg:bottom-6"
             >
-                <img
-                    src="/brand/kita-mark.svg"
-                    alt=""
-                    className="size-6 dark:hidden"
-                />
-                <img
-                    src="/brand/kita-mark-reverse.svg"
-                    alt=""
-                    className="hidden size-6 dark:block"
-                />
+                <KitaLogo variant="mark" className="size-6" />
                 Ask Kita
             </button>
             {open && (

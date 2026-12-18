@@ -77,6 +77,7 @@ export function useAskKita() {
             links: [],
             voice: null,
         };
+        let rejected: string | null = null;
 
         try {
             const response = await http.getClient().request({
@@ -104,20 +105,21 @@ export function useAskKita() {
                     thread: null,
                 };
             } else if (status === 422) {
-                const body = parseErrors(response?.data ?? '');
-                setError(body ?? 'Check the question and try again.');
-                setPending(null);
-                pendingText.current = null;
-                window.clearTimeout(timeout);
-                inFlight.current = false;
-
-                return null;
+                rejected =
+                    parseErrors(response?.data ?? '') ??
+                    'Check the question and try again.';
             }
+        } finally {
+            window.clearTimeout(timeout);
+            inFlight.current = false;
+            pendingText.current = null;
         }
 
-        window.clearTimeout(timeout);
-        inFlight.current = false;
-        pendingText.current = null;
+        if (rejected !== null) {
+            setError(rejected);
+            setPending(null);
+            return null;
+        }
 
         // Cleared or stopped by the visitor while waiting: drop the reply cleanly without adding a failed turn.
         if (
@@ -160,12 +162,7 @@ export function useAskKita() {
     };
 
     const clear = () => {
-        cancelledByUser.current = true;
-        inFlight.current = false;
-        pendingText.current = null;
-        controller.current?.abort();
-        controller.current = null;
-        setPending(null);
+        cancel();
         setError(null);
         setTurns([]);
     };

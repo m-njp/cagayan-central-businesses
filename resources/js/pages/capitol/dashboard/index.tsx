@@ -1,10 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 import { useWorkspaceClock } from '@/hooks/use-workspace-clock';
-import {
-    formatClock,
-    formatWorkspaceDate,
-    greeting,
-} from '@/lib/workspace-format';
+import { formatClock, formatWorkspaceDate, greeting } from '@/lib/format';
 import { DashboardTables } from './dashboard-tables';
 import { DashboardAtlas } from './dashboard-atlas';
 import type { DataEntryReviewRow } from '@/types/data-entry';

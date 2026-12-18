@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { town as townFinances } from '@/routes/public/economic-performance';
 import type {
     AnalyticsCatalog,
@@ -67,23 +67,23 @@ export function useTownCatalog(
         };
     }, [missing, town, catalog.lastYear, attempt]);
 
-    const merged = useMemo(() => {
-        const towns = Object.values(loaded);
-        if (towns.length === 0) return catalog;
-        return {
-            ...catalog,
-            finances: Object.assign(
-                {},
-                catalog.finances,
-                ...towns.map((item) => item.finances),
-            ),
-            sources: Object.assign(
-                {},
-                catalog.sources,
-                ...towns.map((item) => item.sources),
-            ),
-        };
-    }, [catalog, loaded]);
+    const towns = Object.values(loaded);
+    const merged =
+        towns.length === 0
+            ? catalog
+            : {
+                  ...catalog,
+                  finances: Object.assign(
+                      {},
+                      catalog.finances,
+                      ...towns.map((item) => item.finances),
+                  ),
+                  sources: Object.assign(
+                      {},
+                      catalog.sources,
+                      ...towns.map((item) => item.sources),
+                  ),
+              };
 
     return {
         catalog: merged,

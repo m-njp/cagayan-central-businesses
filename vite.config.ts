@@ -43,7 +43,6 @@ export default defineConfig({
             'node_modules/**',
             'public/**',
             'bootstrap/ssr/**',
-            'tailwind.config.js',
             'resources/js/actions/**',
             'resources/js/components/ui/*',
             'resources/js/routes/**',
@@ -71,7 +70,6 @@ export default defineConfig({
             'data/**',
             '**/*.md',
             'resources/js/components/ui/*',
-            'resources/views/mail/*',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

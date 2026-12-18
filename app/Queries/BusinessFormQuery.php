@@ -76,7 +76,6 @@ final class BusinessFormQuery
                 'registrationNumberMax' => $limits['registration_number_max'],
                 'permitNumberMax' => $limits['permit_number_max'],
                 'documentsMax' => $limits['documents_max'],
-                'documentMaxKb' => $limits['document_max_kb'],
             ],
         );
     }

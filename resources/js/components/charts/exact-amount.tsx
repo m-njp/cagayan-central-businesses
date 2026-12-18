@@ -15,13 +15,11 @@ import {
 export function ExactAmount({
     exact,
     detail,
-    label,
     onSelect,
     children,
 }: {
     exact: string;
     detail?: string | null;
-    label?: string;
     onSelect?: () => void;
     children: ReactNode;
 }) {
@@ -32,9 +30,7 @@ export function ExactAmount({
                 <TooltipTrigger asChild>
                     <button
                         type="button"
-                        aria-label={
-                            label ?? [exact, detail].filter(Boolean).join('. ')
-                        }
+                        aria-label={[exact, detail].filter(Boolean).join('. ')}
                         className="min-h-6 cursor-help rounded-sm underline decoration-dotted underline-offset-4"
                         onClick={(event) => {
                             event.preventDefault();

@@ -15,10 +15,7 @@ import type {
     AnalyticsFilters,
 } from '@/types/economic-performance';
 
-/**
- * Every Government Finances control in one header row: Show (charts and one year only), 3Y 5Y (All in Charts), one fiscal year,
- * Table or Charts, and Help. Every option is already loaded, so each change stays in local history.
- */
+/** Every Government Finances control in one header row; every option is already loaded, so a change stays in local history. */
 export function FinanceToolbar({
     catalog,
     filters,

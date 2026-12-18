@@ -187,7 +187,7 @@ Inside a section: `gap-3` for a row of controls, `gap-4` for cards in a group, `
 | `--duration-quick` (150ms) | `duration-(--duration-quick)` | Hover color |
 | `--duration-base` (250ms) | `duration-(--duration-base)` | Dim, lift, fade |
 | `--duration-slow` (600ms) | `duration-(--duration-slow)` | Entrances |
-| `animate-rise`, `animate-fade`, `animate-nudge`, `reveal` | | Entrance, map fade, the scroll cue, sections rising into view |
+| `animate-rise`, `animate-fade`, `reveal` | | Entrance, map fade, sections rising into view |
 
 Everything that moves sits behind `motion-safe:` or `motion-reduce:transition-none`.
 
@@ -304,7 +304,7 @@ Business Type is visible by default. The inline button "Not on the List? Specify
 
 ### Figure row
 
-- `components/figure-row.tsx`: one `Card` with figures split by hairlines. The figure (`type-figure`) on top, the label (`type-label`, muted) under it. Two across on phones, up to four from `lg`.
+- One `Card` with figures split by hairlines, written in the page that shows them (Suggestions). The figure (`type-figure`) on top, the label (`type-label`, muted) under it.
 - A row that holds sales figures uses the guarded figure component, so a hidden cell reads "Hidden to protect individual businesses", never `0`.
 
 ### Results screen (list and map)
@@ -349,15 +349,13 @@ Used by the business map (P1) and listing (P2), and by the Capitol directory (C1
 
 | Component | Use |
 | :- | :- |
-| `page-header.tsx` | The one-name title and an optional subtitle |
-| `figure-row.tsx` | Headline figures in one card |
 | `definition-list.tsx` | Term and description rows, for notes and limits |
 | `province-map.tsx`, `lazy-province-map.tsx` | The halftone SVG map of the towns or of Tuguegarao's barangays, and the lazy loader pages use |
 | `town-atlas.tsx` | The Home hero map, town/style controls, and three public figures with sources |
-| `privacy/simulated-label.tsx` | The "Simulated data" tag, amber (`bg-simulated`), rendered by the layout only, and only while simulated records are on |
+| `privacy/simulated-label.tsx` | The "Simulated data" tag in red (`text-destructive-foreground`), rendered by the Capitol layout and the public cards that hold business records, only while simulated records are on |
 | `business-badges.tsx` | `BusinessBadges` (BIR, permit, new, streak) and `BirMark` for list rows |
 | `registry-badges.tsx` | Capitol record state and the word permit badge in the directory table |
-| `category-icon.tsx`, `detail-field.tsx`, `profile-section.tsx` | Category icon in muted ink, a label over its value in `DetailGrid`, and a profile card with a Title Case heading |
+| `category-icon.tsx`, `detail-field.tsx` | Category icon in muted ink, and a label over its value in `DetailGrid`; profile cards are a padded `Surface` with a title |
 | `map/business-map.tsx`, `map/lazy-business-map.tsx` | The one business map: barangay outlines, storefront dots, a business pin, and with `onPick` the form's pin picker |
 | `analytics/analytics-panels.tsx`, `charts/finance-panel.tsx` | The Government Finances card and its ledger table, shared by Economy and Capitol Analytics |
 | `analytics/source-line.tsx` | Collapsed COA Sources, grouped by year and report, with direct PDF page or workbook links |
@@ -579,7 +577,7 @@ User-approved successor to Government Finances Ledger Table: public Economy and 
 Approved with D40. The Capitol record and the public profile read like a formal profile, not a long form: a header card with the type icon tile, name, Category chip, type, barangay and Since year, and one row of badges; then compact cards in two columns from `lg` (main content, then a 20 to 22rem side rail). No long single-column rows and no empty side strip.
 
 - **Badges.** Superseded 26-10-29 by "Businesses and Economy Polish" below: no Permit Valid and no New badge anywhere; Expiring and Expired stay, with the dashed record state on Capitol only. Color is never the only signal.
-- **Simulated color.** The layout's Simulated data tag is an amber (`--simulated`) bordered tag with a dot, in sentence case at the top right, in both modes so a presentation set is unmistakable.
+- **Simulated color.** The Simulated data tag is a red (`--destructive-foreground`) bordered tag in sentence case at the top right, in both modes so a presentation set is unmistakable.
 - **Capitol record.** About, Owner and Registration (TIN masked), Permits, Documents as tiles that open the private file, Registration History as year tiles; side rail Location map with the street address, Business Contact, and Review. Admins approve or return with a required reason from the Review card. Staff see Edit.
 - **Directory.** Tabs All, For Review, Returned, Drafts with counts; names link to the record; Permit column; Barangay filter. Add a Business is the one primary button, for Staff.
 - **Form.** One page: field groups in two columns on the left, and a sticky Location card on the right with Town, Barangay, Street Address and the pin map. Choosing a barangay frames it; a click or drag sets the pin, and a pin in another barangay selects it. Save Draft and Submit for Review. A returned record shows the reason above the form.

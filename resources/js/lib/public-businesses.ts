@@ -1,5 +1,5 @@
 // URL state and local filtering for the public Businesses page. A town's rows load once; every other filter is local.
-export type PublicBusinessRow = {
+type PublicBusinessRow = {
     id: string;
     name: string;
     category: string;
@@ -81,10 +81,7 @@ export function visibleBusinesses(
     );
 }
 
-export function matchesBusinessName(
-    row: PublicBusinessRow,
-    query: string,
-): boolean {
+function matchesBusinessName(row: PublicBusinessRow, query: string): boolean {
     return row.name
         .toLocaleLowerCase()
         .includes(query.trim().toLocaleLowerCase());

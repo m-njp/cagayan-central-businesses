@@ -9,24 +9,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    ALL_TOWNS,
-    measureCovers,
-    selectedBusiness,
-    selectedYear,
-} from '@/lib/analytics';
+import { selectedBusiness } from '@/lib/analytics';
+import { NOT_AVAILABLE } from '@/lib/format';
+import type { SelectOption } from '@/types/data';
 import type {
     AnalyticsCatalog,
     AnalyticsFilters,
 } from '@/types/economic-performance';
-
-type Option = {
-    value: string;
-    label: string;
-    disabled?: boolean;
-    hint?: string;
-};
-type PickerField = 'town' | 'measure' | 'business' | 'presentation' | 'year';
 
 const BUSINESS_SECTIONS = [
     { dimension: 'category', label: 'Business Categories' },
@@ -43,45 +32,35 @@ function Picker({
     help,
     compact = false,
     hideLabel = false,
-    placeholder = 'Not available',
+    placeholder = NOT_AVAILABLE,
 }: {
     id: string;
     label: string;
     value: string;
-    options?: Option[];
-    sections?: { label: string; options: Option[] }[];
+    options?: SelectOption[];
+    sections?: { label: string; options: SelectOption[] }[];
     help?: string;
     compact?: boolean;
     hideLabel?: boolean;
     placeholder?: string;
     onChange: (value: string) => void;
 }) {
-    const optionItem = (option: Option) => (
-        <SelectItem
-            key={option.value}
-            value={option.value}
-            textValue={option.label}
-            disabled={option.disabled}
-        >
+    const optionItem = (option: SelectOption) => (
+        <SelectItem key={option.value} value={option.value}>
             {option.label}
-            {option.hint && (
-                <span className="block type-data text-muted-foreground">
-                    {option.hint}
-                </span>
-            )}
         </SelectItem>
     );
 
     return (
         <Field
-            orientation={compact && !help ? 'horizontal' : 'vertical'}
+            orientation={compact ? 'horizontal' : 'vertical'}
             className="min-w-0 gap-1"
         >
             <div
                 className={
                     hideLabel
                         ? 'sr-only'
-                        : `flex items-center gap-1 ${compact && !help ? 'mr-auto shrink-0' : 'min-h-8'}`
+                        : `flex items-center gap-1 ${compact ? 'mr-auto shrink-0' : 'min-h-8'}`
                 }
             >
                 <FieldLabel
@@ -129,140 +108,36 @@ function Picker({
     );
 }
 
-/** The analytics selections, shared by the public Economy page and the Capitol Analytics page. */
+/**
+ * The business trend selections. Compact is the Capitol filter panel, which also picks the Municipality and lists
+ * one picker per grouping; the public Economy page picks its town on the map and groups both in one picker.
+ */
 export function AnalyticsPickers({
     catalog,
     filters,
-    fields,
     onChange,
     idPrefix,
     compact = false,
 }: {
     catalog: AnalyticsCatalog;
     filters: AnalyticsFilters;
-    fields: PickerField[];
     onChange: (patch: Partial<AnalyticsFilters>) => void;
     idPrefix: string;
     compact?: boolean;
 }) {
-    const finance = catalog.finances[filters.town]?.[filters.measure];
-    const year = selectedYear(catalog, filters);
-    const topic = catalog.guide.topics.find(
-        (item) => item.id === filters.measure,
-    );
-    const pickers: Record<PickerField, () => React.ReactNode> = {
-        town: () => (
-            <Picker
-                id={`${idPrefix}-town`}
-                label="Municipality"
-                compact={compact}
-                hideLabel={compact}
-                value={filters.town}
-                options={catalog.towns}
-                onChange={(town) => onChange({ town })}
-            />
-        ),
-        // The Executive Summary always shows its fixed sections, so it has no Show picker.
-        measure: () =>
-            filters.presentation !== 'statement' && (
-                <Picker
-                    id={`${idPrefix}-measure`}
-                    label="Show"
-                    help={topic?.summary}
-                    value={filters.measure}
-                    options={catalog.measures.map((measure) => {
-                        const covered = measureCovers(measure, filters.town);
-                        // The sum of reporting towns also has the measure, but it is not a town to name.
-                        const towns = (measure.towns ?? []).filter(
-                            (code) => code !== ALL_TOWNS,
-                        );
-                        const only =
-                            towns.length === 1
-                                ? catalog.towns.find(
-                                      (town) => town.value === towns[0],
-                                  )?.label
-                                : null;
-                        return {
-                            value: measure.value,
-                            label: measure.label,
-                            disabled: !covered,
-                            hint: covered
-                                ? undefined
-                                : only
-                                  ? ` ${only} Only`
-                                  : ' Not Loaded for This Municipality',
-                        };
-                    })}
-                    onChange={(measure) => onChange({ measure })}
-                />
-            ),
-        presentation: () => (
-            <Picker
-                id={`${idPrefix}-presentation`}
-                label="View"
-                value={filters.presentation}
-                options={[
-                    { value: 'statement', label: 'Executive Summary' },
-                    { value: 'summary', label: 'Yearly Summary' },
-                    { value: 'trends', label: 'Trends' },
-                ]}
-                onChange={(presentation) =>
-                    onChange({
-                        presentation:
-                            presentation as AnalyticsFilters['presentation'],
-                    })
-                }
-            />
-        ),
-        year: () =>
-            filters.presentation === 'summary' && (
-                <Picker
-                    id={`${idPrefix}-year`}
-                    label="Fiscal Year"
-                    value={year === null ? '' : String(year)}
-                    options={(finance?.rows ?? [])
-                        .map((row) => ({
-                            value: String(row.year),
-                            label: String(row.year),
-                        }))
-                        .reverse()}
-                    onChange={(value) => onChange({ year: Number(value) })}
-                />
-            ),
-        business: () => {
-            const business = catalog.businesses;
-            if (!business || business.townCode !== filters.town) return null;
+    const business =
+        catalog.businesses?.townCode === filters.town
+            ? catalog.businesses
+            : null;
+    const sections = BUSINESS_SECTIONS.map((section) => ({
+        ...section,
+        options: business?.groups[section.dimension] ?? [],
+    })).filter((section) => section.options.length > 0);
+    const selected = selectedBusiness(catalog, filters);
 
-            const sections = BUSINESS_SECTIONS.map((section) => ({
-                ...section,
-                options: business.groups[section.dimension],
-            })).filter((section) => section.options.length > 0);
-            const selected = selectedBusiness(catalog, filters);
-
-            if (compact) {
-                return sections.map(({ dimension, options }) => (
-                    <Picker
-                        key={dimension}
-                        id={`${idPrefix}-${dimension}`}
-                        label={
-                            dimension === 'category'
-                                ? 'Business Category'
-                                : 'Industry'
-                        }
-                        compact
-                        placeholder="Choose"
-                        value={
-                            filters.dimension === dimension
-                                ? (selected?.key ?? '')
-                                : ''
-                        }
-                        options={options}
-                        onChange={(group) => onChange({ dimension, group })}
-                    />
-                ));
-            }
-
-            return (
+    if (!compact)
+        return (
+            business && (
                 <Picker
                     id={`${idPrefix}-business`}
                     label="Show Trends For"
@@ -279,26 +154,46 @@ export function AnalyticsPickers({
                             onChange({ dimension: section.dimension, group });
                     }}
                 />
-            );
-        },
-    };
+            )
+        );
+
     return (
         <>
-            {fields.map((field) => {
-                const picker = pickers[field]();
-                return picker ? (
-                    <div
-                        key={field}
-                        className={
+            <div className="border-b pb-1 last:border-b-0">
+                <Picker
+                    id={`${idPrefix}-town`}
+                    label="Municipality"
+                    compact
+                    hideLabel
+                    value={filters.town}
+                    options={catalog.towns}
+                    onChange={(town) => onChange({ town })}
+                />
+            </div>
+            {business && (
+                <div className="border-b pb-1 last:border-b-0">
+                    {sections.map(({ dimension, options }) => (
+                        <Picker
+                            key={dimension}
+                            id={`${idPrefix}-${dimension}`}
+                            label={
+                                dimension === 'category'
+                                    ? 'Business Category'
+                                    : 'Industry'
+                            }
                             compact
-                                ? 'border-b pb-1 last:border-b-0'
-                                : undefined
-                        }
-                    >
-                        {picker}
-                    </div>
-                ) : null;
-            })}
+                            placeholder="Choose"
+                            value={
+                                filters.dimension === dimension
+                                    ? (selected?.key ?? '')
+                                    : ''
+                            }
+                            options={options}
+                            onChange={(group) => onChange({ dimension, group })}
+                        />
+                    ))}
+                </div>
+            )}
         </>
     );
 }

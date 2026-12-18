@@ -58,7 +58,6 @@ final class ReportDifferencesQuery
                     $cells[$year] = isset($held[$town->id.'|'.$year]) ? new ReportDifferenceCell(
                         $counts['report'] ?? 0, $counts['between_reports'] ?? 0, $counts['reading'] ?? 0,
                         $status[FinanceFigureStatus::Pending->value] ?? 0,
-                        ($status[FinanceFigureStatus::Verified->value] ?? 0) + ($status[FinanceFigureStatus::Superseded->value] ?? 0),
                     ) : null;
                 }
 
@@ -82,7 +81,6 @@ final class ReportDifferencesQuery
             townCode: $town->psgc_code,
             town: $town->name,
             year: $year,
-            sourceUrl: $sources[FinanceDocumentKind::ExecutiveSummary->value]['url'] ?? null,
             sources: array_values(array_filter($sources, fn (array $source) => $source['url'] !== null)),
             pending: $status[FinanceFigureStatus::Pending->value] ?? 0,
             verified: ($status[FinanceFigureStatus::Verified->value] ?? 0) + ($status[FinanceFigureStatus::Superseded->value] ?? 0),

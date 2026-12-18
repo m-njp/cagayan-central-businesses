@@ -223,7 +223,6 @@ it('accepts exact cents up to the cap and publishes the manual source to reviewe
             ->where('breadcrumbs.0.label', 'Government Finances')
             ->where('breadcrumbs.1.label', 'Abulug')
             ->where('breadcrumbs.2.label', 'Report 2024')
-            ->where('report.limits.lastYear', 2024)
             ->where('report.figures', fn ($rows) => collect($rows)->firstWhere('id', $entry->public_id)['sourceUrl'] === $source
                 && collect($rows)->firstWhere('id', $entry->public_id)['groupLabel'] === 'Results of Operation'));
 });
@@ -236,7 +235,7 @@ it('refuses a final budget amount because every remaining line is an actual amou
     $this->assertDatabaseMissing('finance_figures', ['basis' => 'budget_final']);
 });
 
-it('returns reusable pagination metadata with filtered page links', function () {
+it('returns pagination that keeps the filters in its page links', function () {
     foreach (range(1, 20) as $index) {
         $town = Municipality::factory()->create(['psgc_code' => '029990'.str_pad((string) $index, 4, '0', STR_PAD_LEFT)]);
         FinanceFigure::factory()->for($town)->create();
@@ -246,11 +245,10 @@ it('returns reusable pagination metadata with filtered page links', function () 
     $this->actingAs($admin)->get(route('capitol.finances.index', ['status' => 'pending']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('list.pagination.total', 21)->where('list.pagination.lastPage', 2)
-            ->where('list.pagination.page', 1)->where('list.pagination.from', 1)->where('list.pagination.to', 20)
-            ->where('list.pagination.previous', null)
-            ->where('list.pagination.links.1.url', fn (string $url) => str_contains($url, 'status=pending') && str_contains($url, 'page=2')));
+            ->where('list.pagination.page', 1)->where('list.pagination.previous', null)
+            ->where('list.pagination.next', fn (string $url) => str_contains($url, 'status=pending') && str_contains($url, 'page=2')));
     $this->get(route('capitol.finances.index', ['status' => 'pending', 'page' => 2]))
-        ->assertInertia(fn (Assert $page) => $page->where('list.pagination.page', 2)->where('list.pagination.from', 21)->where('list.pagination.to', 21)->where('list.pagination.next', null));
+        ->assertInertia(fn (Assert $page) => $page->where('list.pagination.page', 2)->where('list.pagination.next', null));
 });
 
 it('does not let staff review', function () {

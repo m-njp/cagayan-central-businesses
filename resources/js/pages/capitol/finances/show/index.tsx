@@ -28,6 +28,7 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { pageSearchParams } from '@/lib/navigation';
+import { NOT_AVAILABLE } from '@/lib/format';
 import { show } from '@/routes/capitol/finances';
 import type { FinanceReport } from '@/types/finance';
 
@@ -129,7 +130,7 @@ export default function FinanceReportPage({
                         </a>
                     ))
                 ) : (
-                    <span>Not available</span>
+                    <span>{NOT_AVAILABLE}</span>
                 )}
             </div>
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_var(--workspace-panel-width)]">

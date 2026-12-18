@@ -119,7 +119,7 @@ Actual source verification: all 520 individual workbook download lookups pass; t
 
 ## Folded Handoff Record
 
-Added "26-12-18" by the [Surgical Backend Cleanup](../active/26-12-18-backend-cleanup.md). The Executive Summary Only handoff and its verification and timing report were folded into this plan and removed from `docs/engineering/`. The full text of both, including the per-phase profiling tables, is in Git: `git show 206f169:docs/engineering/executive-summary-handoff.md` and `git show 206f169:docs/engineering/executive-summary-verification.md`.
+Added "26-12-18" by the [Surgical Backend Cleanup](26-12-18-backend-cleanup.md). The Executive Summary Only handoff and its verification and timing report were folded into this plan and removed from `docs/engineering/`. The full text of both, including the per-phase profiling tables, is in Git: `git show 206f169:docs/engineering/executive-summary-handoff.md` and `git show 206f169:docs/engineering/executive-summary-verification.md`.
 
 ### Retired by D49
 

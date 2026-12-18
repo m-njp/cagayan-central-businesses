@@ -9,7 +9,6 @@ import {
 } from '@xyflow/react';
 import type { Edge, Node, NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useMemo } from 'react';
 import { useAppearance } from '@/hooks/use-appearance';
 import { icons } from '@/lib/icons';
 import { cn } from '@/lib/utils';
@@ -131,67 +130,55 @@ export default function WorkflowCanvas({
     onSelect: (index: number) => void;
 }) {
     const { resolvedAppearance } = useAppearance();
-    const nodes: StepNode[] = useMemo(
-        () =>
-            workflow.steps.map((step, index) => ({
-                id: step.id,
-                type: 'step',
-                position: { x: (step.column ?? 0) * 222, y: step.row * 96 },
-                width: 152,
-                data: {
-                    label: step.label,
-                    icon: stepIcons[step.id] ?? 'dataEntry',
-                    active: step.id === selected,
-                    onSelect: () => onSelect(index),
-                },
-            })),
-        [workflow, selected, onSelect],
-    );
-    const edges: Edge[] = useMemo(
-        () =>
-            workflow.connections.map(([source, target]) => {
-                const resubmit = source === 'returned';
-                const returned = target === 'returned';
-                const draft = source === 'draft';
-                const active = source === selected || target === selected;
-                return {
-                    id: `${source}-${target}`,
-                    source,
-                    target,
-                    sourceHandle: resubmit
-                        ? 'return-out'
-                        : returned
-                          ? 'review-out'
-                          : draft
-                            ? 'left'
-                            : 'bottom',
-                    targetHandle: resubmit
-                        ? 'return-in'
-                        : returned
-                          ? 'review-in'
-                          : draft
-                            ? 'right'
-                            : 'top',
-                    label: resubmit
-                        ? 'Resubmit'
-                        : returned
-                          ? 'Return'
-                          : undefined,
-                    markerEnd: active
-                        ? {
-                              type: MarkerType.ArrowClosed,
-                              color: 'var(--primary)',
-                          }
-                        : undefined,
-                    style: {
-                        stroke: active ? 'var(--primary)' : undefined,
-                        strokeWidth: active ? 2 : undefined,
-                        strokeDasharray: resubmit ? '4 3' : undefined,
-                    },
-                };
-            }),
-        [workflow, selected],
-    );
+    const nodes: StepNode[] = workflow.steps.map((step, index) => ({
+        id: step.id,
+        type: 'step',
+        position: { x: (step.column ?? 0) * 222, y: step.row * 96 },
+        width: 152,
+        data: {
+            label: step.label,
+            icon: stepIcons[step.id] ?? 'dataEntry',
+            active: step.id === selected,
+            onSelect: () => onSelect(index),
+        },
+    }));
+    const edges: Edge[] = workflow.connections.map(([source, target]) => {
+        const resubmit = source === 'returned';
+        const returned = target === 'returned';
+        const draft = source === 'draft';
+        const active = source === selected || target === selected;
+        return {
+            id: `${source}-${target}`,
+            source,
+            target,
+            sourceHandle: resubmit
+                ? 'return-out'
+                : returned
+                  ? 'review-out'
+                  : draft
+                    ? 'left'
+                    : 'bottom',
+            targetHandle: resubmit
+                ? 'return-in'
+                : returned
+                  ? 'review-in'
+                  : draft
+                    ? 'right'
+                    : 'top',
+            label: resubmit ? 'Resubmit' : returned ? 'Return' : undefined,
+            markerEnd: active
+                ? {
+                      type: MarkerType.ArrowClosed,
+                      color: 'var(--primary)',
+                  }
+                : undefined,
+            style: {
+                stroke: active ? 'var(--primary)' : undefined,
+                strokeWidth: active ? 2 : undefined,
+                strokeDasharray: resubmit ? '4 3' : undefined,
+            },
+        };
+    });
 
     return (
         <div className="h-[23rem] min-w-0 rounded-sm border border-foreground/15 bg-background/55 lg:h-[27rem]">

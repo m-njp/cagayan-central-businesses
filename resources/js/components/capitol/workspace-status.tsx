@@ -34,7 +34,7 @@ export function WorkspaceStatus({
             {ending && (
                 <div
                     role="status"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted p-3 type-body"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-muted p-3 type-body"
                 >
                     <p>
                         {remaining <= 0

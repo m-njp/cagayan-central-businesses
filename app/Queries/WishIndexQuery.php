@@ -39,7 +39,6 @@ final class WishIndexQuery
                 : null,
             myWish: $myWish,
             nextWishAt: $submitterHash ? $this->allowance->nextWishAt($submitterHash)?->toIso8601String() : null,
-            cooldownDays: (int) config('cagayan.wishes.cooldown_days'),
             editsPerWindow: (int) config('cagayan.wishes.edits_per_window'),
             editWindowDays: (int) config('cagayan.wishes.edit_window_days'),
             reasonMax: (int) config('cagayan.wishes.reason_max'),
@@ -70,7 +69,7 @@ final class WishIndexQuery
             typeName: $type?->name,
             specificBusiness: $specificBusiness,
             wishCount: $query->count(),
-            // Registered businesses arrive with roadmap F3 and F4.
+            // Not available until the business registry is loaded (roadmap F3, F4).
             registeredCount: null,
         );
     }

@@ -20,7 +20,7 @@ const VARIANTS: Record<string, FinanceChartVariant> = {
     budget: 'bars',
 };
 
-/** 3Y and 5Y in the report header, plus All in Charts because every year as table columns is too wide; the years themselves show only in column headings and axes. */
+/** All is a Charts period only: every year as table columns is too wide. */
 export function PeriodToggle({
     filters,
     onChange,

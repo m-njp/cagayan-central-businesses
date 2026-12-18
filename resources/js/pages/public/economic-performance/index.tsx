@@ -7,6 +7,7 @@ import WishRankingChart from '@/components/charts/wish-ranking-chart';
 import { LazyProvinceMap } from '@/components/map/lazy-province-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Surface } from '@/components/ui/surface';
 import {
     Select,
     SelectContent,
@@ -18,8 +19,8 @@ import { pushFilters, withCoveredMeasure } from '@/lib/analytics';
 import { economicPerformance } from '@/routes/public';
 import { index as suggestions } from '@/routes/public/wishes';
 import type {
+    AnalyticsFilters,
     EconomicPerformance,
-    PerformanceFilters,
 } from '@/types/economic-performance';
 
 export default function EconomicPerformancePage({
@@ -33,7 +34,7 @@ export default function EconomicPerformancePage({
         filters.town,
     );
     const wishes = performance.wishes[filters.town];
-    const change = (patch: Partial<PerformanceFilters>) => {
+    const change = (patch: Partial<AnalyticsFilters>) => {
         if (patch.town && !catalog.towns.some((t) => t.value === patch.town))
             return;
         pushFilters(
@@ -65,7 +66,6 @@ export default function EconomicPerformancePage({
                                     idPrefix="performance"
                                     catalog={catalog}
                                     filters={filters}
-                                    fields={['business']}
                                     onChange={change}
                                 />
                             </div>
@@ -113,10 +113,7 @@ export default function EconomicPerformancePage({
                             />
                         </div>
                     </aside>
-                    <section
-                        aria-labelledby="wishes-heading"
-                        className="flex min-w-0 flex-col gap-2 rounded-sm border bg-card p-panel"
-                    >
+                    <Surface padded aria-labelledby="wishes-heading">
                         <div className="flex items-start justify-between gap-3">
                             <h2 id="wishes-heading" className="type-item">
                                 Community Wishes
@@ -151,7 +148,7 @@ export default function EconomicPerformancePage({
                                 yet.
                             </p>
                         )}
-                    </section>
+                    </Surface>
                 </div>
             </div>
         </div>

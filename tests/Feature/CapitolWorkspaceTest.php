@@ -18,7 +18,7 @@ it('allows all three roles to see the dashboard without wishes or protected fiel
         ->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
         ->assertInertia(fn (Assert $page) => $page->component('capitol/dashboard/index')
-            ->where('workspace.role', $role->label())->missing('wishes')->missing('table')->missing('workspace.birthdayMonth'))
+            ->missing('wishes')->missing('table')->missing('workspace.birthdayMonth'))
         ->assertDontSee('Private reason sentinel')->assertDontSee('Private company sentinel');
 })->with(UserRole::cases());
 
@@ -92,12 +92,6 @@ it('rejects invalid profile values with field feedback', function (array $payloa
     'role escalation' => [['role' => 'super_admin'], 'role'],
     'identity overwrite' => [['email' => 'other@example.test'], 'email'],
 ]);
-
-it('shows birthday greetings only on the matching Philippine date', function () {
-    $this->travelTo(now()->setDateTime(2026, 10, 23, 17, 0));
-    $this->actingAs(User::factory()->create(['birthday_month' => 10, 'birthday_day' => 24]))->get(route('capitol.dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->where('workspace.isBirthday', true));
-});
 
 it('uses an explicit console command to grant super admin and records the change', function () {
     $user = User::factory()->create();

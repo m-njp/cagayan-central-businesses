@@ -218,7 +218,7 @@ Before trusting a new security test, break the protection on purpose (remove the
 From the October 3, 2026 review. To be done later, in this order:
 
 1. Route guard dataset test: state-changing routes sit in the `web` group. Guests already get a 404 on every Capitol route, never a redirect to the login (D20), and `CapitolAccessTest` checks each one.
-2. Done October 5, 2026: the shared `auth.user` prop is the `SessionUser` Data object (name only), locked by `CapitolAccessTest`.
+2. No account object is shared with pages; only the workspace `displayName` reaches the browser, locked by `CapitolAccessTest`.
 3. Convert the starter kit's class-style tests to Pest (`./vendor/bin/pest --drift`), move `RefreshDatabase` into `tests/Pest.php` once, delete `tests/Unit/ExampleTest.php` and `tests/Feature/ExampleTest.php`.
 4. Rewrite the login rate-limit test to send six bad logins instead of rebuilding the throttle key.
 
