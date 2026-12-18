@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { ComponentType } from 'react';
 import { ToastStack } from '@/components/ui/toast-stack';
@@ -11,6 +11,18 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 const pages = import.meta.glob<{ default: ComponentType }>(
     './pages/**/index.tsx',
 );
+
+// Sign-in and sign-out clear encrypted history once, but a local visit copies the current page with its
+// clearHistory flag, so every later selection would clear it again and Back would fall back to a server visit.
+if (typeof window !== 'undefined')
+    router.on('navigate', ({ detail: { page } }) => {
+        if (page.clearHistory)
+            router.replace({
+                clearHistory: false,
+                preserveScroll: true,
+                preserveState: true,
+            });
+    });
 
 void createInertiaApp({
     async resolve(name) {
