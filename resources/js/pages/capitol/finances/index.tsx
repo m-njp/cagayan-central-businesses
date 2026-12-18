@@ -76,17 +76,17 @@ export default function Finances({ list }: { list: FinanceReviewList }) {
                         className="flex min-w-0 flex-col gap-3"
                     >
                         <Surface footer={<Pagination data={list.pagination} />}>
-                            <Table className="table-fixed">
+                            <Table className="type-data sm:table-fixed sm:type-body">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Municipality</TableHead>
-                                        <TableHead className="w-20 text-right">
+                                        <TableHead className="text-right sm:w-20">
                                             Pending
                                         </TableHead>
-                                        <TableHead className="w-20 text-right">
+                                        <TableHead className="text-right sm:w-20">
                                             Verified
                                         </TableHead>
-                                        <TableHead className="w-20 text-right">
+                                        <TableHead className="text-right sm:w-20">
                                             Returned
                                         </TableHead>
                                         <TableHead className="w-8 px-1">

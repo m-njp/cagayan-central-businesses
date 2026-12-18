@@ -1,4 +1,5 @@
 import { Card } from '@/components/ui/card';
+import { NOT_AVAILABLE } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -18,12 +19,21 @@ export function FigureRow({ figures, className }: Props) {
             {figures.map((figure) => (
                 <dl
                     key={figure.label}
-                    className="flex flex-col-reverse justify-end gap-2 bg-card p-5 lg:p-6"
+                    className="flex min-w-0 flex-col-reverse justify-end gap-2 bg-card p-5 lg:p-6"
                 >
                     <dt className="type-label text-muted-foreground">
                         {figure.label}
                     </dt>
-                    <dd className="type-figure">{figure.value}</dd>
+                    {/* Words are not a figure: the figure size clips them in a half-width cell. */}
+                    <dd
+                        className={
+                            figure.value === NOT_AVAILABLE
+                                ? 'type-heading text-muted-foreground'
+                                : 'type-figure'
+                        }
+                    >
+                        {figure.value}
+                    </dd>
                 </dl>
             ))}
         </Card>

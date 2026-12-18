@@ -154,7 +154,7 @@ export default function Businesses({
                     <Surface
                         footer={<Pagination data={directory.pagination} />}
                     >
-                        <Table className="xl:table-fixed">
+                        <Table className="xl:table-fixed xl:[&_th]:whitespace-normal">
                             <TableHeader>
                                 <TableRow>
                                     {sortable('Business Name', 'name')}
