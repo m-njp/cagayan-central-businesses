@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from parsing import reader
 from parsing.checks import (
     checkReportArithmetic,
     checkRestatements,
@@ -28,6 +29,16 @@ CATALOG, ALIASES = defaultCatalog()
 def parse(year: int, folder: str):
     path = next((SUMMARIES / str(year) / folder).glob("*.pdf"))
     return readExecutiveSummary(path, year, CATALOG, ALIASES)
+
+
+@pytest.fixture
+def textOnly(monkeypatch):
+    """The text readers alone: no word positions, so a lone amount stays a blank cell for the neighbour rules."""
+
+    def unreadable(path, pageNumber):
+        raise OSError("word positions are not read in this test")
+
+    monkeypatch.setattr(reader, "readWords", unreadable)
 
 
 def testBalanceAndNetIncomeHoldForACleanReport():
@@ -226,7 +237,7 @@ def testAppropriationsWithoutAStatedPeriodAreNotCompared():
     assert "budget_order_mismatch" not in {item.kind for item in checkReportArithmetic(figures, {}, 2020)}
 
 
-def testPreviousReportPlacesABlankCellInThePriorYear():
+def testPreviousReportPlacesABlankCellInThePriorYear(textOnly):
     result, previous = parse(2018, "Gonzaga"), parse(2017, "Gonzaga")
 
     placed, findings = placeBlankCells(result.rows, result.findings, previous.figures, [], 2018, CATALOG, ALIASES)
@@ -240,7 +251,7 @@ def testPreviousReportPlacesABlankCellInThePriorYear():
     assert not any(item.kind == "blank_cell" and item.lineCode == "budget.allotments_continuing" for item in findings)
 
 
-def testNextReportPlacesABlankCellInTheReportYear():
+def testNextReportPlacesABlankCellInTheReportYear(textOnly):
     result, following = parse(2019, "Gonzaga"), parse(2020, "Gonzaga")
 
     placed, _ = placeBlankCells(result.rows, result.findings, [], following.figures, 2019, CATALOG, ALIASES)
@@ -250,7 +261,7 @@ def testNextReportPlacesABlankCellInTheReportYear():
     }
 
 
-def testBlankCellStaysHeldWithoutProofOrWithProofForBothYears():
+def testBlankCellStaysHeldWithoutProofOrWithProofForBothYears(textOnly):
     result = parse(2018, "Gonzaga")
     lone = Decimal("34672230.07")
     both = [figure("budget.allotments_continuing", 2017, lone), figure("budget.allotments_continuing", 2018, lone)]
@@ -367,7 +378,7 @@ def testAChangeFindingUnprovesBothYearsOfItsLine():
 def testInfoFindingsAndDocumentWarningsLeaveFiguresProven():
     findings = [
         finding("restated", "Restated.", lineCode="position.assets", fiscalYear=2019),
-        finding("province_unconfirmed", "No province."),
+        finding("read_with_fallback_engine", "Read by the second reader."),
     ]
 
     assert confidenceScore(coreFigures(), findings, {}, PROVEN, 2020) == 100

@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from parsing import reader
 from parsing.report import readExecutiveSummary
 from parsing.settings import SUMMARIES
 from parsing.table import defaultCatalog
@@ -134,7 +135,9 @@ def kinds(result, code: str) -> set[str]:
     return {item.kind for item in result.findings if item.lineCode == code}
 
 
-def testABlankCellNeedsBothReadersToPrintTheLoneAmount():
+def testABlankCellNeedsBothReadersToPrintTheLoneAmount(monkeypatch):
+    # The text readers alone; test_geometry.py covers what the amount's position then settles.
+    monkeypatch.setattr(reader, "readWords", lambda path, pageNumber: [])
     # Buguey 2020: both readers print one Continuing Allotments amount beside a blank cell.
     assert "blank_cell" in kinds(parse(2020, "Buguey"), "budget.allotments_continuing")
     # Rizal 2018 overlaps its assets amounts; pdfium keeps the first, pdfplumber reads all three. Not a blank cell.

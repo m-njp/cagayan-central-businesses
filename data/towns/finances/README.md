@@ -56,6 +56,7 @@ See the [extraction plan](../../../docs/plan/archive/26-11-12-historical-finance
 | `issues/<year>.csv` | Every failed check, unreadable header, or missing line, with severity and family. Since 1.8.0 arithmetic, restatement, budget and blank-cell findings also carry `printed`, `expected` and `difference` (printed less expected) | Parser |
 | `reviews.csv` | Sign-offs of parsed figures: the report, line, year, basis, the value signed off, `verified` or `rejected`, the date, a note | `php artisan finances:export` |
 | `manual-figures.csv` | Figures entered by hand in the Capitol, with their status | `php artisan finances:export` |
+| `answer-key.csv` | Printed cells a named person read off the page: `psgc_code`, `reported_in_year`, `line_code`, `fiscal_year`, `printed_value` (the amount, or `not_printed` for a blank or dash), `read_by`, `read_on` (YYYY-MM-DD). `composer data:finances:accuracy` scores the extracted figures against it as exact, held or wrong, and fails on any wrong figure. Never fill it from the parser's output or from corroboration | People, starting from `composer data:finances:sample` |
 
 The parser rewrites `documents.csv`, `extracted/` and `issues/` on every run and prints the values it added, removed or changed against the previous files. Read that diff before importing. Do not edit them by hand. Corrections go through the Capitol review screen (Phase 3), or through `lines.csv` aliases followed by a new run.
 

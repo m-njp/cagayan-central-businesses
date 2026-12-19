@@ -215,7 +215,7 @@ def testMissingGovernmentIdentityCannotBeTreatedAsConfirmed(monkeypatch):
 def testNeighboringProvinceDoesNotBecomeTheReportsJurisdiction():
     issues = checkIdentity([(1, 'Municipality of Solana was founded in 1952. It is bounded on the southwest by the Province of Kalinga.\nExecutive Summary')], 'Solana', 'Cagayan')
     assert not any(issue.kind == 'province_mismatch' for issue in issues)
-    assert any(issue.kind == 'province_unconfirmed' and issue.severity == 'warning' for issue in issues)
+    assert any(issue.kind == 'province_unconfirmed' and issue.severity == 'info' for issue in issues)
 
 
 @pytest.mark.parametrize('relative,reportYear,code,fiscalYear,expected', [

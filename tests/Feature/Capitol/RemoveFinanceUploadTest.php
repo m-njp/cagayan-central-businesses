@@ -78,6 +78,20 @@ it('never removes a repository document, only the upload attempt', function () {
     $this->assertDatabaseCount('finance_figures', 1);
 });
 
+it('removes the document even when another municipality refused the same file', function () {
+    $upload = readUpload($this->town);
+    FinanceUpload::factory()->for(Municipality::factory()->create())->create([
+        'sha256' => $upload->sha256, 'status' => FinanceUploadStatus::Failed,
+        'progress' => ['errorCode' => 'duplicate_document_elsewhere', 'stage' => 'failed'],
+    ]);
+
+    removeUpload($this->staff, $upload)->assertRedirect();
+
+    $this->assertModelMissing($upload);
+    $this->assertDatabaseCount('finance_documents', 0);
+    $this->assertDatabaseCount('finance_figures', 0);
+});
+
 it('refuses while the file is still being read', function () {
     $upload = FinanceUpload::factory()->for($this->town)->create(['status' => FinanceUploadStatus::Running]);
 

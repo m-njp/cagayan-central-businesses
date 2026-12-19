@@ -512,3 +512,19 @@ Approved "26-12-17" by the owner. Amends the confidence score of "26-11-12" (des
 - **Packages:** none.
 
 Why: the owner asked for accuracy and a confidence score that means something ("not this random thing that has 100% confidence"), and for a way to replace a wrong file ("there is no remove parsed file in the option at the right").
+
+## D54. Position as a Third Witness, Reviewer Hints and Less Noise
+
+Approved "26-12-18" by the owner (Iteration 2, parser 2.0.0). Plan: `docs/plan/active/26-12-18-coa-parser-v2-accuracy.md`. Architecture: `tools/coa/ARCHITECTURE.md`.
+
+- **Position:** for a row text reading holds (a lone amount, a split row, unreadable year headings), the parser may place the amount under its year by where it is printed. Column edges are learned from the same page, never configured; only amounts already tied to the held row are placed; the second reader must read the same digits inside that cell; the report's arithmetic must raise nothing new. Any failed proof leaves the row held exactly as before. Every placement carries `read_by_position`, which blocks automatic sign-off (D45), and a neighbour report that contradicts it withdraws the figure. A digit conflict between the readers is never lifted, because both read the same text layer and it can differ from the print (Rizal 2018).
+- **Red team:** a read-only shadow run over all 348 reports put 4,220 clean figures under their own year by position and none under the other. The opt-in corpus test now learns columns the way the rung does, leaving each row out: 4,931 right, 0 wrong, with each year's count as a floor. `test_faults.py` damages real pages and requires the row to stay held. A second review on "26-12-19" found ten failure paths the corpus never reached (a wrong-government report, swapped headings, a year in a sentence, a printed zero, and others); each is closed with a test seen to fail without its fix.
+- **Position never proves:** a placed figure is unproven and blocks sign-off; headings proven by position score the report 0, as the missing headings did.
+- **Hints:** a held core row gets the amount the report's own arithmetic implies (balance sheet, Net Income, printed change), only when exactly one amount follows, no input is doubted and the row prints the same digits. A hint is never a figure.
+- **Noise:** `province_unconfirmed` is information, not a warning (one assertion in the protected `test_evidence.py` changed with the owner's approval).
+- **Remove Upload:** the check for another upload of the same file is removed; uploads are unique by municipality, year, kind and file, so it only ever left another town's refused upload blocking the document's removal.
+- **Accuracy:** measured only against an answer key people read off the page (`composer data:finances:accuracy`), never against the parser's own output or corroboration.
+- **Deferred to Iteration 3:** one `checkReport` shared by upload and batch (the duplicated check order, recorded as a known risk), the human-review disclaimer and evidence crops.
+- **Packages:** none. pdfplumber word positions and PDFium bounded text were already installed.
+
+Why: the owner asked for accuracy with zero false positives, and asked whether position makes the parser fragile ("one change in format or position blanks everything"). Text reading stays the main path; position only settles what text already holds, so a new layout recovers nothing rather than placing wrongly.
