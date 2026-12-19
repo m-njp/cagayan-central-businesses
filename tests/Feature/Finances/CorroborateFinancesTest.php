@@ -160,6 +160,7 @@ it('shows a newest-year figure no later report can confirm yet, with a note sayi
 })->with([
     'no finding' => [[], FinanceFigureStatus::Verified],
     'an error on that line' => [[['year' => 2016, 'severity' => 'error', 'kind' => 'balance_mismatch', 'line' => 'performance.revenue']], FinanceFigureStatus::Pending],
+    'headings placed by position' => [[['year' => 2016, 'severity' => 'warning', 'kind' => 'read_by_position', 'line' => '']], FinanceFigureStatus::Pending],
 ]);
 
 it('holds uncertain figures even when two reports repeat their amount', function (string $kind) {
@@ -171,7 +172,7 @@ it('holds uncertain figures even when two reports repeat their amount', function
 
     expect($own->fresh()->status)->toBe(FinanceFigureStatus::Pending)
         ->and($repeated->fresh()->status)->toBe(FinanceFigureStatus::Pending);
-})->with(['implausible_change', 'duplicate_across_governments']);
+})->with(['implausible_change', 'duplicate_across_governments', 'read_by_position']);
 
 it('signs off two reports at most one peso apart, keeps the later amount and records the difference', function (string $later, string $note) {
     corroborationIssues([]);

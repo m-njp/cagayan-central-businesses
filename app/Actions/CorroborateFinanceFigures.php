@@ -229,7 +229,7 @@ final class CorroborateFinanceFigures
                         && (! isset($issue['fiscal_year']) || $issue['fiscal_year'] === $figure->fiscal_year);
                     $onThisLine = $issue['line'] === $figure->line_code
                         && (! isset($issue['fiscal_year']) || $issue['fiscal_year'] === $figure->fiscal_year);
-                    if ($this->issues->blocksVerification($issue, $figure->line_code, $figure->fiscal_year)
+                    if ($this->issues->blocksAutomaticSignOff($issue, $figure->line_code, $figure->fiscal_year)
                         || ($issue['severity'] === 'error' && $onThisFigure)
                         || (in_array($issue['kind'], self::HOLDING_KINDS, true) && $onThisLine)) {
                         $held[$figure->id] = true;

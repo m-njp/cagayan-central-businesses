@@ -62,7 +62,7 @@ The owner asked: "Are we essentially making our parser grounded in a way that on
 - [x] Pure `parsing/geometry.py` added: column layout learned from the page's own bound rows, a gap-relative margin, years paired by heading centre, and row rebuilding.
 - [x] Three proofs before any figure is added: one column, the second reader reads the same digits in that cell, and no new arithmetic finding.
 - [x] Runs inside `readExecutiveSummary`, for `blank_cell`, `incomplete_row` and `header_years_missing`. The `engine_disagreement` case was dropped (Change History).
-- [x] `read_by_position` added to `KINDS`, `finding-guide.ts` and `blocksVerification`.
+- [x] `read_by_position` added to `KINDS`, `finding-guide.ts` and `blocksVerification` (split on "26-12-19" into `blocksAutomaticSignOff` and `blocksPersonSignOff`, Change History).
 - [x] `VERSION = "2.0.0"`.
 
 **Step 2: Exact-math hints**
@@ -119,6 +119,7 @@ The owner asked: "Are we essentially making our parser grounded in a way that on
 | "26-12-18" | 14 guide entries added for kinds the guide never listed (admission refusals, reading failures, `value_not_reported`, `change_sign_reversed`). | Found by the new catalogue test. |
 | "26-12-19" | Second red team (owner-supplied review, every claim reproduced first): 10 defects fixed, 2 claims rejected. Details under Verification. | Owner: "you failed to uphold standard" |
 | "26-12-19" | Position never proves: a document-level `read_by_position` scores 0, and ARCHITECTURE's "Proven when" line was wrong. | The approved Domain Language scenario: "A figure placed by position is Confirmed but never Proven until a person verifies it." |
+| "26-12-19" | A person may now confirm a position placement: `blocksPersonSignOff` skips `PERSON_CONFIRMS` (`read_by_position`), and corroboration keeps `blocksAutomaticSignOff`. The warning tooltip beside a figure and the Source Checks list say what to check on the page, and the list links the finding to its guide entry. Nothing is added inside table cells (owner correction, same day: inline text inflates the cells). | Iteration 3 red team (R1): the one rule refused the reviewer too, so Buguey 2020 and Iguig 2017 could only be re-entered, against D54 and the guide. Owner: person may confirm, and the screen should lead them to what Placed by Position means. `FinanceReviewEvidenceTest` failed before the fix. |
 | "26-12-18" | Plan approved after a read-only red team over 348 reports and an evaluation with the codebase-design and domain-modeling skills. | Owner brief for Iteration 2; owner: "did u even red team", then "use or call matt pocock's engineering skills to evaluate" |
 
 ## Verification and Handoff

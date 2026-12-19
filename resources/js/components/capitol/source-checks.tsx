@@ -1,6 +1,6 @@
 import { FieldHelp } from '@/components/capitol/field-help';
 import { Surface } from '@/components/ui/surface';
-import { kindLabel, plainFinding } from '@/lib/finding-guide';
+import { findingEntry, kindLabel, plainFinding } from '@/lib/finding-guide';
 import { icons } from '@/lib/icons';
 import type { FinanceIssue } from '@/types/finance';
 
@@ -8,6 +8,27 @@ import type { FinanceIssue } from '@/types/finance';
 export function checksForYear(issues: FinanceIssue[], fiscalYear: number) {
     return issues.filter(
         (issue) => issue.fiscalYear === null || issue.fiscalYear === fiscalYear,
+    );
+}
+
+/** A finding's name; when the guide explains it, the name opens that explanation. */
+export function FindingName({
+    kind,
+    onExplain,
+}: {
+    kind: string;
+    onExplain?: (kind: string) => void;
+}) {
+    if (!onExplain || !findingEntry(kind)) return kindLabel(kind);
+    return (
+        <button
+            type="button"
+            onClick={() => onExplain(kind)}
+            aria-label={`${kindLabel(kind)}, open its explanation in the guide`}
+            className="cursor-pointer text-left underline underline-offset-4"
+        >
+            {kindLabel(kind)}
+        </button>
     );
 }
 
@@ -20,9 +41,15 @@ function CheckText({ issue }: { issue: FinanceIssue }) {
                 {issue.severity === 'error' && (
                     <span className="opacity-80"> Needs Review</span>
                 )}
+                {findingEntry(issue.kind)?.reviewerStep && (
+                    <span className="opacity-80"> Check on the Page</span>
+                )}
             </span>
             <span>{plain ?? issue.message}</span>
             {plain && <span className="opacity-80">{issue.message}</span>}
+            {findingEntry(issue.kind)?.reviewerStep && (
+                <span>{findingEntry(issue.kind)?.reviewerStep}</span>
+            )}
         </span>
     );
 }
@@ -54,7 +81,13 @@ export function SourceCheckFlag({
 }
 
 /** Checks no table row shows: about the whole report, or a line the table leaves out (Net Income is computed). */
-export function SourceChecks({ issues }: { issues: FinanceIssue[] }) {
+export function SourceChecks({
+    issues,
+    onExplain,
+}: {
+    issues: FinanceIssue[];
+    onExplain: (kind: string) => void;
+}) {
     if (!issues.length) return null;
     const Warning = icons.warning;
     return (
@@ -71,9 +104,17 @@ export function SourceChecks({ issues }: { issues: FinanceIssue[] }) {
                         />
                         <span className="min-w-0 flex-1">
                             <span className="type-item">
-                                {kindLabel(issue.kind)}
+                                <FindingName
+                                    kind={issue.kind}
+                                    onExplain={onExplain}
+                                />
                             </span>{' '}
                             {plainFinding(issue.kind) ?? issue.message}
+                            {findingEntry(issue.kind)?.reviewerStep && (
+                                <span className="block type-meta">
+                                    {findingEntry(issue.kind)?.reviewerStep}
+                                </span>
+                            )}
                         </span>
                         {plainFinding(issue.kind) && (
                             <FieldHelp

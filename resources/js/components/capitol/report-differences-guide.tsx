@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 import {
     GUIDE_TARGET,
     GuideDialog,
@@ -114,10 +115,12 @@ export function ReportDifferencesGuide({
     open,
     focus,
     onOpenChange,
+    onCloseAutoFocus,
 }: {
     open: boolean;
     focus: string | null;
     onOpenChange: (open: boolean) => void;
+    onCloseAutoFocus?: ComponentProps<typeof GuideDialog>['onCloseAutoFocus'];
 }) {
     const [tab, setTab] = useState(OVERVIEW[0].id);
     // Each opening starts at the finding that opened it, or at the first tab.
@@ -178,6 +181,7 @@ export function ReportDifferencesGuide({
         <GuideDialog
             open={open}
             onOpenChange={onOpenChange}
+            onCloseAutoFocus={onCloseAutoFocus}
             title="Report Differences Guide"
             tabs={tabs}
             tab={tab}

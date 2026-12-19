@@ -46,7 +46,7 @@ flowchart TD
 | 6 | Neighbour checks | `checks.checkWithNeighbours(result, findings, previous, following, year, catalog, aliases) -> NeighbourCheck`: blank cells a neighbour report places, then `reconcilePositions` (a neighbour agreeing with a position replaces it, a neighbour disagreeing withdraws the figure), year order, the report's own arithmetic, `reviewerHints` on held core rows, every core cell read or explained | `blank_cell_placed`, `blank_cell`, `year_order_unproven`, `balance_mismatch`, `net_income_mismatch`, `change_mismatch`, `change_sign_reversed`, `minor_difference`, `unexpected_negative`, `budget_order_mismatch`, `cell_unexplained` |
 | 7 | Between reports | `checks.checkRestatements(byReport)`; `crossGovernmentFindings(rows)` and `implausibleChangeFindings(rows)` over CSV-shaped rows | `restated`, `repeats_previous_year`, `duplicate_across_governments`, `implausible_change` |
 | 8 | Score and write | `checks.confidenceScore(...)` (upload only) and `checks.storableFigures(...)`; the upload JSON or the committed CSVs | none |
-| 9 | Laravel | `FinanceParserStream` reads the events; `ImportFinancesCommand` loads the CSVs; `FinanceReportIssues::blocksVerification` decides what holds sign-off; `finances:corroborate` (D45) and person sign-off (D35) verify | none |
+| 9 | Laravel | `FinanceParserStream` reads the events; `ImportFinancesCommand` loads the CSVs; `FinanceReportIssues::blocksAutomaticSignOff` and `blocksPersonSignOff` decide what holds sign-off; `finances:corroborate` (D45) and person sign-off (D35) verify | none |
 
 Every finding comes from `finding(kind, message, ...)` in `parsing/models.py`. `KINDS` there gives each kind its family and severity.
 
@@ -97,7 +97,7 @@ Both paths call the same reading module (stages 2 to 4). They differ in where th
 Two questions, answered in two places on purpose. Do not change one to match the other.
 
 - **Proven** (Python, `confidenceScore`): did this figure pass digits, totals and year? A finding on a total doubts every line of that total for its year, and a change-column finding doubts both years of its line. Missing core cells count as unproven, and a document-wide error makes the score 0.
-- **Blocking** (PHP, `FinanceReportIssues::blocksVerification`): may this figure be signed off? Errors block, plus the listed warnings (`BLOCKING_WARNINGS` holds `line_not_found` and `read_by_position`; `tests/Unit/FinanceKindsTest.php` fails until every warning kind is decided).
+- **Blocking** (PHP, `FinanceReportIssues`): may this figure be signed off? Errors block, plus the listed warnings (`BLOCKING_WARNINGS` holds `line_not_found` and `read_by_position`; `tests/Unit/FinanceKindsTest.php` fails until every warning kind is decided). `blocksAutomaticSignOff` applies them all to corroboration. `blocksPersonSignOff` lets a reviewer past `PERSON_CONFIRMS` (`read_by_position`) only, because checking the printed page is what that finding asks for; the review screen shows the step and links the guide entry.
 - Position never proves. A figure placed by position is unproven (its own warning names its line and year) and Blocking until a person confirms it on the page. Headings proven by position give the report a score of 0, as the missing headings did, and block every figure. Balance, Net Income and change-column findings do not block, because the amounts are recorded as printed and the contradiction is the report's.
 
 ## Rules That Are Never Broken

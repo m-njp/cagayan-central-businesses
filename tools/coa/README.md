@@ -111,7 +111,7 @@ Both readers map a non-breaking space to a space, a soft hyphen and PDFium's U+F
 
 ## Findings
 
-`KINDS` in `parsing/models.py` is the one list, and every finding comes from `finding(kind, message, ...)`. Each kind has a family: `report` (the summary disagrees with itself as printed), `between_reports` (two reports differ) or `reading` (the parser's limit). Never put a kind in `report` unless the printed page proves it. Laravel decides what blocks sign-off in `FinanceReportIssues::blocksVerification`, and `resources/js/lib/finding-guide.ts` explains each kind in plain words.
+`KINDS` in `parsing/models.py` is the one list, and every finding comes from `finding(kind, message, ...)`. Each kind has a family: `report` (the summary disagrees with itself as printed), `between_reports` (two reports differ) or `reading` (the parser's limit). Never put a kind in `report` unless the printed page proves it. Laravel decides what blocks sign-off in `FinanceReportIssues` (`blocksAutomaticSignOff`, `blocksPersonSignOff`), and `resources/js/lib/finding-guide.ts` explains each kind in plain words.
 
 To add a kind, follow [Where to Change Things](ARCHITECTURE.md#where-to-change-things). Three tests fail until it is done: `test_models.py` (never raised), `tests/Unit/FinanceKindsTest.php` (no blocking decision) and `tests/Frontend/finding-guide.test.mjs` (no plain sentence).
 

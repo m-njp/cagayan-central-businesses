@@ -42,6 +42,8 @@ type FindingEntry = {
     checks: string;
     example: string;
     effect: string;
+    // What the reviewer does on the page before signing off, for a finding only a person can settle (PERSON_CONFIRMS).
+    reviewerStep?: string;
 };
 
 export const FINDINGS: FindingEntry[] = [
@@ -330,6 +332,8 @@ export const FINDINGS: FindingEntry[] = [
         example:
             'Buguey 2020 prints one Continuing Allotments amount, ₱3,717,797.95, where every other 2019 amount on its page ends, so it is recorded for 2019.',
         effect: 'The amount is recorded for that year but never signed off automatically. A reviewer confirms it on the page. When the report before or after agrees, it becomes Year Taken From Another Report.',
+        reviewerStep:
+            'Check each amount against the year printed above it before signing off.',
     },
     {
         kind: 'incomplete_row',

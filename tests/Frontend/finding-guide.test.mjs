@@ -45,6 +45,34 @@ await test('every kind the parser raises has a plain sentence', () => {
     }
 });
 
+await test('a reviewer step is given exactly for the findings a person may confirm on the page', () => {
+    const personConfirms = [
+        ...readFileSync(
+            new URL(
+                '../../app/Services/FinanceReportIssues.php',
+                import.meta.url,
+            ),
+            'utf8',
+        )
+            .match(/PERSON_CONFIRMS = \[([^\]]*)\]/)[1]
+            .matchAll(/'(\w+)'/g),
+    ].map((match) => match[1]);
+
+    assert.ok(personConfirms.length > 0);
+    assert.deepEqual(
+        FINDINGS.filter((entry) => entry.reviewerStep)
+            .map((entry) => entry.kind)
+            .sort(),
+        [...personConfirms].sort(),
+    );
+    for (const { kind, reviewerStep } of FINDINGS.filter(
+        (entry) => entry.reviewerStep,
+    )) {
+        assert.match(reviewerStep, /^[A-Z]/, `${kind} starts in sentence case`);
+        assert.doesNotMatch(reviewerStep, /[–—·]| - /, `${kind} uses a dash`);
+    }
+});
+
 await test('plain sentences are short, everyday and free of staff steps', () => {
     for (const { kind, plain } of FINDINGS) {
         const lower = plain.toLowerCase();
