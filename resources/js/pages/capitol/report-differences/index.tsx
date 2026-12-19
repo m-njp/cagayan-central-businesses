@@ -36,7 +36,7 @@ import type {
 import { DifferenceDetail } from './difference-detail';
 import { FAMILY_LABELS } from '@/lib/finding-guide';
 import { PrintDialog } from './print-dialog';
-import { ReportDifferencesGuide } from './report-differences-guide';
+import { ReportDifferencesGuide } from '@/components/capitol/report-differences-guide';
 
 type Selection = { town: string; year: number } | null;
 

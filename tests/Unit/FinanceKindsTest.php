@@ -25,21 +25,34 @@ it('decides for every parser warning whether it holds sign-off', function () {
         ->and([...FinanceReportIssues::BLOCKING_WARNINGS, ...$advisory])->toEqualCanonicalizing($warnings);
 });
 
-it('holds sign-off for a figure placed by its position on the page', function () {
+it('holds automatic sign-off for a figure placed by its position on the page, which a person may confirm', function () {
     $issue = ['severity' => 'warning', 'kind' => 'read_by_position', 'line' => 'budget.allotments_continuing',
         'message' => 'Placed by position.', 'location' => 'page 1', 'fiscal_year' => 2019];
     $issues = new FinanceReportIssues;
 
-    expect($issues->blocksVerification($issue, 'budget.allotments_continuing', 2019))->toBeTrue()
-        ->and($issues->blocksVerification($issue, 'budget.allotments_continuing', 2020))->toBeFalse()
-        ->and($issues->blocksVerification($issue, 'position.assets', 2019))->toBeFalse();
+    expect($issues->blocksAutomaticSignOff($issue, 'budget.allotments_continuing', 2019))->toBeTrue()
+        ->and($issues->blocksAutomaticSignOff($issue, 'budget.allotments_continuing', 2020))->toBeFalse()
+        ->and($issues->blocksAutomaticSignOff($issue, 'position.assets', 2019))->toBeFalse()
+        ->and($issues->blocksPersonSignOff($issue, 'budget.allotments_continuing', 2019))->toBeFalse();
 });
 
-it('holds sign-off for every figure when the column headings were placed by position', function () {
+it('holds automatic sign-off for every figure when the column headings were placed by position', function () {
     $issue = ['severity' => 'warning', 'kind' => 'read_by_position', 'line' => '',
         'message' => 'Headings placed by position.', 'location' => 'page 1'];
     $issues = new FinanceReportIssues;
 
-    expect($issues->blocksVerification($issue, 'position.assets', 2017))->toBeTrue()
-        ->and($issues->blocksVerification($issue, 'performance.expenses', 2016))->toBeTrue();
+    expect($issues->blocksAutomaticSignOff($issue, 'position.assets', 2017))->toBeTrue()
+        ->and($issues->blocksAutomaticSignOff($issue, 'performance.expenses', 2016))->toBeTrue()
+        ->and($issues->blocksPersonSignOff($issue, 'position.assets', 2017))->toBeFalse();
 });
+
+it('lets a person past position findings only: every other blocking finding still refuses them', function (string $kind, string $severity) {
+    $issue = ['severity' => $severity, 'kind' => $kind, 'line' => '', 'message' => 'Inspect.', 'location' => 'page 1'];
+    $issues = new FinanceReportIssues;
+
+    expect($issues->blocksPersonSignOff($issue, 'position.assets', 2017))->toBeTrue()
+        ->and(FinanceReportIssues::PERSON_CONFIRMS)->toBe(['read_by_position']);
+})->with([
+    ['line_not_found', 'warning'], ['digits_unconfirmed', 'warning'], ['header_years_missing', 'warning'],
+    ['header_years_repeated', 'warning'], ['engine_failed', 'warning'], ['blank_cell', 'error'],
+]);

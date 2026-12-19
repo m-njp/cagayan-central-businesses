@@ -1,7 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FinanceFiguresTable } from '@/components/capitol/finance-figures-table';
 import { PageHeader } from '@/components/capitol/page-header';
+import { ReportDifferencesGuide } from '@/components/capitol/report-differences-guide';
 import {
     SourceChecks,
     checksForYear,
@@ -41,6 +42,15 @@ export default function FinanceReportPage({
     const [entering, setEntering] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [uploadId, setUploadId] = useState<string | null>(null);
+    const [explaining, setExplaining] = useState<string | null>(null);
+    const explainer = useRef<HTMLElement | null>(null);
+    const explain = (kind: string) => {
+        explainer.current =
+            document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+        setExplaining(kind);
+    };
     const openUpload = (id: string | null) => {
         setUploadId(id);
         setUploading(true);
@@ -182,6 +192,7 @@ export default function FinanceReportPage({
                         issues={checks.filter(
                             (issue) => !shownLines.has(issue.line),
                         )}
+                        onExplain={explain}
                     />
                     <FinanceFiguresTable
                         key={year}
@@ -191,6 +202,18 @@ export default function FinanceReportPage({
                     />
                 </section>
             </div>
+            <ReportDifferencesGuide
+                open={explaining !== null}
+                focus={explaining}
+                onOpenChange={(open) => {
+                    if (!open) setExplaining(null);
+                }}
+                onCloseAutoFocus={(event) => {
+                    if (!explainer.current?.isConnected) return;
+                    event.preventDefault();
+                    explainer.current.focus();
+                }}
+            />
         </>
     );
 }

@@ -121,6 +121,16 @@ it('blocks document-wide and unknown hard evidence findings', function (string $
     'future hard error' => ['new_integrity_failure', 'error'],
 ]);
 
+it('lets a person confirm a figure placed by its position on the page', function (string $line) {
+    sourceEvidenceUpload($this->document, [sourceEvidenceIssue('read_by_position', $line, 'warning')]);
+
+    $this->actingAs($this->admin)->post($this->reviewUrl, ['decision' => 'verified', 'figures' => [$this->figure->public_id]])
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    expect($this->figure->fresh()->status)->toBe(FinanceFigureStatus::Verified)
+        ->and($this->figure->fresh()->reviewed_by)->toBe($this->admin->id);
+})->with(['the row' => 'performance.revenue', 'the column headings' => '']);
+
 it('gives each source check its line and year so the table can flag that figure', function () {
     sourceEvidenceUpload($this->document, [sourceEvidenceIssue('change_mismatch', 'performance.revenue', 'warning') + ['fiscal_year' => 2025],
         sourceEvidenceIssue('province_unconfirmed', '', 'warning')]);

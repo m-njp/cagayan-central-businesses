@@ -20,6 +20,9 @@ final class FinanceReportIssues
     /** Parser warnings that hold sign-off; FinanceKindsTest makes every other warning kind an explicit advisory one. */
     public const array BLOCKING_WARNINGS = ['line_not_found', 'read_by_position'];
 
+    /** Blocking findings a person settles by checking the printed page, so they hold only automatic sign-off (D54). */
+    public const array PERSON_CONFIRMS = ['read_by_position'];
+
     private readonly string $root;
 
     public function __construct(?string $root = null)
@@ -102,7 +105,19 @@ final class FinanceReportIssues
     }
 
     /** @param SourceIssue $issue */
-    public function blocksVerification(array $issue, string $line, ?int $fiscalYear = null): bool
+    public function blocksAutomaticSignOff(array $issue, string $line, ?int $fiscalYear = null): bool
+    {
+        return $this->blocks($issue, $line, $fiscalYear);
+    }
+
+    /** @param SourceIssue $issue */
+    public function blocksPersonSignOff(array $issue, string $line, ?int $fiscalYear = null): bool
+    {
+        return ! in_array($issue['kind'], self::PERSON_CONFIRMS, true) && $this->blocks($issue, $line, $fiscalYear);
+    }
+
+    /** @param SourceIssue $issue */
+    private function blocks(array $issue, string $line, ?int $fiscalYear): bool
     {
         $documentWide = in_array($issue['kind'], [
             'checksum_mismatch', 'unsupported_units', 'unsupported_fund_scope', 'municipality_mismatch', 'municipality_unconfirmed',

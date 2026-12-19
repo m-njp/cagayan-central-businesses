@@ -66,7 +66,7 @@ final class ReviewFinanceFigures
                     continue;
                 }
                 foreach ($issues[$figure->finance_document_id] ?? [] as $issue) {
-                    if ($this->issues->blocksVerification($issue, $figure->line_code, $figure->fiscal_year)) {
+                    if ($this->issues->blocksPersonSignOff($issue, $figure->line_code, $figure->fiscal_year)) {
                         throw ValidationException::withMessages(['figures' => 'Some selected parsed figures have unresolved source evidence. Resolve the parser checks or return and enter a sourced correction before verification.']);
                     }
                 }

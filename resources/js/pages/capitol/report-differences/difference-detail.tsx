@@ -18,7 +18,8 @@ import type {
     ReportDifferenceDetail,
     ReportDifferenceFamily,
 } from '@/types/finance';
-import { FAMILY_LABELS, findingEntry, kindLabel } from '@/lib/finding-guide';
+import { FindingName } from '@/components/capitol/source-checks';
+import { FAMILY_LABELS } from '@/lib/finding-guide';
 
 export function DifferenceDetail({
     open,
@@ -174,28 +175,14 @@ export function DifferenceDetail({
                                                             key={`${item.kind}${position}`}
                                                         >
                                                             <TableCell className="whitespace-normal">
-                                                                {findingEntry(
-                                                                    item.kind,
-                                                                ) ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            onExplain(
-                                                                                item.kind,
-                                                                            )
-                                                                        }
-                                                                        aria-label={`${kindLabel(item.kind)}, open its explanation in the guide`}
-                                                                        className="cursor-pointer text-left underline underline-offset-4"
-                                                                    >
-                                                                        {kindLabel(
-                                                                            item.kind,
-                                                                        )}
-                                                                    </button>
-                                                                ) : (
-                                                                    kindLabel(
-                                                                        item.kind,
-                                                                    )
-                                                                )}
+                                                                <FindingName
+                                                                    kind={
+                                                                        item.kind
+                                                                    }
+                                                                    onExplain={
+                                                                        onExplain
+                                                                    }
+                                                                />
                                                             </TableCell>
                                                             <TableCell className="whitespace-normal">
                                                                 {item.line ?? (
