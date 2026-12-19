@@ -9,19 +9,21 @@ export function pageSearchParams(pageUrl: string): URLSearchParams {
     return new URL(pageUrl, 'http://localhost').searchParams;
 }
 
-export function replaceLocalQuery(
+/** Changes the query string in local Inertia history, keeping props, state and scroll; an empty value drops its key. */
+export function updateLocalQuery(
     pageUrl: string,
     route: (options?: {
         query?: Record<string, string | undefined>;
     }) => RouteDefinition<'get'>,
     patch: Record<string, string | null | undefined>,
+    replace = false,
 ): void {
     const query = Object.fromEntries(pageSearchParams(pageUrl));
     for (const [key, value] of Object.entries(patch)) {
         if (value) query[key] = value;
         else delete query[key];
     }
-    router.replace({
+    router[replace ? 'replace' : 'push']({
         url: route({ query }).url,
         preserveScroll: true,
         preserveState: true,

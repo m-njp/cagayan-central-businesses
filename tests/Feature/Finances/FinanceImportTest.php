@@ -8,7 +8,6 @@ use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
 use App\Models\Municipality;
-use App\Queries\TownAtlasQuery;
 use App\Services\RefreshFinanceMetrics;
 use Database\Seeders\MunicipalitySeeder;
 use Illuminate\Database\Events\QueryExecuted;
@@ -62,9 +61,20 @@ function importFinances(): PendingCommand
     return test()->artisan('finances:import', ['--path' => financeTestFolder()]);
 }
 
+function signedOffFigure(string $town, string $line): ?TownFigure
+{
+    $figure = FinanceFigure::query()->with('document')
+        ->whereHas('municipality', fn ($municipality) => $municipality->where('psgc_code', $town))
+        ->where(['status' => FinanceFigureStatus::Verified, 'basis' => 'actual', 'line_code' => $line])
+        ->orderByDesc('fiscal_year')
+        ->first();
+
+    return TownFigure::fromNullable($figure?->value, $figure?->fiscal_year, $figure?->document?->source_url ?? $figure?->source_url);
+}
+
 function abulugRevenue(): ?TownFigure
 {
-    return collect(app(TownAtlasQuery::class)->get()->towns)->firstWhere('code', '0201501000')?->revenue;
+    return signedOffFigure('0201501000', 'performance.revenue');
 }
 
 beforeEach(function () {
@@ -321,7 +331,6 @@ it('imports the committed COA data with every reviewed figure signed off and no 
 
     $this->artisan('finances:import')->assertSuccessful();
 
-    $tuguegarao = collect(app(TownAtlasQuery::class)->get()->towns)->firstWhere('code', '0201529000');
     $gattaran = Municipality::query()->where('psgc_code', '0201513000')->sole();
     expect(FinanceFigure::query()->where('status', FinanceFigureStatus::Pending)
         ->where(fn ($pending) => $pending->whereNotNull('reviewed_by')->orWhereNotNull('reviewed_on')->orWhere('entry_method', '!=', FinanceEntryMethod::Parsed))
@@ -333,8 +342,8 @@ it('imports the committed COA data with every reviewed figure signed off and no 
         // Assets as printed in the 2025 Executive Summary, page 1 (metrics.md M35).
         ->and(FinanceFigure::query()->whereHas('municipality', fn ($town) => $town->where('psgc_code', '0201529000'))
             ->where(['status' => FinanceFigureStatus::Verified, 'fiscal_year' => 2025, 'line_code' => 'position.assets'])->value('value'))->toBe('5157038108.96')
-        ->and($tuguegarao?->revenue?->value)->toBe('1679019473.60')
-        ->and($tuguegarao?->expenditure?->value)->toBe('1403269517.37')
+        ->and(signedOffFigure('0201529000', 'performance.revenue')?->value)->toBe('1679019473.60')
+        ->and(signedOffFigure('0201529000', 'performance.expenses')?->value)->toBe('1403269517.37')
         ->and(FinanceFigure::query()->whereBelongsTo($gattaran)->where(['status' => FinanceFigureStatus::Verified, 'fiscal_year' => 2024, 'line_code' => 'performance.revenue'])->value('value'))->toBe('401727932.51');
 });
 

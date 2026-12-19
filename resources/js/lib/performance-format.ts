@@ -7,9 +7,9 @@ import {
 import type {
     EconomicObservation,
     FinanceCitation,
+    FinanceMap,
     MetricUnit,
 } from '@/types/economic-performance';
-import type { FinanceMap } from '@/types/finance-map';
 
 const pesos = new Intl.NumberFormat(LOCALE, {
     style: 'currency',
@@ -40,7 +40,7 @@ const REASONS: Record<string, string> = {
     complementary: 'Hidden so another hidden figure cannot be worked out',
 };
 
-export function formatMetricValue(value: string, unit: MetricUnit): string {
+function formatMetricValue(value: string, unit: MetricUnit): string {
     if (unit === 'percent') return `${share.format(Number(value))}%`;
     if (unit === 'count') return formatCount(Number(value));
     return formatExactPesos(value);
@@ -102,7 +102,7 @@ export function formatFinanceSource(
 }
 
 /** A COA PDF opens at its cited page; workbook cells have no page. */
-export function sourceHref(url: string, location: string | null): string {
+function sourceHref(url: string, location: string | null): string {
     const page = location?.match(/^pages?\s+(\d+)/i);
     return page && !url.includes('#') ? `${url}#page=${page[1]}` : url;
 }
@@ -229,6 +229,6 @@ export function changeLabel(
     const change = Number(point.change);
     if (unit === 'percent') return `${signedNumber.format(change)} points`;
     if (unit === 'count') return signedNumber.format(change);
-    // Accounting style: a fall reads in parentheses, a rise as a plain amount (26-11-03).
+    // Accounting style: a fall reads in parentheses, a rise as a plain amount.
     return pesoText(change, short);
 }

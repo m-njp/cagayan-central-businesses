@@ -31,8 +31,7 @@ final class BusinessProfileQuery
             publicId: $business->public_id,
             name: $business->business_name,
             type: $business->businessType->name,
-            typeCode: $business->businessType->code,
-            category: ['code' => $business->businessType->category->code, 'name' => $business->businessType->category->name, 'color' => (int) $business->businessType->category->color],
+            category: ['code' => $business->businessType->category->code, 'name' => $business->businessType->category->name],
             barangay: $business->barangay->name,
             barangayCode: $business->barangay->psgc_code,
             town: $business->barangay->municipality->name,
@@ -72,11 +71,11 @@ final class BusinessProfileQuery
             ),
             permits: array_values($business->permits->sortByDesc('year')->values()->map(fn (BusinessPermit $permit) => [
                 'year' => $permit->year, 'number' => $seesAdmin ? $permit->permit_number : null,
-                'validFrom' => $permit->valid_from->toDateString(), 'validUntil' => $permit->valid_until->toDateString(),
+                'validUntil' => $permit->valid_until->toDateString(),
             ])->all()),
             documents: ! $seesAdmin ? [] : array_values($business->documents->sortBy(fn (BusinessDocument $document) => $document->kind->label())->values()
                 ->map(fn (BusinessDocument $document) => [
-                    'publicId' => $document->public_id, 'kind' => $document->kind->value, 'label' => $document->kind->label(),
+                    'publicId' => $document->public_id, 'label' => $document->kind->label(),
                     'name' => $document->original_name, 'issuedOn' => $document->issued_on?->toDateString(),
                     'expiresOn' => $document->expires_on?->toDateString(),
                 ])->all()),

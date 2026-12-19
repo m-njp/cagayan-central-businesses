@@ -58,7 +58,7 @@ final class FinanceMapQuery
             years: array_values($stats->pluck('fiscal_year')->map(fn ($year) => (int) $year)->unique()->all()),
             latestYear: $stats->whereNotNull('municipality_id')->where('metric', 'performance.surplus')->max('fiscal_year'),
             metrics: array_values(FinanceLine::query()->whereIn('code', self::METRICS)->orderBy('sort')->get()
-                ->map(fn (FinanceLine $line) => new EconomicMetric($line->code, $line->label, $line->unit, $line->source))->all()),
+                ->map(fn (FinanceLine $line) => new EconomicMetric($line->code, $line->label, $line->unit))->all()),
             observations: $observations, shades: $shades, sources: $evidence['sources'],
         );
     }

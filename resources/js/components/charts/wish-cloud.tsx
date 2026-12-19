@@ -1,5 +1,5 @@
 import { useWordcloud } from '@visx/wordcloud';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import WishRankingChart from '@/components/charts/wish-ranking-chart';
 import { WishTooltip } from '@/components/charts/wish-tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -27,30 +27,22 @@ function Cloud({
     const height = width < 480 ? 340 : 300;
     // Lowered after a layout that could not place every word, so no wish is ever dropped.
     const [shrink, setShrink] = useState(1);
-    const words = useMemo<Word[]>(
-        () =>
-            items.map((item) => ({
-                text: item.label,
-                value: item.count,
-                id: item.id,
-            })),
-        [items],
-    );
+    const words: Word[] = items.map((item) => ({
+        text: item.label,
+        value: item.count,
+        id: item.id,
+    }));
     // Log scale, as visx scaleLog: one large count cannot flatten the rest.
-    const level = useMemo(() => {
-        const logs = items.map((item) => Math.log(Math.max(item.count, 1)));
-        const low = Math.min(...logs);
-        const high = Math.max(...logs);
-        return (value: number) =>
-            high === low
-                ? 0.5
-                : (Math.log(Math.max(value, 1)) - low) / (high - low);
-    }, [items]);
-    const fontSize = useMemo(() => {
-        const max = Math.min(56, Math.max(24, width / 12)) * shrink;
-        return (word: Word) =>
-            MIN_SIZE + level(word.value) * Math.max(0, max - MIN_SIZE);
-    }, [level, width, shrink]);
+    const logs = items.map((item) => Math.log(Math.max(item.count, 1)));
+    const low = Math.min(...logs);
+    const high = Math.max(...logs);
+    const level = (value: number) =>
+        high === low
+            ? 0.5
+            : (Math.log(Math.max(value, 1)) - low) / (high - low);
+    const max = Math.min(56, Math.max(24, width / 12)) * shrink;
+    const fontSize = (word: Word) =>
+        MIN_SIZE + level(word.value) * Math.max(0, max - MIN_SIZE);
     const placed = useWordcloud<Word>({
         words,
         width,
@@ -70,10 +62,7 @@ function Cloud({
         if (placed !== initialLayout.current && !complete && !cannotFit)
             setShrink((value) => value * 0.85);
     }, [placed, complete, cannotFit]);
-    const byId = useMemo(
-        () => new Map(items.map((item) => [item.id, item])),
-        [items],
-    );
+    const byId = new Map(items.map((item) => [item.id, item]));
 
     if (!complete && cannotFit)
         return <WishRankingChart snapshot={{ items, townName }} />;

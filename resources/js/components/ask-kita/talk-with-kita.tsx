@@ -6,8 +6,7 @@ import type { Talk } from '@/hooks/use-talk';
 import { TALK_LABELS, orbStateFor } from '@/lib/ask-kita';
 import { icons } from '@/lib/icons';
 
-// Talk With Kita: halftone orb, state label, captions, real sources, View Table in Chat when a table was created,
-// then Pause or Resume and End. Tapping the orb interrupts Kita, ends your turn early, or starts again.
+// Tapping the orb interrupts Kita, ends the visitor's turn early, or starts again.
 export function TalkWithKita({
     talk,
     wide,

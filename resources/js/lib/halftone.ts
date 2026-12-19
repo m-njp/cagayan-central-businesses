@@ -9,7 +9,7 @@ export const DOT_STEP = 6;
 export const DOT_RADIUS = 2.2;
 
 // Sea dots are smaller and quieter than land dots, so the land always reads first.
-export const WATER_RADIUS = 1.2;
+const WATER_RADIUS = 1.2;
 
 // Even-odd rule, so holes in a shape stay empty.
 function inside([x, y]: Point, rings: Point[][]): boolean {

@@ -102,7 +102,7 @@ export function selectedFinance(
 }
 
 /** The Executive Summary's sections in COA's order (metrics.md M19, M20, M35). */
-export const STATEMENT_GROUPS = ['position', 'totals', 'budget'] as const;
+const STATEMENT_GROUPS = ['position', 'totals', 'budget'] as const;
 
 function hasValue(row: FinancialHistory['rows'][number]): boolean {
     return Object.values(row.observations).some(
@@ -222,7 +222,6 @@ export function pushFilters<T extends AnalyticsFilters>(
     ) => Record<string, unknown>,
 ) {
     const next = { ...current, ...patch };
-    if (patch.measure && patch.measure !== current.measure) next.metric = null;
     if (
         patch.dimension &&
         patch.dimension !== current.dimension &&

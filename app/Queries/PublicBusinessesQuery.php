@@ -28,8 +28,8 @@ final class PublicBusinessesQuery
                 ->whereExists(fn ($query) => $query->from('barangays as g')->whereColumn('g.municipality_id', 'm.id')->whereNotNull('g.boundary'))
                 ->orderBy('m.name')->get(['m.psgc_code', 'm.name'])
                 ->map(fn (stdClass $town) => new SelectOption((string) $town->psgc_code, (string) $town->name))->all()),
-            categories: array_values(DB::table('business_categories')->orderBy('sort_order')->get(['code', 'name', 'color'])
-                ->map(fn (stdClass $category) => ['code' => (string) $category->code, 'name' => (string) $category->name, 'color' => (int) $category->color])->all()),
+            categories: array_values(DB::table('business_categories')->orderBy('sort_order')->get(['code', 'name'])
+                ->map(fn (stdClass $category) => ['code' => (string) $category->code, 'name' => (string) $category->name])->all()),
         );
     }
 
@@ -107,7 +107,6 @@ final class PublicBusinessesQuery
             ->first() ?? abort(404);
 
         return new PublicBusinessProfile(
-            publicId: $business->public_id,
             name: $row->business_name,
             type: $row->type,
             category: ['code' => $row->category_code, 'name' => $row->category],

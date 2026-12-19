@@ -33,7 +33,7 @@ export const FAMILY_LABELS = Object.fromEntries(
     Object.entries(FAMILIES).map(([family, entry]) => [family, entry.label]),
 ) as Record<ReportDifferenceFamily, string>;
 
-export type FindingEntry = {
+type FindingEntry = {
     kind: string;
     family: ReportDifferenceFamily;
     title: string;

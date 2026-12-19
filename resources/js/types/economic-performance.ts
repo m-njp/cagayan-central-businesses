@@ -6,12 +6,9 @@ export type AnalyticsFilters = {
     presentation: 'statement' | 'summary' | 'trends';
     year: number | null;
     measure: string;
-    metric: string | null;
     dimension: 'industry' | 'category';
     group: string | null;
 };
-
-export type PerformanceFilters = AnalyticsFilters & {};
 
 export type EconomicObservation = {
     state: 'shown' | 'unavailable' | 'hidden';
@@ -41,13 +38,11 @@ export type EconomicMetric = {
     id: string;
     label: string;
     unit: MetricUnit;
-    basis: string;
 };
 
 export type FinancialHistory = {
     metrics: EconomicMetric[];
     rows: { year: number; observations: Record<string, EconomicObservation> }[];
-    axisMaximum: string;
     note: string | null;
 };
 
@@ -62,9 +57,8 @@ export type CommunityWishSnapshot = {
     items: WishAggregate[];
 };
 
-export type BusinessTrends = {
+type BusinessTrends = {
     townCode: string;
-    townName: string;
     groups: Record<AnalyticsFilters['dimension'], SelectOption[]>;
     datasets: Record<string, FinancialHistory>;
 };
@@ -79,7 +73,7 @@ export type AnalyticsCatalog = {
     finances: Record<string, Record<string, FinancialHistory>>;
     businesses: BusinessTrends | null;
     guide: AnalyticsGuide;
-    sources: Record<string, FinanceSource>;
+    sources: Record<string, FinanceCitation>;
 };
 
 /** One town's finances, fetched the first time it is selected. */
@@ -90,20 +84,19 @@ export type AnalyticsTownFinances = Pick<
 
 export type EconomicPerformance = {
     catalog: AnalyticsCatalog;
-    filters: PerformanceFilters;
+    filters: AnalyticsFilters;
     wishes: Record<string, CommunityWishSnapshot>;
 };
 
-/** town codes with a figure for the measure; null when every town has one */
+/** Town codes with a figure for the measure; null when every town has one. */
 export type AnalyticsMeasure = SelectOption & { towns: string[] | null };
 
-export type MeasureDefinition = {
+type MeasureDefinition = {
     id: string;
     label: string;
     meaning: string;
     why: string;
     formula: string;
-    inputs: string[];
 };
 
 export type AnalyticsGuide = {
@@ -138,6 +131,14 @@ export type FinanceCitation = {
     url: string | null;
 };
 
-export type FinanceSource = FinanceCitation & {
-    inputs: { location: string; value: string }[];
+export type FinanceMap = {
+    years: number[];
+    latestYear: number | null;
+    metrics: EconomicMetric[];
+    observations: Record<
+        string,
+        Record<number, Record<string, EconomicObservation>>
+    >;
+    shades: Record<string, Record<number, Record<string, number>>>;
+    sources: Record<string, FinanceCitation>;
 };

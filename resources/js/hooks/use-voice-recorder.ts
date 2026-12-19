@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BUSY_TEXT } from '@/lib/ask-kita';
 import { store as storeTranscription } from '@/routes/public/transcriptions';
 
-export type RecorderState = 'idle' | 'listening' | 'transcribing';
+type RecorderState = 'idle' | 'listening' | 'transcribing';
 
 // Loudness (root mean square of the waveform, 0 to 1) above which the meter counts the sound as speech.
 const SPEECH_LEVEL = 0.02;
@@ -205,11 +205,10 @@ export function useVoiceRecorder({
         } catch (failure) {
             if (cancelled.current) return null;
 
-            const response = (
-                failure as { response?: { status: number; data: string } }
-            ).response;
+            const status = (failure as { response?: { status: number } })
+                .response?.status;
             setError(
-                response?.status === 429
+                status === 429
                     ? BUSY_TEXT
                     : 'Kita could not hear that just now. Try again or type your question.',
             );

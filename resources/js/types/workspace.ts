@@ -1,14 +1,12 @@
 import type { SelectOption, TownAtlas, BarangayProfile } from '@/types/data';
-import type { FinanceMap } from '@/types/finance-map';
+import type { FinanceMap } from '@/types/economic-performance';
 
 export type Workspace = {
     displayName: string;
-    role: string;
     canViewWishes: boolean;
     canViewFeedback: boolean;
     canViewLogs: boolean;
     canManageCategories: boolean;
-    isBirthday: boolean;
     idleExpiresAt: number;
     absoluteExpiresAt: number;
     warningSeconds: number;
@@ -25,8 +23,9 @@ export type WorkspaceMap = {
         { value: number; year: number; source: string | null; shade: number }
     >;
 };
-export type WorkspaceTable = {
-    rows: Record<string, string | number | null>[];
+/** A server-paged Capitol list (Activity Logs, Ask Kita Feedback, Community Wishes); each page names its row. */
+export type WorkspaceTable<Row> = {
+    rows: Row[];
     pagination: Pagination;
     towns: SelectOption[];
     categories: SelectOption[];
@@ -38,9 +37,6 @@ export type Pagination = {
     page: number;
     lastPage: number;
     total: number;
-    from: number | null;
-    to: number | null;
-    links: { page: number; url: string }[];
 };
 export type AccountProfile = {
     displayName: string;
@@ -78,7 +74,7 @@ export type BusinessCategories = {
     pageSize: number;
 };
 
-export type BusinessDirectoryRow = {
+type BusinessDirectoryRow = {
     publicId: string;
     name: string;
     type: string;
@@ -86,7 +82,6 @@ export type BusinessDirectoryRow = {
     barangay: string;
     yearEstablished: number;
     status: string | null;
-    recordStatus: string;
     permitStatus: string;
 };
 
@@ -117,8 +112,7 @@ export type BusinessProfile = {
     publicId: string;
     name: string;
     type: string;
-    typeCode: string;
-    category: { code: string; name: string; color: number };
+    category: { code: string; name: string };
     barangay: string;
     barangayCode: string;
     town: string;
@@ -156,12 +150,10 @@ export type BusinessProfile = {
     permits: {
         year: number;
         number: string | null;
-        validFrom: string;
         validUntil: string;
     }[];
     documents: {
         publicId: string;
-        kind: string;
         label: string;
         name: string;
         issuedOn: string | null;
@@ -195,6 +187,5 @@ export type BusinessForm = {
         registrationNumberMax: number;
         permitNumberMax: number;
         documentsMax: number;
-        documentMaxKb: number;
     };
 };

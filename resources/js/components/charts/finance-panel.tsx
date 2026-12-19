@@ -27,6 +27,7 @@ import {
     reasonLabel,
 } from '@/lib/performance-format';
 import { trendOf } from '@/lib/trend';
+import { NOT_AVAILABLE } from '@/lib/format';
 import type {
     AnalyticsCatalog,
     AnalyticsFilters,
@@ -51,7 +52,7 @@ function MissingFigure({ point }: { point?: EconomicObservation }) {
     const reason = reasonLabel(point);
     return (
         <ExactAmount
-            exact="Not available"
+            exact={NOT_AVAILABLE}
             detail={reason}
             onSelect={openGuide ? () => openGuide(MISSING_ENTRY) : undefined}
         >

@@ -18,7 +18,6 @@ import { index as businesses } from '@/routes/public/businesses';
 import { index as suggestions } from '@/routes/public/wishes';
 import type { NavItem } from '@/types/ui';
 
-// The start-a-business guide (P4) joins this list when it is built.
 const items: NavItem[] = [
     { title: 'Home', href: home(), icon: House },
     {

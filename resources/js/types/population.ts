@@ -20,7 +20,6 @@ export type PopulationPage = {
     rows: PopulationRow[];
     canReview: boolean;
     limits: {
-        valueMax: number;
         changesMax: number;
         noteMax: number;
         sourceUrlMax: number;

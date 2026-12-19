@@ -20,6 +20,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { KitaLogo } from '@/components/kita-logo';
 import { prefersReducedMotion, useSpring } from '@/hooks/use-spring';
 import type {
     AskBlock,
@@ -32,6 +33,7 @@ import type {
 } from '@/lib/ask-kita';
 import {
     REVEAL_STEP_MS,
+    SUMMARY_ROW,
     blocks,
     canRetry,
     plainText,
@@ -88,16 +90,7 @@ export function Question({ text }: { text: string }) {
 export function KitaLabel() {
     return (
         <p className="flex items-center gap-2 type-label text-muted-foreground">
-            <img
-                src="/brand/kita-mark.svg"
-                alt=""
-                className="size-4 dark:hidden"
-            />
-            <img
-                src="/brand/kita-mark-reverse.svg"
-                alt=""
-                className="hidden size-4 dark:block"
-            />
+            <KitaLogo variant="mark" className="size-4" />
             Kita
         </p>
     );
@@ -329,8 +322,8 @@ function AnswerBlock({
     );
 }
 
-// A figure as the Economy table shows it: shortened pesos with exact amount and change on hover, exact when toggled,
-// or integer counts with YoY TrendMark arrows on multi-year business trends. Missing years always read N/A.
+// A figure as the Economy table shows it: short pesos with the exact amount and change on hover (exact when toggled),
+// counts in full. A year with no published figure reads N/A.
 function TableFigure({
     cell,
     unit,
@@ -348,47 +341,28 @@ function TableFigure({
         );
     }
 
+    const count = unit === 'count';
     const trend = trendOf(cell.change);
-
-    if (unit === 'count') {
-        const countText = formatCount(Number(cell.value));
-
-        if (cell.change === null) {
-            return <>{countText}</>;
-        }
-
-        const delta = Number(cell.change);
-        const detail = `${delta > 0 ? '+' : ''}${formatCount(delta)}${cell.percentChange === null ? '' : ` (${Number(cell.percentChange) > 0 ? '+' : ''}${Number(cell.percentChange).toFixed(1)}%)`} from the year before`;
-
-        return (
-            <span className="inline-flex items-center gap-1">
-                <ExactAmount exact={countText} detail={detail}>
-                    {countText}
-                </ExactAmount>
-                {trend && (
-                    <span className={trend.tone}>
-                        <TrendMark trend={trend} />
-                    </span>
-                )}
-            </span>
-        );
-    }
-
+    const full = count
+        ? formatCount(Number(cell.value))
+        : formatExactPesos(cell.value);
+    const percent =
+        cell.percentChange === null
+            ? ''
+            : ` (${Number(cell.percentChange) > 0 ? '+' : ''}${Number(cell.percentChange).toFixed(1)}%)`;
     const change =
         cell.change === null
             ? null
-            : `${formatExactPesos(cell.change)}${cell.percentChange === null ? '' : ` (${Number(cell.percentChange) > 0 ? '+' : ''}${Number(cell.percentChange).toFixed(1)}%)`} from the year before`;
+            : `${count ? `${Number(cell.change) > 0 ? '+' : ''}${formatCount(Number(cell.change))}` : formatExactPesos(cell.change)}${percent} from the year before`;
+    const plain = count ? change === null : exact;
 
     return (
         <span className="inline-flex items-center gap-1">
-            {exact ? (
-                formatExactPesos(cell.value)
+            {plain ? (
+                full
             ) : (
-                <ExactAmount
-                    exact={formatExactPesos(cell.value)}
-                    detail={change}
-                >
-                    {formatShortPesos(cell.value)}
+                <ExactAmount exact={full} detail={change}>
+                    {count ? full : formatShortPesos(cell.value)}
                 </ExactAmount>
             )}
             {trend && (
@@ -400,18 +374,13 @@ function TableFigure({
     );
 }
 
-// Answer tables sit inside Surface (design.md, "Surfaces and Page Headers") so solid bg-card prevents backdrop bleed,
-// and expose zero-request client-side Short/Exact toggling, TSV copy, Rank numbers, and Top-10 collapse on long lists.
+// A long ranking shows its top rows first; the summary row always stays last.
 function AnswerTable({ table }: { table: AskTable }) {
     const [exact, setExact] = useState(table.exact);
     const [expanded, setExpanded] = useState(false);
     const hasPesos = table.columns.some((column) => column.unit === 'peso');
-    const summaryRows = table.rows.filter(
-        (row) => row.label === 'Sum of Reporting Towns',
-    );
-    const itemRows = table.rows.filter(
-        (row) => row.label !== 'Sum of Reporting Towns',
-    );
+    const summaryRows = table.rows.filter((row) => row.label === SUMMARY_ROW);
+    const itemRows = table.rows.filter((row) => row.label !== SUMMARY_ROW);
     const collapsible = itemRows.length > COLLAPSE_ROWS_AFTER;
     const visibleItems =
         collapsible && !expanded
@@ -494,13 +463,11 @@ function AnswerTable({ table }: { table: AskTable }) {
                 </TableHeader>
                 <TableBody>
                     {displayedRows.map((row, rowIndex) => {
-                        const isSummary =
-                            row.label === 'Sum of Reporting Towns';
-                        const stickyCellBg = isSummary
-                            ? 'bg-muted'
-                            : rowIndex % 2 === 1
-                              ? 'bg-muted'
-                              : 'bg-card';
+                        const isSummary = row.label === SUMMARY_ROW;
+                        const stickyCellBg =
+                            isSummary || rowIndex % 2 === 1
+                                ? 'bg-muted'
+                                : 'bg-card';
 
                         return (
                             <TableRow
@@ -566,7 +533,7 @@ function sourceLink(source: AskSource) {
 const CHIP =
     'inline-flex h-control-compact max-w-full items-center gap-1.5 self-start rounded-sm border bg-card px-2 type-meta outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:transition-colors motion-safe:duration-(--duration-quick) [&_svg]:size-3.5 [&_svg]:shrink-0';
 
-// One chip per answer: only real data-backed sources (COA reports, system datasets, verified official URLs).
+// One chip per answer; several sources open as a list.
 export function SourcesChip({
     sources,
     className,
@@ -631,7 +598,7 @@ export function SourcesChip({
     );
 }
 
-// Helpful or Not Helpful, with an optional note and Cancel option, persisted on the turn across dialog reopens.
+// The vote stays on the turn, so a reopened dialog does not ask again.
 function AnswerFeedback({
     turn,
     noteMax,

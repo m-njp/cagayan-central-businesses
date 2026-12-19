@@ -7,8 +7,10 @@ import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FocusDialog, FocusNavigation } from '@/components/ui/focus-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTownShape } from '@/hooks/use-town-shape';
-import type { FinancialHistory } from '@/types/economic-performance';
-import type { FinanceMap } from '@/types/finance-map';
+import type {
+    FinanceMap,
+    FinancialHistory,
+} from '@/types/economic-performance';
 
 const FinanceHistoryChart = lazy(
     () => import('@/components/charts/finance-history-chart'),

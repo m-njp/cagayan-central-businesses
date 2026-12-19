@@ -19,7 +19,7 @@ import {
     loadTownBoundaries,
     type CensusCollection,
 } from '@/lib/map-data';
-import { pageSearchParams, replaceLocalQuery } from '@/lib/navigation';
+import { pageSearchParams, updateLocalQuery } from '@/lib/navigation';
 import { home } from '@/routes';
 import type { BarangayProfile, TownProfile } from '@/types/data';
 
@@ -100,9 +100,12 @@ export function BarangayAtlas({
                 <Select
                     value={town.code}
                     onValueChange={(code) =>
-                        replaceLocalQuery(url, home, {
-                            barangayTown: code,
-                        })
+                        updateLocalQuery(
+                            url,
+                            home,
+                            { barangayTown: code },
+                            true,
+                        )
                     }
                 >
                     <SelectTrigger variant="quiet" id="population-town">

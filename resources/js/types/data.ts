@@ -1,6 +1,8 @@
 // Mirrors of the PHP Data objects in app/Data, field for field.
-import type { CommunityWishSnapshot } from '@/types/economic-performance';
-import type { FinanceMap } from '@/types/finance-map';
+import type {
+    CommunityWishSnapshot,
+    FinanceMap,
+} from '@/types/economic-performance';
 
 export type SelectOption = {
     value: string;
@@ -8,14 +10,6 @@ export type SelectOption = {
 };
 
 export type HomeOverview = {
-    townCount: number;
-    connectedTownCount: number;
-    connectedTownCodes: string[];
-    businessTypeCount: number;
-    wishCount: number;
-    firstYear: number;
-    latestYear: number;
-    yearCount: number;
     atlas: TownAtlas;
     barangays: BarangayProfile[];
     finances: FinanceMap;
@@ -31,7 +25,7 @@ export type WishTally = {
     registeredCount: number | null;
 };
 
-export type MyWish = {
+type MyWish = {
     id: number;
     townCode: string;
     townName: string;
@@ -50,7 +44,6 @@ export type WishPage = {
     tally: WishTally | null;
     myWish: MyWish | null;
     nextWishAt: string | null;
-    cooldownDays: number;
     editsPerWindow: number;
     editWindowDays: number;
     reasonMax: number;
@@ -70,14 +63,7 @@ export type TownProfile = {
     code: string;
     name: string;
     kind: 'city' | 'municipality' | 'province';
-    barangayCount: TownFigure | null;
-    incomeClass: TownFigure | null;
-    povertyIncidence: TownFigure | null;
     population: TownFigure | null;
-    revenue: TownFigure | null;
-    expenditure: TownFigure | null;
-    // Map shade by population, 1 to 5 (metrics.md, M18).
-    shade: number | null;
 };
 
 // A Tuguegarao City barangay. Null population reads "Not available", never 0.

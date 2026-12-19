@@ -31,9 +31,7 @@ final class FinanceEvidenceQuery
         $files = $this->publicFiles($figures);
         foreach ($figures as $figure) {
             $key = $figure->public_id;
-            $sources[$key] = get_object_vars($this->citation($figure, $files[$figure->finance_document_id] ?? null)) + [
-                'inputs' => FinanceFigure::cleanInputs($figure->inputs) ?? [],
-            ];
+            $sources[$key] = get_object_vars($this->citation($figure, $files[$figure->finance_document_id] ?? null));
             $inputs["{$figure->municipality_id} {$figure->fiscal_year} {$figure->line_code}:{$figure->basis->value}"] = $key;
         }
         $references = [];

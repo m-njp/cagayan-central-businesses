@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { PageHeader } from '@/components/capitol/page-header';
 import { Pagination } from '@/components/capitol/pagination';
 import { ReviewQueueTable } from '@/components/capitol/review-queue-table';
@@ -35,11 +35,11 @@ export default function DataEntryPage({ entry }: { entry: DataEntry }) {
     const canAddBusiness = entry.datasets.some(
         ({ id, actionHref }) => id === 'businesses' && actionHref !== null,
     );
-    const workflows = useMemo(
-        () =>
-            entryWorkflows({ canReview, canManageCategories, canAddBusiness }),
-        [canReview, canManageCategories, canAddBusiness],
-    );
+    const workflows = entryWorkflows({
+        canReview,
+        canManageCategories,
+        canAddBusiness,
+    });
     const options = [
         { id: 'overview', label: 'Start Here' },
         ...entry.datasets.filter(({ id }) => Object.hasOwn(workflows, id)),

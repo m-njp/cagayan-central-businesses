@@ -3,7 +3,7 @@
 
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
-export type OrbDot = { x: number; y: number; radius: number; angle: number };
+type OrbDot = { x: number; y: number; radius: number; angle: number };
 
 // Grid points inside the unit disc, `step` apart, like the map's halftone grid.
 export function orbDots(step: number): OrbDot[] {

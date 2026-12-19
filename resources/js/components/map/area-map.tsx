@@ -5,20 +5,18 @@ import Map, {
     Source,
 } from 'react-map-gl/maplibre';
 import type { MapRef, MapLayerMouseEvent } from 'react-map-gl/maplibre';
-import type { StyleSpecification } from 'maplibre-gl';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppearance } from '@/hooks/use-appearance';
 import { collectionBounds } from '@/lib/map-data';
 import type { AreaCollection } from '@/lib/map-data';
 import { mapColor } from '@/lib/map-color';
 
-import maplibregl from './maplibre';
+import maplibregl, { useBasemap } from './maplibre';
 
 // Leave room for mandatory attribution when fitting the full province and its islands.
 const MAP_PADDING = { top: 24, right: 24, bottom: 76, left: 24 };
-const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
 
-export default memo(function AreaMap({
+export default function AreaMap({
     source,
     selected,
     onSelect,
@@ -34,52 +32,29 @@ export default memo(function AreaMap({
     const ref = useRef<MapRef>(null);
     const previous = useRef<string | null>(null);
     const { resolvedAppearance } = useAppearance();
-    const [plain, setPlain] = useState(false);
+    const { mapStyle, plain, fatal, setFatal, onError } = useBasemap(
+        mapColor('--muted', resolvedAppearance),
+    );
     const [ready, setReady] = useState(false);
-    const [fatal, setFatal] = useState(false);
     const [hovered, setHovered] = useState<{
         code: string;
         longitude: number;
         latitude: number;
     } | null>(null);
-    const colors = useMemo(
-        () => ({
-            background: mapColor('--muted', resolvedAppearance),
-            border: mapColor('--foreground', resolvedAppearance),
-            selection: mapColor('--highlight', resolvedAppearance),
-            none: mapColor('--map-none', resolvedAppearance),
-            shades: [1, 2, 3, 4, 5].map((n) =>
-                mapColor('--map-' + n, resolvedAppearance),
-            ),
-        }),
-        [resolvedAppearance],
-    );
-    const fallback = useMemo<StyleSpecification>(
-        () => ({
-            version: 8,
-            sources: {},
-            layers: [
-                {
-                    id: 'background',
-                    type: 'background',
-                    paint: { 'background-color': colors.background },
-                },
-            ],
-        }),
-        [colors],
-    );
-    const [[west, south], [east, north]] = useMemo(
-        () => collectionBounds(source),
-        [source],
-    );
-    const bounds = useMemo<[[number, number], [number, number]]>(
-        () => [
-            [west, south],
-            [east, north],
-        ],
-        [west, south, east, north],
-    );
-    const selectFeature = useCallback(() => {
+    const colors = {
+        border: mapColor('--foreground', resolvedAppearance),
+        selection: mapColor('--highlight', resolvedAppearance),
+        none: mapColor('--map-none', resolvedAppearance),
+        shades: [1, 2, 3, 4, 5].map((n) =>
+            mapColor('--map-' + n, resolvedAppearance),
+        ),
+    };
+    const [[west, south], [east, north]] = collectionBounds(source);
+    const bounds: [[number, number], [number, number]] = [
+        [west, south],
+        [east, north],
+    ];
+    const selectFeature = () => {
         const map = ref.current?.getMap();
         if (!map?.getSource('areas')) return;
         if (previous.current)
@@ -93,7 +68,7 @@ export default memo(function AreaMap({
                 { selected: true },
             );
         previous.current = selected;
-    }, [selected]);
+    };
     useEffect(() => {
         if (ready) selectFeature();
     }, [ready, selectFeature]);
@@ -157,7 +132,7 @@ export default memo(function AreaMap({
                     bounds,
                     fitBoundsOptions: { padding: MAP_PADDING },
                 }}
-                mapStyle={plain ? fallback : BASEMAP}
+                mapStyle={mapStyle}
                 interactiveLayerIds={['area-fill']}
                 onLoad={() => {
                     setReady(true);
@@ -174,15 +149,7 @@ export default memo(function AreaMap({
                 onMouseMove={describe ? hover : undefined}
                 onMouseOut={describe ? () => setHovered(null) : undefined}
                 cursor={hovered ? 'pointer' : undefined}
-                onError={(event) => {
-                    if (
-                        /webgl|context lost|context creation|gpu|worker failed/i.test(
-                            event.error.message,
-                        )
-                    )
-                        setFatal(true);
-                    else setPlain(true);
-                }}
+                onError={onError}
                 dragRotate={false}
                 touchPitch={false}
                 cooperativeGestures
@@ -268,4 +235,4 @@ export default memo(function AreaMap({
             )}
         </div>
     );
-});
+}

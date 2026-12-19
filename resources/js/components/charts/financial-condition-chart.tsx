@@ -5,7 +5,7 @@ import { formatPesoTick } from '@/lib/performance-format';
 import type { FinancialHistory } from '@/types/economic-performance';
 
 const STACKED = ['position.liabilities', 'position.equity'];
-// Two layers of one hue: Liabilities darker at the base, Government Equity lighter above (26-11-03).
+// Two layers of one hue: Liabilities darker at the base, Government Equity lighter above.
 const LAYERS = ['var(--map-5)', 'var(--map-2)'];
 
 /** Liabilities and Government Equity as stacked areas, so the top edge is each year's Assets (M35). */

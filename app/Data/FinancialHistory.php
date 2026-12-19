@@ -12,7 +12,6 @@ final readonly class FinancialHistory
     public function __construct(
         public array $metrics,
         public array $rows,
-        public string $axisMaximum,
         public ?string $note = null,
     ) {}
 }

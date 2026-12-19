@@ -128,7 +128,7 @@ it('opens a review tab with the records waiting in it', function () {
 
     $this->actingAs(User::factory()->create())->get(route('capitol.businesses.index', ['record' => 'submitted']))
         ->assertInertia(fn (Assert $page) => $page->has('directory.rows', 1)->where('directory.rows.0.name', 'Waiting Inn')
-            ->where('directory.rows.0.recordStatus', 'submitted')->where('directory.rows.0.permitStatus', 'none')
+            ->where('directory.rows.0.permitStatus', 'none')
             ->where('directory.recordCounts.submitted', 1));
 });
 

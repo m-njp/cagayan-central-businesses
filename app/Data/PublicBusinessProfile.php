@@ -14,7 +14,6 @@ final readonly class PublicBusinessProfile
      * @param  list<array{id: string, point: array{0: float, 1: float}}>  $neighbors  Storefronts in the same barangay, for the map
      */
     public function __construct(
-        public string $publicId,
         public string $name,
         public string $type,
         public array $category,

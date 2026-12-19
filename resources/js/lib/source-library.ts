@@ -3,7 +3,7 @@ export type SourceSelection = {
     q: string;
 };
 
-/** The report library's municipality and search, from a shareable URL. Every year is always listed (26-11-14). */
+/** The report library's municipality and search, from a shareable URL. Every year is always listed. */
 export function parseSourceSelection(
     params: URLSearchParams,
     towns: string[],

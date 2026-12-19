@@ -8,6 +8,5 @@ final readonly class EconomicMetric
         public string $id,
         public string $label,
         public string $unit,
-        public string $basis,
     ) {}
 }

@@ -1,11 +1,11 @@
 import type { FlashToast } from '../types/ui';
 
-export const TOAST_PREVIEW_MS = 6000;
-export const TOAST_LIMIT = 4;
+const TOAST_PREVIEW_MS = 6000;
+const TOAST_LIMIT = 4;
 
 type PauseReason = 'hover' | 'focus' | 'hidden';
 
-export type ToastState = {
+type ToastState = {
     items: FlashToast[];
     announcement: FlashToast | null;
     seen: ReadonlySet<string>;

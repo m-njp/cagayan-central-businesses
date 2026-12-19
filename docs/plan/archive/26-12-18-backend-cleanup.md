@@ -2,7 +2,7 @@
 title: "Surgical Backend Cleanup"
 created: "26-12-18"
 updated: "26-12-18"
-status: in-progress
+status: completed
 branch: "chore/backend-cleanup"
 base: staging
 predecessor: "archive/26-12-12-repository-cleanup.md"

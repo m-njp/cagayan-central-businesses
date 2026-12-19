@@ -67,12 +67,11 @@ const point = (value = '10', overrides = {}) => ({
     ...overrides,
 });
 const history = (rows) => ({
-    metrics: [{ id: 'amount', label: 'Amount', unit: 'php', basis: 'actual' }],
+    metrics: [{ id: 'amount', label: 'Amount', unit: 'php' }],
     rows: rows.map(([year, observation]) => ({
         year,
         observations: { amount: observation },
     })),
-    axisMaximum: '10',
     note: null,
 });
 const series = history([
@@ -515,39 +514,19 @@ await test('chart segments preserve signed amounts without bridging gaps or inco
     );
 });
 
-await test('finance metric and range selections use local history and skip repeated choices', (t) => {
+await test('finance year and range selections use local history and skip repeated choices', (t) => {
     const calls = [];
     t.mock.method(router, 'push', (next) => calls.push(next));
-    const current = {
-        ...filters,
-        presentation: 'trends',
-        metric: null,
-        period: 'all',
-    };
+    const current = { ...filters, presentation: 'trends', period: 'all' };
     const url = (query) => '?' + new URLSearchParams(query);
     const props = (existing, next) => ({ ...existing, filters: next });
-    pushFilters(
-        current,
-        { metric: 'performance.expenses', period: '5y' },
-        url,
-        props,
-    );
+    pushFilters(current, { year: 2024, period: '5y' }, url, props);
     const next = calls[0].props({}).filters;
-    assert.equal(next.metric, 'performance.expenses');
+    assert.equal(next.year, 2024);
     assert.equal(next.period, '5y');
-    assert.equal(
-        new URLSearchParams(calls[0].url).get('metric'),
-        'performance.expenses',
-    );
-    pushFilters(
-        next,
-        { metric: 'performance.expenses', period: '5y' },
-        url,
-        props,
-    );
+    assert.equal(new URLSearchParams(calls[0].url).get('year'), '2024');
+    pushFilters(next, { year: 2024, period: '5y' }, url, props);
     assert.equal(calls.length, 1);
-    pushFilters(next, { measure: 'budget' }, url, props);
-    assert.equal(calls[1].props({}).filters.metric, null);
 });
 
 await test('All is a Charts period, so returning to the table falls back to 5Y', () => {

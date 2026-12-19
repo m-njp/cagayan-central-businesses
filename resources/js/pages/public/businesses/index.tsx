@@ -33,7 +33,7 @@ const towns = new Map<string, TownBusinesses>();
 
 type Directory = {
     towns: { value: string; label: string }[];
-    categories: { code: string; name: string; color: number }[];
+    categories: { code: string; name: string }[];
 };
 
 export default function PublicBusinesses({
@@ -112,6 +112,10 @@ export default function PublicBusinesses({
             });
             return;
         }
+        const fail = () => {
+            if (pendingTown.current === code) setFailed(code);
+            return false;
+        };
         setLoading(true);
         router.get(
             target,
@@ -120,16 +124,9 @@ export default function PublicBusinesses({
                 only: ['businesses'],
                 preserveState: true,
                 preserveScroll: true,
-                onError: () => {
-                    if (pendingTown.current === code) setFailed(code);
-                },
-                onNetworkError: () => {
-                    if (pendingTown.current === code) setFailed(code);
-                },
-                onHttpException: () => {
-                    if (pendingTown.current === code) setFailed(code);
-                    return false;
-                },
+                onError: fail,
+                onNetworkError: fail,
+                onHttpException: fail,
                 onFinish: () => {
                     if (pendingTown.current === code) setLoading(false);
                 },
@@ -263,23 +260,22 @@ export default function PublicBusinesses({
                     {!loading && !failed ? emptyMessage : ''}
                 </p>
                 {failed ? (
-                    <div
-                        role="alert"
-                        className="flex flex-wrap items-center gap-3 rounded-sm border bg-card p-6 type-body"
-                    >
-                        Businesses could not load.
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => chooseTown(failed)}
-                        >
-                            Try Again
-                        </Button>
-                    </div>
+                    <Surface role="alert" className="p-6">
+                        <div className="flex flex-wrap items-center gap-3 type-body">
+                            Businesses could not load.
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => chooseTown(failed)}
+                            >
+                                Try Again
+                            </Button>
+                        </div>
+                    </Surface>
                 ) : !town && !loading ? (
-                    <p className="rounded-sm border bg-card p-6 type-body text-muted-foreground">
+                    <Surface className="p-6 type-body text-muted-foreground">
                         Choose a town to see its registered businesses.
-                    </p>
+                    </Surface>
                 ) : (
                     // From lg the list and the map share one fixed-height panel: the list scrolls inside it, so both edges line up.
                     <div className="grid gap-3 lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem] lg:grid-cols-2">
@@ -325,7 +321,7 @@ export default function PublicBusinesses({
                                     )}
                                 </Surface>
                             ) : (
-                                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-sm border bg-card">
+                                <Surface className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                                     <div className="flex justify-end px-3 pt-3">
                                         <SimulatedLabel />
                                     </div>
@@ -409,7 +405,7 @@ export default function PublicBusinesses({
                                             </Button>
                                         </div>
                                     )}
-                                </div>
+                                </Surface>
                             )}
                             {view.barangay && town && (
                                 <p className="pt-2 type-body">

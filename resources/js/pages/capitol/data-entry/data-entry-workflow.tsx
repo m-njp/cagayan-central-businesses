@@ -115,7 +115,7 @@ export function DataEntryWorkflow({
             />
             <div className="mx-auto flex h-full max-w-6xl flex-col gap-3 px-gutter pt-[calc(var(--spacing-touch)+max(1rem,env(safe-area-inset-top)))] pb-[max(1rem,env(safe-area-inset-bottom))] md:px-[calc(var(--spacing-touch)+1rem)] md:pt-8">
                 <header>
-                    <DialogTitle className="text-lg font-semibold tracking-tight">
+                    <DialogTitle className="type-heading">
                         How Data Entry Works
                     </DialogTitle>
                     <DialogDescription className="sr-only">
