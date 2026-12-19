@@ -11,8 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from parsing.checks import (
-    checkRestatements,
-    checkWithNeighbours,
+    checkReport,
     crossGovernmentDuplicates,
     implausibleChanges,
     repairWithPreviousReport,
@@ -202,7 +201,7 @@ def extract(output: Path = FINANCES, workers: int = 1) -> None:
         if (code, year) not in read:
             continue
         document, result, documentFindings = read[(code, year)]
-        checked = checkWithNeighbours(
+        checked = checkReport(
             result,
             documentFindings,
             byTown[code].get(year - 1, []),
@@ -217,11 +216,6 @@ def extract(output: Path = FINANCES, workers: int = 1) -> None:
         extracted[year] += [extractedRow(document, figure) for figure in storedFigures]
         issues[year] += [findingRow(document, item) for item in documentFindings]
         logDocument(f"{year} {source['town']} executive summary", len(storedFigures), documentFindings)
-
-    for code, reports in byTown.items():
-        for year, findings in checkRestatements(reports).items():
-            source = next(row for row in sources if row["psgc_code"] == code and int(row["year"]) == year)
-            issues[year] += [findingRow(documentFields(source, year), item) for item in findings]
 
     allRows = [row for rows in extracted.values() for row in rows]
     for row in crossGovernmentDuplicates(allRows) + implausibleChanges(allRows):

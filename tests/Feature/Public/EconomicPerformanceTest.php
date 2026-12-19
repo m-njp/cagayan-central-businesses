@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
@@ -252,6 +253,7 @@ test('public sources trace signed-off and derived figures without exposing pendi
     $report = FinanceDocument::factory()->for($town)->create(['fiscal_year' => 2025, 'file' => $file, 'source_url' => 'https://www.coa.gov.ph/tuguegarao-2025.pdf']);
     $revenue = FinanceFigure::factory()->verified()->for($town)->line('performance.revenue', 2024, '500.25')->create([
         'finance_document_id' => $report->id, 'location' => 'page 2', 'source_label' => 'Total Revenue', 'note' => 'PRIVATE REVIEW NOTE',
+        'reviewed_by' => User::factory()->create(['name' => 'Private Reviewer Name'])->id,
     ]);
     $expenses = FinanceFigure::factory()->verified()->for($town)->line('performance.expenses', 2024, '200.10')->create();
     $anotherTown = Municipality::factory()->create(['psgc_code' => '0201501000']);
@@ -270,16 +272,37 @@ test('public sources trace signed-off and derived figures without exposing pendi
             'kind' => 'executive_summary', 'label' => 'Executive Summary', 'town' => 'Tuguegarao City',
             'fiscalYear' => 2024, 'reportYear' => 2025, 'page' => 2, 'location' => 'page 2',
             'url' => route('public.finance-sources.show', $revenue->public_id, absolute: false),
+            'verification' => 'person',
         ])
         ->where('performance.catalog.finances.0201500000.totals.rows.5.observations', fn ($points) => $points['performance.surplus']['sourceRefs'] === [])
         ->missing('performance.catalog.sources.'.$anotherRevenue->public_id))
-        ->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE')->assertDontSee('PENDING REVIEW NOTE')
+        ->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE')->assertDontSee('PENDING REVIEW NOTE')->assertDontSee('Private Reviewer Name')
         ->assertDontSee('coa.gov.ph/tuguegarao-2025.pdf');
 
     $another = $this->getJson(route('public.economic-performance.town', '0201501000'))->assertOk();
     expect($another->json('sources'))->toHaveKeys([$anotherRevenue->public_id, $anotherExpenses->public_id])
         ->and($another->json('sources'))->not->toHaveKey($revenue->public_id);
     $another->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE');
+});
+
+test('the Sum of Reporting Towns says when an amount it adds was checked automatically', function () {
+    $tuguegarao = Municipality::factory()->create(['psgc_code' => '0201529000']);
+    $abulug = Municipality::factory()->create(['psgc_code' => '0201501000']);
+    FinanceFigure::factory()->verified()->for($tuguegarao)->line('performance.revenue', 2024, '100.00')->create();
+    FinanceFigure::factory()->verified(FinanceVerification::Automatic)->for($abulug)->line('performance.revenue', 2024, '50.00')->create();
+    FinanceFigure::factory()->verified(FinanceVerification::Corroborated)->for($tuguegarao)->line('performance.expenses', 2024, '40.00')->create();
+    FinanceFigure::factory()->verified()->for($abulug)->line('performance.expenses', 2024, '20.00')->create();
+    FinanceFigure::factory()->verified(FinanceVerification::Automatic)->for($abulug)->line('performance.expenses', 2023, '30.00')->create();
+    FinanceLine::factory()->create(['code' => 'performance.surplus', 'group' => 'totals', 'source' => 'derived']);
+    $this->artisan('metrics:refresh')->assertSuccessful();
+
+    $this->get(route('public.economic-performance'))->assertInertia(fn (Assert $page) => $page
+        ->where('performance.catalog.finances.0201500000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['includesAutomatic'] === true
+            && $points['performance.expenses']['includesAutomatic'] === false
+            && $points['performance.surplus']['includesAutomatic'] === true)
+        ->where('performance.catalog.finances.0201500000.totals.rows.4.observations', fn ($points) => $points['performance.expenses']['includesAutomatic'] === true
+            && $points['performance.surplus']['state'] === 'unavailable')
+        ->where('performance.catalog.finances.0201529000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['includesAutomatic'] === false));
 });
 
 test('the first page carries the Sum of Reporting Towns and the selected town only, and other towns load on demand', function () {

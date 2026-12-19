@@ -153,6 +153,7 @@ final class FinanceEvidenceQuery
             page: $this->page($figure->location),
             location: $figure->location,
             url: $file === null ? null : route('public.finance-sources.show', $figure->public_id, absolute: false),
+            verification: $figure->verification?->value,
         );
     }
 

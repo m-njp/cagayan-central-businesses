@@ -25,7 +25,7 @@ export type FinanceReviewList = {
 
 type FinanceFigureStatus = 'pending' | 'verified' | 'rejected' | 'superseded';
 
-type FinanceFigureRow = {
+export type FinanceFigureRow = {
     id: string;
     label: string;
     fiscalYear: number;
@@ -34,6 +34,7 @@ type FinanceFigureRow = {
     source: string;
     location: string | null;
     status: FinanceFigureStatus;
+    verification: 'person' | 'corroborated' | 'automatic' | null;
     enteredByYou: boolean;
     reviewedBy: string | null;
     note: string | null;
@@ -41,6 +42,7 @@ type FinanceFigureRow = {
     groupLabel: string;
     sourceUrl: string | null;
     line: string;
+    croppable: boolean;
 };
 
 export type FinanceIssue = {

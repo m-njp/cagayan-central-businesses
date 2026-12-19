@@ -30,6 +30,7 @@ export type EconomicObservation = {
     coverage?: { reporting: number; total: number; matched: number } | null;
     restatedIn?: number | null;
     sourceRefs?: string[];
+    includesAutomatic?: boolean;
 };
 
 export type MetricUnit = 'php' | 'percent' | 'count';
@@ -129,6 +130,7 @@ export type FinanceCitation = {
     page: number | null;
     location: string | null;
     url: string | null;
+    verification?: 'person' | 'corroborated' | 'automatic' | null;
 };
 
 export type FinanceMap = {

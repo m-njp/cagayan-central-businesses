@@ -171,6 +171,7 @@ export function DashboardTables({
                                                 point={point}
                                                 metric={income}
                                                 alwaysShort
+                                                sources={finances.sources}
                                             />
                                         </TableCell>
                                         <TableCell className="w-1/4">

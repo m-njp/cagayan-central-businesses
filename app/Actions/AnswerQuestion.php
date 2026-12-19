@@ -191,7 +191,7 @@ final class AnswerQuestion
 
             return $this->fixed(
                 AskAnswerStatus::NotFound,
-                __('Kita has verified government figures from FY:first to FY:last. FY:years is not published yet.', [
+                __('Kita has published government figures from FY:first to FY:last. FY:years is not published yet.', [
                     'first' => $first, 'last' => $last, 'years' => implode(' and FY', $unpublished),
                 ]),
             );
@@ -755,8 +755,8 @@ final class AnswerQuestion
         $text = match (true) {
             $wishes !== null && $finance === null && $counts === null => __('Here are the most wished businesses from the public Word Cloud on Home (Sample Data). See the Word Cloud on Home for more.'),
             $counts !== null && $finance === null => __('These are the business counts and trends Kita has for your question.'),
-            $tables !== [] => __('These are the verified figures Kita has for your question.'),
-            $finance !== null => __('Kita has no verified figures for those years.'),
+            $tables !== [] => __('These are the published figures Kita has for your question.'),
+            $finance !== null => __('Kita has no published figures for those years.'),
             default => $entries[0]['text'] ?? __('I do not have that in Kita yet.'),
         };
 

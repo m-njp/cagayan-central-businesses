@@ -17,6 +17,7 @@ How a report flows through the parser, stage by stage, is in [ARCHITECTURE.md](A
 | Read one PDF as an upload | `composer data:finances:parse -- <pdf> <year> --town "Tuguegarao City" --events --pace 0` |
 | Load the CSVs into the database | `composer data:finances` |
 | Score the figures against cells people read off the page | `composer data:finances:accuracy` (answer key in `data/towns/finances/answer-key.csv`) |
+| Draw the printed row behind one figure for a reviewer | `cli.py crop` (the Capitol crop route runs it; see `commands/crop.py`) |
 | Draw a sample for people to read into the answer key | `composer data:finances:sample` |
 
 `cli.py` is the only entry point. On first use it creates `.venv` from `requirements-dev.txt`, then runs itself inside it. `requirements.txt` (pdfplumber and pypdfium2) is what the parser needs at run time and what Laravel Cloud installs. Python code uses camelCase (AGENTS.md, "Python layout").
@@ -33,7 +34,7 @@ How a report flows through the parser, stage by stage, is in [ARCHITECTURE.md](A
 | `parsing/checks.py` | Checks inside one report, checks between reports, the repairs a neighbouring report proves, and `confidenceScore`. |
 | `parsing/models.py` | Data types, and `KINDS`: every finding kind with its family and severity. |
 | `parsing/settings.py` | Version, paths, thresholds and file helpers. |
-| `commands/` | `extract.py` (every committed report to the CSVs), `upload.py` (one uploaded PDF to JSON for the queue job), `sample.py` (accuracy sample), `accuracy.py` (score against the answer key). |
+| `commands/` | `extract.py` (every committed report to the CSVs), `upload.py` (one uploaded PDF to JSON for the queue job), `sample.py` (accuracy sample), `accuracy.py` (score against the answer key), `crop.py` (the printed row and its year headings for a reviewer). |
 | `collecting/` | COA downloads and the public ZIP check. |
 | `tests/` | One file per module. `test_evidence.py` and `test_tuguegarao.py` are protected corpus tests: never change them to pass a change (`.claude/rules/coa-collection.md`). `test_faults.py` damages real pages and requires the row to stay held. |
 

@@ -7,6 +7,7 @@ use App\Enums\FinanceBasis;
 use App\Enums\FinanceDocumentKind;
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
@@ -42,9 +43,9 @@ final class ImportFinancesCommand extends Command
 
     public const array EXTRACTED_COLUMNS = ['psgc_code', 'town', 'reported_in_year', 'document_kind', 'fiscal_year', 'line_code', 'basis', 'value', 'definition_variant', 'source_label', 'location', 'document_sha256', 'extractor_version', 'input_values'];
 
-    public const array REVIEW_COLUMNS = ['psgc_code', 'reported_in_year', 'document_kind', 'line_code', 'fiscal_year', 'basis', 'value', 'decision', 'reviewed_on', 'note'];
+    public const array REVIEW_COLUMNS = ['psgc_code', 'reported_in_year', 'document_kind', 'line_code', 'fiscal_year', 'basis', 'value', 'decision', 'reviewed_on', 'note', 'verification'];
 
-    public const array MANUAL_COLUMNS = ['public_id', 'psgc_code', 'fiscal_year', 'line_code', 'basis', 'value', 'definition_variant', 'reported_in_year', 'document_kind', 'source_url', 'location', 'note', 'status', 'reviewed_on'];
+    public const array MANUAL_COLUMNS = ['public_id', 'psgc_code', 'fiscal_year', 'line_code', 'basis', 'value', 'definition_variant', 'reported_in_year', 'document_kind', 'source_url', 'location', 'note', 'status', 'reviewed_on', 'verification'];
 
     /** @var list<string> */
     private array $errors = [];
@@ -214,7 +215,7 @@ final class ImportFinancesCommand extends Command
                 $figure->refresh();
             }
             match ($row['status']) {
-                'verified', 'superseded' => $signOff->verify($figure, null, $row['reviewed_on'], $row['note'] ?: null),
+                'verified', 'superseded' => $signOff->verify($figure, null, $row['reviewed_on'], FinanceVerification::from($row['verification']), $row['note'] ?: null),
                 'rejected' => $signOff->reject($figure, null, $row['reviewed_on'], $row['note'] ?: null),
                 default => null,
             };
@@ -270,7 +271,7 @@ final class ImportFinancesCommand extends Command
                 $changed++;
                 $figure->update($details + [
                     'value' => $row['value'], 'definition_variant' => $row['definition_variant'] ?: null,
-                    'status' => FinanceFigureStatus::Pending, 'reviewed_by' => null, 'reviewed_on' => null,
+                    'status' => FinanceFigureStatus::Pending, 'verification' => null, 'reviewed_by' => null, 'reviewed_on' => null,
                 ]);
             } elseif ($figure->status === FinanceFigureStatus::Pending) {
                 $figure->fill($details)->save();
@@ -306,7 +307,7 @@ final class ImportFinancesCommand extends Command
         }
 
         $row['decision'] === 'verified'
-            ? $signOff->verify($figure, null, $row['reviewed_on'], $row['note'] ?: null)
+            ? $signOff->verify($figure, null, $row['reviewed_on'], FinanceVerification::from($row['verification']), $row['note'] ?: null)
             : $signOff->reject($figure, null, $row['reviewed_on'], $row['note'] ?: null);
     }
 
@@ -426,6 +427,8 @@ final class ImportFinancesCommand extends Command
                 FinanceBasis::tryFrom($row['basis']) === null => "unknown basis {$row['basis']}",
                 ! is_numeric($row['value']) => "value {$row['value']} is not a number",
                 ! in_array($row['decision'], ['verified', 'rejected'], true) => 'decision must be verified or rejected',
+                $row['decision'] === 'verified' && FinanceVerification::tryFrom($row['verification']) === null => 'verification must be person, corroborated or automatic for a verified figure',
+                $row['decision'] === 'rejected' && $row['verification'] !== '' => 'verification must be empty for a rejected figure',
                 ! $this->isDate($row['reviewed_on']) => 'reviewed_on must be YYYY-MM-DD',
                 default => null,
             });
@@ -463,6 +466,8 @@ final class ImportFinancesCommand extends Command
                 $hasDocument && ! ($documents["{$row['psgc_code']} {$row['reported_in_year']} {$row['document_kind']}"]['available'] ?? false) => 'the document is not available in documents.csv',
                 ! $hasDocument && ! str_starts_with($row['source_url'], 'https://') => 'needs a document or an https source_url',
                 $status === null => "unknown status {$row['status']}",
+                in_array($status, [FinanceFigureStatus::Verified, FinanceFigureStatus::Superseded], true) && FinanceVerification::tryFrom($row['verification']) === null => 'verification must be person, corroborated or automatic once verified',
+                in_array($status, [FinanceFigureStatus::Pending, FinanceFigureStatus::Rejected], true) && $row['verification'] !== '' => 'verification must be empty unless verified',
                 $status !== FinanceFigureStatus::Pending && ! $this->isDate($row['reviewed_on']) => 'reviewed_on must be YYYY-MM-DD once reviewed',
                 $validation->fails() => $validation->errors()->first(),
                 default => null,

@@ -106,7 +106,7 @@ A figure two COA reports print as the same amount, for the same line and fiscal 
 _Avoid_: confirmed, matched
 
 **Verified**:
-A figure that has been signed off, by a person or by corroboration. Only verified figures are shown publicly.
+A figure that has been signed off. Only verified figures are shown publicly. Each one records how it was checked: by a **person** against the report, **corroborated** by two reports, or **automatic** (only the parser's checks passed, as for the newest year and the 26-10-28 batch).
 _Avoid_: approved, checked, reviewed, correct
 
 **Accuracy**:

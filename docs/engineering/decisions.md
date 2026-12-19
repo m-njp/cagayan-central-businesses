@@ -528,3 +528,15 @@ Approved "26-12-18" by the owner (Iteration 2, parser 2.0.0). Plan: `docs/plan/a
 - **Packages:** none. pdfplumber word positions and PDFium bounded text were already installed.
 
 Why: the owner asked for accuracy with zero false positives, and asked whether position makes the parser fragile ("one change in format or position blanks everything"). Text reading stays the main path; position only settles what text already holds, so a new layout recovers nothing rather than placing wrongly.
+
+## D55. Every Verified Figure Says How It Was Checked
+
+Approved "26-12-19" by the owner (Iteration 3). Plan: `docs/plan/active/26-12-19-coa-iteration-3-checked-by.md`.
+
+- **Column:** `finance_figures.verification` is `person`, `corroborated` or `automatic` (`App\Enums\FinanceVerification`). A CHECK constraint requires it on a verified figure and forbids it on a pending one. Every sign-off names it; every return to Pending clears it.
+- **Backfill:** `person` only where a reviewer is recorded, `corroborated` only for the two-reports note, everything else `automatic`. No note makes a figure `person`, so the 614 bulk sign-offs of 26-10-28, the 100 newest-year figures and the 82 other batch sign-offs are `automatic`. Result: 1,583 corroborated and 796 automatic, 0 person.
+- **CSV:** `reviews.csv` and `manual-figures.csv` carry the column; the import refuses a verified row without it. The export rewrote both files with only the column added.
+- **Reopen:** corroboration's reopen reads the column instead of matching notes. It returned four Santa Praxedes 2019 figures from the 2020 report to Pending, held by `header_years_repeated`, which note matching had kept published.
+- **The 796 stay published,** labelled as checked automatically, until a person confirms each one (owner, "26-12-19").
+
+Why: the public guide said a team member checks each figure, but 796 published figures had no person check them, and how a figure was checked lived only in free-text notes.

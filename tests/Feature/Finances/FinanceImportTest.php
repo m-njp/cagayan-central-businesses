@@ -114,7 +114,7 @@ it('stores every contributing input of a figure', function () {
 
 it('rejects manual imports that bypass the finance entry limits', function (string $value, string $basis, string $source, bool $hasDocument = false) {
     writeFinanceFolder();
-    $row = [(string) Str::uuid(), '0201501000', '2024', 'performance.revenue', $basis, $value, '', $hasDocument ? '2024' : '', $hasDocument ? 'executive_summary' : '', $source, '', 'Checked the report', 'pending', ''];
+    $row = [(string) Str::uuid(), '0201501000', '2024', 'performance.revenue', $basis, $value, '', $hasDocument ? '2024' : '', $hasDocument ? 'executive_summary' : '', $source, '', 'Checked the report', 'pending', '', ''];
     $handle = fopen(base_path(financeTestFolder().'/manual-figures.csv'), 'w');
     fputcsv($handle, ImportFinancesCommand::MANUAL_COLUMNS, escape: '');
     fputcsv($handle, $row, escape: '');
@@ -174,7 +174,7 @@ it('never reads the frozen workbook history', function () {
 });
 
 it('publishes a signed-off figure with its report link', function () {
-    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked']]);
+    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked,automatic']]);
 
     importFinances()->assertSuccessful();
 
@@ -185,12 +185,12 @@ it('publishes a signed-off figure with its report link', function () {
 });
 
 it('retains the previous ledger and Analytics result if an import cannot publish', function () {
-    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked']]);
+    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked,automatic']]);
     importFinances()->assertSuccessful();
     DB::statement("alter table stats_finance_year add constraint test_refuse_import check (metric <> 'performance.revenue' or value <= 500)");
     writeFinanceFolder([
         'extracted' => ['0201501000,Abulug,2024,executive_summary,2024,performance.revenue,actual,600.00,,Income,page 1,'.SHA_2024.',2'],
-        'reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,600.00,verified,2026-10-28,Checked'],
+        'reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,600.00,verified,2026-10-28,Checked,automatic'],
     ]);
 
     expect(fn () => Artisan::call('finances:import', ['--path' => financeTestFolder()]))->toThrow(PDOException::class);
@@ -202,8 +202,8 @@ it('retains the previous ledger and Analytics result if an import cannot publish
 
 it('keeps sign-offs on re-import but sends a changed value back to pending', function () {
     writeFinanceFolder(['reviews' => [
-        '0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,',
-        '0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,',
+        '0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,,automatic',
+        '0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,,automatic',
     ]]);
     importFinances()->assertSuccessful();
 
@@ -211,7 +211,7 @@ it('keeps sign-offs on re-import but sends a changed value back to pending', fun
         '0201501000,Abulug,2024,executive_summary,2024,performance.revenue,actual,510.00,,Income,page 1,'.SHA_2024.',2',
         '0201501000,Abulug,2024,executive_summary,2024,performance.expenses,actual,450.00,,Expense,page 1,'.SHA_2024.',2',
     ], 'reviews' => [
-        '0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,',
+        '0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,,automatic',
     ]]);
     importFinances()->expectsOutputToContain('reviews.csv line 2: the figure is missing or its value changed')->assertSuccessful();
 
@@ -238,7 +238,7 @@ it('refuses partial extraction output that would remove a reviewed observation',
     writeFinanceFolder();
     importFinances()->assertSuccessful();
     $expenses = FinanceFigure::query()->where('line_code', 'performance.expenses')->sole();
-    $expenses->update(['status' => $status, 'reviewed_on' => '2026-10-28']);
+    $expenses->update(['status' => $status, 'verification' => $status === FinanceFigureStatus::Verified ? 'person' : null, 'reviewed_on' => '2026-10-28']);
     app(RefreshFinanceMetrics::class)->handle();
     $published = DB::table('stats_finance_year')->orderBy('fiscal_year')->orderBy('metric')->get()->all();
     writeFinanceFolder(['extracted' => [
@@ -255,7 +255,7 @@ it('refuses partial extraction output that would remove a reviewed observation',
 })->with([FinanceFigureStatus::Verified, FinanceFigureStatus::Superseded, FinanceFigureStatus::Rejected]);
 
 it('refuses replacement of a reviewed document even when the amounts are unchanged', function (string $before, string $after) {
-    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,Checked']]);
+    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,Checked,automatic']]);
     importFinances()->assertSuccessful();
     $document = FinanceDocument::query()->where('fiscal_year', 2024)->sole();
     $evidence = $document->only(['availability', 'file', 'sha256', 'source_url']);
@@ -278,7 +278,7 @@ it('refuses replacement of a reviewed document even when the amounts are unchang
 ]);
 
 it('keeps the citation reviewed for an unchanged amount while refreshing pending evidence', function (FinanceFigureStatus $status) {
-    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,Checked']]);
+    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,Checked,automatic']]);
     importFinances()->assertSuccessful();
     FinanceFigure::query()->where('line_code', 'performance.expenses')->sole()->update(['status' => $status]);
     $inputs = str_replace('"', '""', json_encode([['location' => 'page 9', 'value' => '450.00']]));
@@ -300,8 +300,8 @@ it('keeps the citation reviewed for an unchanged amount while refreshing pending
 
 it('lets the latest report win for a restated year whatever the review order', function () {
     writeFinanceFolder(['reviews' => [
-        '0201501000,2024,executive_summary,performance.revenue,2023,actual,400.00,verified,2026-10-28,',
-        '0201501000,2023,executive_summary,performance.revenue,2023,actual,390.00,verified,2026-10-29,',
+        '0201501000,2024,executive_summary,performance.revenue,2023,actual,400.00,verified,2026-10-28,,automatic',
+        '0201501000,2023,executive_summary,performance.revenue,2023,actual,390.00,verified,2026-10-29,,automatic',
     ]]);
 
     importFinances()->assertSuccessful();
@@ -311,19 +311,43 @@ it('lets the latest report win for a restated year whatever the review order', f
 });
 
 it('rebuilds the same sign-offs from an export after the ledger is wiped', function () {
-    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked']]);
+    writeFinanceFolder(['reviews' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked,automatic']]);
     importFinances()->assertSuccessful();
     $manual = FinanceFigure::factory()->manual()->verified()->for(Municipality::query()->sole())->line('performance.expenses', 2023, '420.00')->create();
-    $before = FinanceFigure::query()->orderBy('public_id')->get()->map(fn (FinanceFigure $f) => [$f->line_code, $f->fiscal_year, $f->value, $f->status->value]);
+    $before = FinanceFigure::query()->orderBy('public_id')->get()->map(fn (FinanceFigure $f) => [$f->line_code, $f->fiscal_year, $f->value, $f->status->value, $f->verification?->value]);
 
     $this->artisan('finances:export', ['--path' => financeTestFolder()])->assertSuccessful();
     FinanceFigure::query()->delete();
     importFinances()->assertSuccessful();
 
-    $after = FinanceFigure::query()->orderBy('public_id')->get()->map(fn (FinanceFigure $f) => [$f->line_code, $f->fiscal_year, $f->value, $f->status->value]);
+    $after = FinanceFigure::query()->orderBy('public_id')->get()->map(fn (FinanceFigure $f) => [$f->line_code, $f->fiscal_year, $f->value, $f->status->value, $f->verification?->value]);
     expect($after->sortBy(fn ($row) => implode(' ', $row))->values()->all())->toBe($before->sortBy(fn ($row) => implode(' ', $row))->values()->all())
         ->and(FinanceFigure::query()->where('public_id', $manual->public_id)->value('entry_method'))->toBe(FinanceEntryMethod::Manual);
 });
+
+it('records how each replayed sign-off was checked', function () {
+    writeFinanceFolder(['reviews' => [
+        '0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked,corroborated',
+        '0201501000,2024,executive_summary,performance.expenses,2024,actual,450.00,verified,2026-10-28,Checked,automatic',
+    ]]);
+
+    importFinances()->assertSuccessful();
+
+    expect(FinanceFigure::query()->where('fiscal_year', 2024)->pluck('verification', 'line_code')->map->value->all())
+        ->toEqual(['performance.revenue' => 'corroborated', 'performance.expenses' => 'automatic']);
+});
+
+it('refuses a sign-off that does not say how it was checked', function (string $row) {
+    writeFinanceFolder(['reviews' => [$row]]);
+
+    importFinances()->assertFailed();
+
+    expect(FinanceFigure::query()->where('status', FinanceFigureStatus::Verified)->exists())->toBeFalse();
+})->with([
+    'verified without a method' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked,'],
+    'verified with an unknown method' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,verified,2026-10-28,Checked,team'],
+    'rejected with a method' => ['0201501000,2024,executive_summary,performance.revenue,2024,actual,500.00,rejected,2026-10-28,Checked,person'],
+]);
 
 it('imports the committed COA data with every reviewed figure signed off and no workbook records', function () {
     Municipality::query()->delete();
@@ -362,7 +386,7 @@ it('loads review candidates without a separate unlocked read for each review', f
         $years = range(2017, 2016 + $size);
         writeFinanceFolder([
             'extracted' => array_map(fn (int $year) => '0201501000,Abulug,2024,executive_summary,'.$year.',performance.revenue,actual,500.00,,Income,page 1,'.SHA_2024.',1', $years),
-            'reviews' => array_map(fn (int $year) => '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,verified,2026-10-28,Checked', $years),
+            'reviews' => array_map(fn (int $year) => '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,verified,2026-10-28,Checked,automatic', $years),
         ]);
 
         $reads = 0;
@@ -391,7 +415,7 @@ it('keeps the last manual correction verified when an earlier replay supersedes 
     fputcsv($handle, ImportFinancesCommand::MANUAL_COLUMNS, escape: '');
     foreach ([[$first, '600.00', '2026-10-27'], [$last, '700.00', '2026-10-28']] as [$id, $value, $date]) {
         fputcsv($handle, [$id, '0201501000', '2024', 'performance.revenue', 'actual', $value, '', '', '',
-            'https://www.coa.gov.ph/correction.pdf', '', 'Checked correction', 'verified', $date], escape: '');
+            'https://www.coa.gov.ph/correction.pdf', '', 'Checked correction', 'verified', $date, 'person'], escape: '');
     }
     fclose($handle);
 
@@ -404,11 +428,11 @@ it('keeps the last manual correction verified when an earlier replay supersedes 
 
 it('replays repeated reviews in order and retains missing and changed value warnings', function (string $year) {
     writeFinanceFolder(['reviews' => [
-        '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,verified,2026-10-27,First',
-        '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,rejected,2026-10-28,Second',
-        '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,verified,2026-10-29,Final',
-        '0201501000,2024,executive_summary,performance.expenses,2022,actual,20.00,verified,2026-10-29,Missing',
-        '0201501000,2024,executive_summary,performance.revenue,2023,actual,401.00,verified,2026-10-29,Changed',
+        '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,verified,2026-10-27,First,automatic',
+        '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,rejected,2026-10-28,Second,',
+        '0201501000,2024,executive_summary,performance.revenue,'.$year.',actual,500.00,verified,2026-10-29,Final,automatic',
+        '0201501000,2024,executive_summary,performance.expenses,2022,actual,20.00,verified,2026-10-29,Missing,automatic',
+        '0201501000,2024,executive_summary,performance.revenue,2023,actual,401.00,verified,2026-10-29,Changed,automatic',
     ]]);
 
     importFinances()->expectsOutputToContain('reviews.csv line 5: the figure is missing or its value changed')

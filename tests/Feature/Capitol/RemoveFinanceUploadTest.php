@@ -29,7 +29,7 @@ function readUpload(Municipality $town, FinanceFigureStatus $status = FinanceFig
     Storage::disk('local')->put($upload->path, 'report');
     $document = FinanceDocument::factory()->for($town)->create(['fiscal_year' => 2025, 'file' => $upload->path, 'sha256' => $upload->sha256]);
     FinanceFigure::factory()->for($town)->line('performance.revenue', 2025, '99846291.10')
-        ->create(['finance_document_id' => $document->id, 'status' => $status,
+        ->create(['finance_document_id' => $document->id, 'status' => $status, 'verification' => $status === FinanceFigureStatus::Verified ? 'person' : null,
             'reviewed_on' => $status === FinanceFigureStatus::Pending ? null : '2026-12-17']);
 
     return $upload;
@@ -132,6 +132,6 @@ it('marks only unreviewed rows as removable and a refused file as Not Accepted',
     expect($rows[$open->public_id]->removable)->toBeTrue()
         ->and($rows[$refused->public_id]->removable)->toBeTrue()
         ->and($rows[$refused->public_id]->statusLabel)->toBe('Not Accepted');
-    FinanceFigure::query()->update(['status' => FinanceFigureStatus::Verified, 'reviewed_on' => '2026-12-17']);
+    FinanceFigure::query()->update(['status' => FinanceFigureStatus::Verified, 'verification' => 'person', 'reviewed_on' => '2026-12-17']);
     expect(collect(app(FinanceUploadQuery::class)->listing($this->town, 2025))->keyBy('id')[$open->public_id]->removable)->toBeFalse();
 });

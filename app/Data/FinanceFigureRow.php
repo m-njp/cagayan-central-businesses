@@ -14,6 +14,7 @@ final readonly class FinanceFigureRow
         public string $source,
         public ?string $location,
         public string $status,
+        public ?string $verification,
         public bool $enteredByYou,
         public ?string $reviewedBy,
         public ?string $note,
@@ -21,5 +22,6 @@ final readonly class FinanceFigureRow
         public string $groupLabel,
         public ?string $sourceUrl,
         public string $line,
+        public bool $croppable,
     ) {}
 }

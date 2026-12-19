@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
 use App\Models\FinanceDocument;
@@ -143,6 +144,7 @@ it('lets an admin sign off pending figures and logs it', function () {
 
     expect($this->figure->refresh()->status)->toBe(FinanceFigureStatus::Verified)
         ->and($this->figure->reviewed_by)->toBe($admin->id)
+        ->and($this->figure->verification)->toBe(FinanceVerification::Person)
         ->and(DB::table('activity_logs')->where('event', 'finance_figures_signed_off')->count())->toBe(1);
 });
 
@@ -172,6 +174,30 @@ it('never lets a reviewer sign off a figure they entered', function () {
     ])->assertRedirect();
 
     expect($entry->refresh()->status)->toBe(FinanceFigureStatus::Pending);
+});
+
+it('lets a person confirm a figure published on the automatic checks alone, or return it', function () {
+    $route = route('capitol.finances.reviews.store', ['town' => '0201501000', 'year' => 2024]);
+    $admin = User::factory()->create();
+    $confirmed = $this->figure;
+    $confirmed->update(['status' => FinanceFigureStatus::Verified, 'verification' => FinanceVerification::Automatic, 'reviewed_on' => '2026-10-28', 'note' => 'Batch']);
+    $returned = FinanceFigure::factory()->for($this->town)->line('performance.expenses', 2024, '150.00')
+        ->verified(FinanceVerification::Automatic)->create(['finance_document_id' => $confirmed->finance_document_id]);
+    $corroborated = FinanceFigure::factory()->for($this->town)->line('position.assets', 2024, '900.00')
+        ->verified(FinanceVerification::Corroborated)->create(['finance_document_id' => $confirmed->finance_document_id]);
+
+    $this->actingAs($admin)->get(route('capitol.finances.show', ['town' => '0201501000', 'year' => 2024]))
+        ->assertInertia(fn (Assert $page) => $page->where('report.figures', fn ($figures) => collect($figures)->firstWhere('id', $confirmed->public_id)['verification'] === 'automatic'));
+    $this->post($route, ['decision' => 'verified', 'figures' => [$confirmed->public_id, $corroborated->public_id]])->assertRedirect();
+    $this->post($route, ['decision' => 'rejected', 'figures' => [$returned->public_id], 'note' => 'Wrong year'])->assertRedirect();
+
+    expect($confirmed->refresh()->verification)->toBe(FinanceVerification::Person)
+        ->and($confirmed->reviewed_by)->toBe($admin->id)
+        ->and($confirmed->note)->toBe('Batch')
+        ->and($returned->refresh()->status)->toBe(FinanceFigureStatus::Rejected)
+        ->and($returned->verification)->toBeNull()
+        ->and($corroborated->refresh()->reviewed_by)->toBeNull()
+        ->and($corroborated->verification)->toBe(FinanceVerification::Corroborated);
 });
 
 it('requires a reason to reject', function () {

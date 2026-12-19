@@ -11,6 +11,7 @@ use App\Data\FinancialHistory;
 use App\Data\SelectOption;
 use App\Enums\FinanceAvailability;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
@@ -138,9 +139,10 @@ final class AnalyticsCatalogQuery
             }
         }
 
+        $automatic = isset($ids[0]) ? $this->automaticSums() : [];
         $finances = [];
         foreach ($ids as $id => $code) {
-            $finances[$code] = $context['lines']->map(fn (Collection $group) => $this->history($group, $context['stats'][$id], $context['years'], $id, $documents, $pending, $evidence['references']))->all();
+            $finances[$code] = $context['lines']->map(fn (Collection $group) => $this->history($group, $context['stats'][$id], $context['years'], $id, $documents, $pending, $evidence['references'], $id === 0 ? $automatic : []))->all();
         }
 
         return [$finances, $evidence['sources']];
@@ -171,17 +173,45 @@ final class AnalyticsCatalogQuery
     }
 
     /**
+     * The "year line" keys of Sum of Reporting Towns amounts that add a figure checked automatically, following
+     * stats_finance_year: every verified displayed actual figure, and Net Income over towns with Income and Expenses.
+     *
+     * @return array<string, true>
+     */
+    private function automaticSums(): array
+    {
+        $keys = [];
+        $figures = DB::table('finance_figures as f')->join('finance_lines as l', 'l.code', '=', 'f.line_code')
+            ->where('f.status', FinanceFigureStatus::Verified->value)->where('f.basis', 'actual')
+            ->where('l.displayed', true)->where('l.source', '<>', 'derived');
+        foreach ((clone $figures)->where('f.verification', FinanceVerification::Automatic->value)->distinct()->get(['f.fiscal_year', 'f.line_code']) as $row) {
+            $keys["{$row->fiscal_year} {$row->line_code}"] = true;
+        }
+        $netIncome = (clone $figures)->whereIn('f.line_code', ['performance.revenue', 'performance.expenses'])
+            ->groupBy('f.municipality_id', 'f.fiscal_year')
+            ->havingRaw('count(distinct f.line_code) = 2')
+            ->havingRaw('bool_or(f.verification = ?)', [FinanceVerification::Automatic->value])
+            ->distinct()->pluck('f.fiscal_year');
+        foreach ($netIncome as $year) {
+            $keys["{$year} performance.surplus"] = true;
+        }
+
+        return $keys;
+    }
+
+    /**
      * @param  Collection<int, FinanceLine>  $lines
      * @param  Collection<int, stdClass>  $stats
      * @param  list<int>  $years
      * @param  array<string, FinanceAvailability>  $documents
      * @param  array<string, true>  $pending
      * @param  array<string, list<string>>  $references
+     * @param  array<string, true>  $automatic
      */
-    private function history(Collection $lines, Collection $stats, array $years, int $townId, array $documents, array $pending, array $references): FinancialHistory
+    private function history(Collection $lines, Collection $stats, array $years, int $townId, array $documents, array $pending, array $references, array $automatic = []): FinancialHistory
     {
         $byKey = $stats->keyBy(fn (stdClass $row) => "{$row->metric} {$row->fiscal_year}");
-        $rows = array_map(fn (int $year) => ['year' => $year, 'observations' => $lines->mapWithKeys(function (FinanceLine $line) use ($byKey, $year, $townId, $documents, $pending, $references) {
+        $rows = array_map(fn (int $year) => ['year' => $year, 'observations' => $lines->mapWithKeys(function (FinanceLine $line) use ($byKey, $year, $townId, $documents, $pending, $references, $automatic) {
             $row = $byKey->get("{$line->code} {$year}");
             if ($row === null) {
                 $reason = match ($documents["{$townId} {$year} executive_summary"] ?? null) {
@@ -204,6 +234,7 @@ final class AnalyticsCatalogQuery
                     : ['reporting' => (int) $row->reporting_towns, 'total' => (int) $row->total_towns, 'matched' => (int) $row->matched_towns],
                 restatedIn: $row->restated_in === null ? null : (int) $row->restated_in,
                 sourceRefs: $references["{$townId} {$year} {$line->code}"] ?? [],
+                includesAutomatic: isset($automatic["{$year} {$line->code}"]),
             )];
         })->all()], $years);
 

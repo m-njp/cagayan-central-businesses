@@ -599,6 +599,10 @@ return [
             'pace_seconds' => 0.5,
             'python' => env('COA_PYTHON', base_path('tools/coa/.venv/'.(PHP_OS_FAMILY === 'Windows' ? 'Scripts/python.exe' : 'bin/python'))),
         ],
+        // The printed-row image a reviewer checks a figure against (tools/coa `cli.py crop`).
+        'crops' => [
+            'timeout_seconds' => 30,
+        ],
         'per_page' => 20,
         'source_requests_per_minute' => 60,
         'source_archive_requests_per_minute' => 3,

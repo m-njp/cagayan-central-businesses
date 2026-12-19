@@ -4,6 +4,7 @@ import {
     UsersRound,
     LayoutDashboard,
     Search,
+    ScanText,
     MessageSquare,
     ThumbsUp,
     ThumbsDown,
@@ -102,6 +103,7 @@ export const icons = {
     next: ChevronRight,
     print: Printer,
     remove: Trash2,
+    printedRow: ScanText,
 } as const;
 
 // One icon per starter Business Category; a category added later falls back to the store icon.
