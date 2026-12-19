@@ -102,6 +102,22 @@ def checkWithNeighbours(
     return NeighbourCheck(figures, findings, evidence)
 
 
+def checkReport(
+    result: ParseResult,
+    findings: list[Finding],
+    previous: list[Figure],
+    following: list[Figure],
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> NeighbourCheck:
+    """The one check order batch extraction and an upload share after the previous report's repairs: the neighbour
+    checks, then this report's prior-year column against the previous report's own figures."""
+    checked = checkWithNeighbours(result, findings, previous, following, reportYear, catalog, aliases)
+    restated = checkRestatements({reportYear - 1: previous, reportYear: checked.figures}).get(reportYear, [])
+    return NeighbourCheck(checked.figures, checked.findings + restated, checked.evidence)
+
+
 # A held core line from the other lines of its year: the terms and whether each is added or taken away.
 IDENTITIES = {
     "position.assets": (("position.liabilities", 1), ("position.equity", 1)),

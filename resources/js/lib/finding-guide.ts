@@ -552,6 +552,14 @@ export const FINDINGS: FindingEntry[] = [
 
 const BY_KIND = new Map(FINDINGS.map((entry) => [entry.kind, entry]));
 
+/** Refusals that keep a file out entirely, so Report Differences never shows them; its guide lists them only when opened at one. */
+export const UPLOAD_REFUSALS: readonly string[] = [
+    'not_coa_report',
+    'wrong_document_kind',
+    'encrypted_pdf',
+    'duplicate_document_elsewhere',
+];
+
 export function findingEntry(kind: string): FindingEntry | undefined {
     return BY_KIND.get(kind);
 }

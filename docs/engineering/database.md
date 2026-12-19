@@ -210,6 +210,7 @@ Sources must be an existing report for the selected town/report year or an HTTPS
 | `entry_method` | enum `parsed`, `manual` | `App\Enums\FinanceEntryMethod` |
 | `extractor_version` | string(10), nullable | Parser rules that produced a parsed figure |
 | `status` | enum `pending`, `verified`, `rejected`, `superseded`, default `pending` | `App\Enums\FinanceFigureStatus` |
+| `verification` | enum `person`, `corroborated`, `automatic`, nullable | `App\Enums\FinanceVerification` (D55): how a verified figure was checked. Required when verified, empty when pending; kept on a superseded figure, cleared on return or reopen |
 | `entered_by`, `reviewed_by` | foreign keys to `users`, nullable | Null on delete. Not exported |
 | `reviewed_on` | date, nullable | Required once the status is not pending |
 | `note` | string(500), nullable | |

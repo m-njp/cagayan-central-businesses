@@ -42,7 +42,7 @@ final class AskGeneratedKnowledgeQuery
                 $group = self::GROUPS[$line->group] ?? 'Government Finances';
                 $held = $line->towns === null
                     ? 'Kita has no verified figures for this line yet.'
-                    : "Kita has verified {$line->label} figures for {$line->towns} of the {$this->governments()} governments, from FY{$line->first_year} to FY{$line->last_year}.";
+                    : "Kita has published {$line->label} figures for {$line->towns} of the {$this->governments()} governments, from FY{$line->first_year} to FY{$line->last_year}.";
 
                 return [
                     'id' => 'line-'.str_replace('.', '-', $line->code),

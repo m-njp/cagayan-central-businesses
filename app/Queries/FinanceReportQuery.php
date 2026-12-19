@@ -116,6 +116,7 @@ final class FinanceReportQuery
             source: $manual ? 'Entered by Hand' : ($kind ?? FinanceDocumentKind::ExecutiveSummary)->label(),
             location: $figure->location,
             status: $figure->status->value,
+            verification: $figure->verification?->value,
             enteredByYou: $figure->entered_by === $user->id,
             reviewedBy: $figure->reviewer?->name,
             note: $figure->note,
@@ -123,6 +124,7 @@ final class FinanceReportQuery
             groupLabel: (string) config('cagayan.finances.groups.'.$figure->getAttribute('line_group').'.label'),
             sourceUrl: $sourceUrl,
             line: $figure->line_code,
+            croppable: ! $manual && $figure->finance_document_id !== null && preg_match('/^page \d+$/', (string) $figure->location) === 1,
         );
     }
 

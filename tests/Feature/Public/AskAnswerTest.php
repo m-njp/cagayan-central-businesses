@@ -229,7 +229,7 @@ it('keeps a question that does not point back from borrowing the previous questi
     $response = $this->postJson(route('public.answers.store'), ['question' => 'What can you say about Project Kita?', 'thread' => $thread]);
 
     $last = json_encode(Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->last()[0]->data(), JSON_UNESCAPED_UNICODE);
-    expect($last)->not->toContain('VERIFIED COA GOVERNMENT FIGURES')
+    expect($last)->not->toContain('PUBLISHED COA GOVERNMENT FIGURES')
         ->and($response->json('data.sources'))->toBe([]);
 });
 
@@ -362,7 +362,7 @@ it('ends a broad town question at the latest year, says which years exist, and a
     $first->assertJsonPath('data.status', 'answered')->assertJsonPath('data.tables', [])->assertJsonPath('data.offers', []);
     $firstYear = app(FinanceYears::class)->publishedFirstYear();
     expect($first->json('data.text'))->toBe("Tuguegarao City Income was **₱1.47 billion** in FY2024, up 10.3% from the year before.\n\nWant to see Tuguegarao City's full history from FY{$firstYear} to FY2024?")
-        ->and(askGroqPrompt())->toContain("YEARS: CONTEXT holds FY2024. Kita has verified figures from FY{$firstYear} to FY2024.")
+        ->and(askGroqPrompt())->toContain("YEARS: CONTEXT holds FY2024. Kita has published figures from FY{$firstYear} to FY2024.")
         ->not->toContain('OFFERS:')
         ->not->toContain('Income: 2023:');
 
@@ -444,7 +444,7 @@ it('never shows or caches a reply the model was cut off in at the completion lim
     $first = $ask();
     $ask();
 
-    expect($first->json('data.text'))->toStartWith('These are the verified figures Kita has for your question.')->not->toContain('reported Income of')
+    expect($first->json('data.text'))->toStartWith('These are the published figures Kita has for your question.')->not->toContain('reported Income of')
         ->and($first->json('data.tables'))->not->toBe([])
         ->and(askGroqCalls())->toBe(2);
 });
@@ -461,7 +461,7 @@ it('gives the plain figures when the prose lists the rows of the table shown und
     $messages = Http::recorded(fn (Request $request) => $request->url() === ASK_GROQ)->first()[0]->data()['messages'];
 
     expect(count($amounts))->toBeGreaterThan((int) config('cagayan.ask.context_leaders'))
-        ->and($response->json('data.text'))->toStartWith('These are the verified figures Kita has for your question.')
+        ->and($response->json('data.text'))->toStartWith('These are the published figures Kita has for your question.')
         ->and($response->json('data.tables.0.rows'))->toHaveCount(count($amounts) + 1)
         ->and($messages[array_key_last($messages)]['role'])->toBe('system')
         ->and($messages[array_key_last($messages)]['content'])->toContain('It already shows every row and year, so never list them');

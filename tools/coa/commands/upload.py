@@ -17,8 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from parsing.checks import (
-    checkRestatements,
-    checkWithNeighbours,
+    checkReport,
     confidenceScore,
     crossGovernmentFindings,
     implausibleChangeFindings,
@@ -122,10 +121,8 @@ def readUpload(
     if not result.figures and sum(item.kind == "engine_failed" for item in result.findings) == 2:
         raise ValueError("Neither PDF reader could open this report")
     findings = repairWithPreviousReport(result, neighbours.previous, year) + result.findings
-    checked = checkWithNeighbours(result, findings, neighbours.previous, neighbours.following, year, catalog, aliases)
-    findings = checked.findings + checkRestatements({year - 1: neighbours.previous, year: checked.figures}).get(
-        year, []
-    )
+    checked = checkReport(result, findings, neighbours.previous, neighbours.following, year, catalog, aliases)
+    findings = checked.findings
     findings += otherReportFindings(checked.figures, neighbours, year, expectedTown or "", catalog)
     issues = []
     for item in findings:

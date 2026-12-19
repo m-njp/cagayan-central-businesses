@@ -28,11 +28,13 @@ import {
 } from '@/lib/performance-format';
 import { trendOf } from '@/lib/trend';
 import { NOT_AVAILABLE } from '@/lib/format';
+import { checkedLabel } from '@/lib/verification';
 import type {
     AnalyticsCatalog,
     AnalyticsFilters,
     EconomicMetric,
     EconomicObservation,
+    FinanceCitation,
     FinancialHistory,
 } from '@/types/economic-performance';
 
@@ -70,16 +72,21 @@ export function Figure({
     metric,
     alwaysShort = false,
     withChange = false,
+    sources,
 }: {
     point?: EconomicObservation;
     metric: EconomicMetric;
     alwaysShort?: boolean;
     withChange?: boolean;
+    sources?: Record<string, FinanceCitation>;
 }) {
     if ((!point || point.state === 'unavailable') && !point?.band)
         return <MissingFigure point={point} />;
     const exact = observationLabel(point, metric.unit);
     const short = observationLabel(point, metric.unit, true);
+    const checked = point?.includesAutomatic
+        ? 'Includes figures checked automatically'
+        : checkedLabel(sources, point?.sourceRefs);
     // One tooltip for the amount and its change; Net Income carries no arrow.
     const trend =
         withChange && metric.id !== RESULT_METRIC && point?.comparable
@@ -93,6 +100,7 @@ export function Figure({
             <ExactAmount
                 exact={exact}
                 detail={`Change from ${point.comparisonYear}: ${change}${percent ? `, ${percent}` : ''}`}
+                checked={checked}
             >
                 <span className="inline-flex items-center gap-1">
                     <span className="hidden sm:inline">
@@ -106,8 +114,21 @@ export function Figure({
             </ExactAmount>
         );
     }
-    if (exact === short) return <>{exact}</>;
-    if (alwaysShort) return <ExactAmount exact={exact}>{short}</ExactAmount>;
+    if (checked || alwaysShort || exact === short)
+        return exact === short && !checked ? (
+            <>{exact}</>
+        ) : (
+            <ExactAmount exact={exact} checked={checked}>
+                {alwaysShort ? (
+                    short
+                ) : (
+                    <>
+                        <span className="hidden sm:inline">{exact}</span>
+                        <span className="sm:hidden">{short}</span>
+                    </>
+                )}
+            </ExactAmount>
+        );
     return (
         <>
             <span className="hidden sm:inline">{exact}</span>
@@ -214,6 +235,7 @@ export default function FinancePanel({
                                             metric={metric}
                                             alwaysShort
                                             withChange
+                                            sources={catalog.sources}
                                         />
                                     </TableCell>
                                 ))}
@@ -286,6 +308,7 @@ export default function FinancePanel({
                                             previous?.observations[metric.id]
                                         }
                                         metric={metric}
+                                        sources={catalog.sources}
                                     />
                                 </TableCell>
                                 <TableCell className={numberCell}>
@@ -293,6 +316,7 @@ export default function FinancePanel({
                                         point={point}
                                         metric={metric}
                                         withChange
+                                        sources={catalog.sources}
                                     />
                                 </TableCell>
                             </TableRow>

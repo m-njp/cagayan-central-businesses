@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\FinanceBasis;
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
@@ -46,9 +47,9 @@ class FinanceFigureFactory extends Factory
         return $this->state(fn () => ['line_code' => self::lineCode($code), 'fiscal_year' => $year, 'value' => $value]);
     }
 
-    public function verified(): static
+    public function verified(FinanceVerification $verification = FinanceVerification::Person): static
     {
-        return $this->state(fn () => ['status' => FinanceFigureStatus::Verified, 'reviewed_on' => '2026-10-28']);
+        return $this->state(fn () => ['status' => FinanceFigureStatus::Verified, 'verification' => $verification, 'reviewed_on' => '2026-10-28']);
     }
 
     public function manual(): static

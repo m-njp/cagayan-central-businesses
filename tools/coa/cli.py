@@ -51,7 +51,7 @@ def prepareEnvironment() -> None:
 
 def buildParser() -> argparse.ArgumentParser:
     # Imported here so a fresh checkout can still create the environment that provides these modules' packages.
-    from commands import accuracy, extract, sample, upload
+    from commands import accuracy, crop, extract, sample, upload
 
     parser = argparse.ArgumentParser(prog="cli.py", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -70,6 +70,9 @@ def buildParser() -> argparse.ArgumentParser:
     scoring = commands.add_parser("accuracy", help="Score extracted figures against the answer key people read")
     accuracy.addArguments(scoring)
     scoring.set_defaults(run=accuracy.run)
+    cropping = commands.add_parser("crop", help="Draw the printed row behind one figure, with its year headings")
+    crop.addArguments(cropping)
+    cropping.set_defaults(run=crop.run)
 
     adding = commands.add_parser(
         "add-workbooks", help="Copy statement workbooks out of downloaded Annual Audit Report ZIPs"

@@ -31,7 +31,7 @@ final class ExportFinancesCommand extends Command
                 $figure->municipality->psgc_code, $figure->document?->fiscal_year, $figure->document?->kind->value,
                 $figure->line_code, $figure->fiscal_year, $figure->basis->value, $figure->value,
                 $figure->status === FinanceFigureStatus::Rejected ? 'rejected' : 'verified',
-                $figure->reviewed_on?->toDateString(), $figure->note,
+                $figure->reviewed_on?->toDateString(), $figure->note, $figure->verification?->value,
             ])
             ->sortBy(fn (array $row) => implode(' ', [$row[0], $row[1], $row[3], $row[4], $row[5]]))
             ->values()
@@ -47,7 +47,7 @@ final class ExportFinancesCommand extends Command
                 $figure->public_id, $figure->municipality->psgc_code, $figure->fiscal_year, $figure->line_code,
                 $figure->basis->value, $figure->value, $figure->definition_variant, $figure->document?->fiscal_year,
                 $figure->document?->kind->value, $figure->source_url, $figure->location, $figure->note,
-                $figure->status->value, $figure->reviewed_on?->toDateString(),
+                $figure->status->value, $figure->reviewed_on?->toDateString(), $figure->verification?->value,
             ])
             ->all();
 

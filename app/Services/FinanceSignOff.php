@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\User;
@@ -16,11 +17,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class FinanceSignOff
 {
-    public function verify(FinanceFigure $figure, ?User $reviewer, string $reviewedOn, ?string $note = null): void
+    public function verify(FinanceFigure $figure, ?User $reviewer, string $reviewedOn, FinanceVerification $verification, ?string $note = null): void
     {
         $this->guardReviewer($figure, $reviewer);
 
-        DB::transaction(function () use ($figure, $reviewer, $reviewedOn, $note): void {
+        DB::transaction(function () use ($figure, $reviewer, $reviewedOn, $verification, $note): void {
             $current = FinanceFigure::query()
                 ->where('municipality_id', $figure->municipality_id)
                 ->where('fiscal_year', $figure->fiscal_year)
@@ -39,6 +40,7 @@ final class FinanceSignOff
 
             $figure->update([
                 'status' => $wins ? FinanceFigureStatus::Verified : FinanceFigureStatus::Superseded,
+                'verification' => $verification,
                 'reviewed_by' => $reviewer?->id,
                 'reviewed_on' => $reviewedOn,
                 'note' => $note ?? $figure->note,
@@ -52,6 +54,7 @@ final class FinanceSignOff
 
         $figure->update([
             'status' => FinanceFigureStatus::Rejected,
+            'verification' => null,
             'reviewed_by' => $reviewer?->id,
             'reviewed_on' => $reviewedOn,
             'note' => $note ?? $figure->note,

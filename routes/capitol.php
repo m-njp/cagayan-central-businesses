@@ -11,6 +11,7 @@ use App\Http\Controllers\Capitol\BusinessReviewController;
 use App\Http\Controllers\Capitol\CommunityWishController;
 use App\Http\Controllers\Capitol\DashboardController;
 use App\Http\Controllers\Capitol\DataEntryController;
+use App\Http\Controllers\Capitol\FinanceCropController;
 use App\Http\Controllers\Capitol\FinanceFigureController;
 use App\Http\Controllers\Capitol\FinanceReviewController;
 use App\Http\Controllers\Capitol\FinanceUploadController;
@@ -56,6 +57,7 @@ Route::middleware([PreventIndexing::class, 'auth', 'can:capitol'])
         Route::get('report-differences/printout', ReportDifferencesPrintoutController::class)->name('report-differences.printout');
         Route::get('finances/{town:psgc_code}/{year}', [FinanceReviewController::class, 'show'])->whereNumber('year')->name('finances.show');
         Route::post('finances/{town:psgc_code}/{year}/figures', [FinanceFigureController::class, 'store'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.figures.store');
+        Route::get('finances/{town:psgc_code}/{year}/figures/{figure:public_id}/crop', FinanceCropController::class)->whereNumber('year')->whereUuid('figure')->name('finances.figures.crop');
         Route::post('finances/{town:psgc_code}/{year}/uploads', [FinanceUploadController::class, 'store'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.uploads.store');
         Route::get('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}', [FinanceUploadController::class, 'show'])->whereNumber('year')->whereUuid('upload')->name('finances.uploads.show');
         Route::post('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}/retries', [FinanceUploadController::class, 'retry'])->whereNumber('year')->whereUuid('upload')->middleware('throttle:finance-writes')->name('finances.uploads.retry');

@@ -9,7 +9,12 @@ import type { GuideTab } from '@/components/guide-dialog';
 import { Surface } from '@/components/ui/surface';
 import { cn } from '@/lib/utils';
 import type { ReportDifferenceFamily } from '@/types/finance';
-import { FAMILIES, FINDINGS, findingEntry } from '@/lib/finding-guide';
+import {
+    FAMILIES,
+    FINDINGS,
+    UPLOAD_REFUSALS,
+    findingEntry,
+} from '@/lib/finding-guide';
 
 const FAMILY_ORDER: ReportDifferenceFamily[] = [
     'report',
@@ -143,35 +148,38 @@ export function ReportDifferencesGuide({
                     <p className="text-muted-foreground">
                         {FAMILIES[family].responsibility}
                     </p>
-                    {FINDINGS.filter((entry) => entry.family === family).map(
-                        (entry) => (
-                            <Surface
-                                key={entry.kind}
-                                id={findingAnchor(entry.kind)}
-                                padded
-                                className={cn(
-                                    'scroll-mt-2',
-                                    entry.kind === focus && GUIDE_TARGET,
-                                )}
-                            >
-                                <p className="font-medium">{entry.title}</p>
-                                <dl className="mt-1 grid gap-x-3 gap-y-1 sm:grid-cols-[auto_1fr]">
-                                    <dt className="text-muted-foreground">
-                                        What Is Checked
-                                    </dt>
-                                    <dd>{entry.checks}</dd>
-                                    <dt className="text-muted-foreground">
-                                        Example
-                                    </dt>
-                                    <dd>{entry.example}</dd>
-                                    <dt className="text-muted-foreground">
-                                        Effect
-                                    </dt>
-                                    <dd>{entry.effect}</dd>
-                                </dl>
-                            </Surface>
-                        ),
-                    )}
+                    {FINDINGS.filter(
+                        (entry) =>
+                            entry.family === family &&
+                            (!UPLOAD_REFUSALS.includes(entry.kind) ||
+                                entry.kind === focus),
+                    ).map((entry) => (
+                        <Surface
+                            key={entry.kind}
+                            id={findingAnchor(entry.kind)}
+                            padded
+                            className={cn(
+                                'scroll-mt-2',
+                                entry.kind === focus && GUIDE_TARGET,
+                            )}
+                        >
+                            <p className="font-medium">{entry.title}</p>
+                            <dl className="mt-1 grid gap-x-3 gap-y-1 sm:grid-cols-[auto_1fr]">
+                                <dt className="text-muted-foreground">
+                                    What Is Checked
+                                </dt>
+                                <dd>{entry.checks}</dd>
+                                <dt className="text-muted-foreground">
+                                    Example
+                                </dt>
+                                <dd>{entry.example}</dd>
+                                <dt className="text-muted-foreground">
+                                    Effect
+                                </dt>
+                                <dd>{entry.effect}</dd>
+                            </dl>
+                        </Surface>
+                    ))}
                 </GuideSection>
             ),
         })),

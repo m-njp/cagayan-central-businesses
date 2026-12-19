@@ -6,6 +6,7 @@ use App\Enums\FinanceAvailability;
 use App\Enums\FinanceDocumentKind;
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\ActivityLog;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
@@ -70,7 +71,7 @@ final class CorroborateFinanceFigures
                     }
                     $signed[$figure->fiscal_year] = ($signed[$figure->fiscal_year] ?? 0) + 1;
                     if (! $dryRun) {
-                        $this->signOff->verify($figure, null, $today, $this->corroborationNote($current, $prior));
+                        $this->signOff->verify($figure, null, $today, FinanceVerification::Corroborated, $this->corroborationNote($current, $prior));
                     }
                 }
             }
@@ -80,7 +81,7 @@ final class CorroborateFinanceFigures
                 }
                 $newest[$figure->fiscal_year] = ($newest[$figure->fiscal_year] ?? 0) + 1;
                 if (! $dryRun) {
-                    $this->signOff->verify($figure, null, $today, sprintf(
+                    $this->signOff->verify($figure, null, $today, FinanceVerification::Automatic, sprintf(
                         'Newest year: only the %d COA report prints this figure so far; the %d report will confirm or restate it',
                         $figure->fiscal_year, $figure->fiscal_year + 1,
                     ));
@@ -131,8 +132,7 @@ final class CorroborateFinanceFigures
      */
     private function reopenHeld(Collection $figures, array $held, bool $dryRun): int
     {
-        $automatic = fn (FinanceFigure $figure): bool => $figure->reviewed_by === null
-            && (str_starts_with((string) $figure->note, 'Corroborated') || str_starts_with((string) $figure->note, 'Newest year'));
+        $automatic = fn (FinanceFigure $figure): bool => in_array($figure->verification, [FinanceVerification::Corroborated, FinanceVerification::Automatic], true);
         $reopen = $figures->filter(fn (FinanceFigure $figure): bool => isset($held[$figure->id])
             && $figure->status === FinanceFigureStatus::Verified && $automatic($figure));
         $companions = $figures->filter(fn (FinanceFigure $figure): bool => $figure->status === FinanceFigureStatus::Superseded && $automatic($figure)
@@ -140,7 +140,7 @@ final class CorroborateFinanceFigures
                 && $verified->fiscal_year === $figure->fiscal_year && $verified->line_code === $figure->line_code && $verified->basis === $figure->basis));
         if (! $dryRun) {
             foreach ($reopen->merge($companions) as $figure) {
-                $figure->update(['status' => FinanceFigureStatus::Pending, 'reviewed_by' => null, 'reviewed_on' => null, 'note' => null]);
+                $figure->update(['status' => FinanceFigureStatus::Pending, 'verification' => null, 'reviewed_by' => null, 'reviewed_on' => null, 'note' => null]);
             }
         }
 

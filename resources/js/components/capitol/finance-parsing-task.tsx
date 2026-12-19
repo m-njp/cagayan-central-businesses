@@ -228,8 +228,8 @@ export function FinanceParsingTask({
                         <p>Automated Confidence {progress.confidence}%</p>
                         <p className="text-muted-foreground">
                             {progress.confidence === 100
-                                ? 'All automated checks passed. Source verification is still required.'
-                                : 'Kindly cross-check the flagged amounts and source pages.'}
+                                ? 'All automated checks passed. A person still confirms each figure against the report.'
+                                : 'A person confirms each figure against the report, starting with the flagged amounts.'}
                         </p>
                     </div>
                 )}

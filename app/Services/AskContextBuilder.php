@@ -242,12 +242,12 @@ final class AskContextBuilder
 
         $held = $from === $to ? "FY{$from}" : "FY{$from} to FY{$to}";
 
-        return "YEARS: CONTEXT holds {$held}. Kita has verified figures from FY{$first} to FY{$last}.";
+        return "YEARS: CONTEXT holds {$held}. Kita has published figures from FY{$first} to FY{$last}.";
     }
 
     private function formatFinance(AskFinanceContext $finance, bool $exact, ?int $leaders): string
     {
-        $lines = ['VERIFIED COA GOVERNMENT FIGURES'];
+        $lines = ['PUBLISHED COA GOVERNMENT FIGURES'];
 
         foreach ($finance->spans as $span) {
             $lines[] = sprintf(

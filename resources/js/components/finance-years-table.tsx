@@ -87,6 +87,7 @@ export function FinanceYearsTable({
                                     metric={metric}
                                     alwaysShort
                                     withChange
+                                    sources={finances.sources}
                                 />
                             </TableCell>
                         ))}

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\FinanceBasis;
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use Database\Factories\FinanceFigureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property FinanceEntryMethod $entry_method
  * @property string|null $extractor_version
  * @property FinanceFigureStatus $status
+ * @property FinanceVerification|null $verification
  * @property int|null $entered_by
  * @property int|null $reviewed_by
  * @property Carbon|null $reviewed_on
@@ -39,7 +41,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'public_id', 'municipality_id', 'fiscal_year', 'line_code', 'basis', 'value', 'definition_variant',
     'finance_document_id', 'source_url', 'source_label', 'location', 'inputs', 'entry_method', 'extractor_version',
-    'status', 'entered_by', 'reviewed_by', 'reviewed_on', 'note',
+    'status', 'verification', 'entered_by', 'reviewed_by', 'reviewed_on', 'note',
 ])]
 class FinanceFigure extends Model
 {
@@ -118,6 +120,7 @@ class FinanceFigure extends Model
             'value' => 'decimal:2',
             'entry_method' => FinanceEntryMethod::class,
             'status' => FinanceFigureStatus::class,
+            'verification' => FinanceVerification::class,
             'reviewed_on' => 'date',
             'inputs' => 'array',
         ];

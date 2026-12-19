@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FinanceVerification;
 use App\Enums\TownMeasure;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
@@ -80,7 +81,7 @@ it('uses restated values and exposes both derived input sources without census e
     $later = FinanceDocument::factory()->for($town)->create(['fiscal_year' => 2025]);
     $restated = FinanceFigure::factory()->for($town)->line('performance.revenue', 2024, '110.00')->create(['finance_document_id' => $later->id]);
     $expenses = FinanceFigure::factory()->verified()->for($town)->line('performance.expenses', 2024, '120.00')->create();
-    app(FinanceSignOff::class)->verify($restated, null, '2026-10-28');
+    app(FinanceSignOff::class)->verify($restated, null, '2026-10-28', FinanceVerification::Corroborated);
     app(RefreshFinanceMetrics::class)->handle();
 
     $map = app(FinanceMapQuery::class)->get();
