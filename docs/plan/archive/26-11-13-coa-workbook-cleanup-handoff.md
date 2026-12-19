@@ -68,7 +68,7 @@ Evidence: `storage/app/source-review/coa/summaries/REPORT.md`, `final-state.csv`
 
 ## Folded Handoff Record
 
-Added "26-12-18" by the [Surgical Backend Cleanup](../active/26-12-18-backend-cleanup.md). Workbook reading was retired on "26-11-14" ([D49](../../engineering/decisions.md#d49-executive-summary-only-and-parallel-tests)), so the COA workbook handoff no longer described current work and was removed from `docs/engineering/`. Its full text, including layout limits, UI exclusions and the four expense reconciliations, is in Git: `git show 206f169:docs/engineering/coa-workbook-handoff.md`. The [retirement plan](26-11-14-executive-summary-only.md) explains why workbook parsing was dropped.
+Added "26-12-18" by the [Surgical Backend Cleanup](26-12-18-backend-cleanup.md). Workbook reading was retired on "26-11-14" ([D49](../../engineering/decisions.md#d49-executive-summary-only-and-parallel-tests)), so the COA workbook handoff no longer described current work and was removed from `docs/engineering/`. Its full text, including layout limits, UI exclusions and the four expense reconciliations, is in Git: `git show 206f169:docs/engineering/coa-workbook-handoff.md`. The [retirement plan](26-11-14-executive-summary-only.md) explains why workbook parsing was dropped.
 
 What still applies:
 

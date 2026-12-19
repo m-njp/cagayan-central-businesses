@@ -57,7 +57,7 @@ function utter(text: string, rate: number, onStop: (stop: () => void) => void) {
 }
 
 // Kita's voice for Talk With Kita (D52). Every part of an answer is fetched from the server at once as WAV, then played
-// in order through one audio element at the owner's rate, keeping the pitch. The browser's speechSynthesis reads replies
+// in order through one audio element at the configured rate, keeping the pitch. The browser's speechSynthesis reads replies
 // with no server voice and every part from the first that fails. level() is Kita's loudness for the voice orb.
 export function useSpeech(rate: number) {
     const [speakingId, setSpeakingId] = useState<string | null>(null);

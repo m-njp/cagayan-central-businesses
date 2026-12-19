@@ -10,6 +10,5 @@ final readonly class ReportDifferenceCell
         public int $between,
         public int $reading,
         public int $pending,
-        public int $verified,
     ) {}
 }

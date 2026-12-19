@@ -11,6 +11,8 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | [Surgical Backend Cleanup](active/26-12-18-backend-cleanup.md) | In progress | Type-aware dead-code removal, purpose-only comments, clearer names, Ask Kita tool path removal if unused, simpler tests, stale docs and scratch |
 | [COA Parser 2.0.0: Position as a Third Witness, Reviewer Hints and Less Noise](active/26-12-18-coa-parser-v2-accuracy.md) | In progress | Iteration 2: position fallback for held rows with three proofs, exact-math reviewer hints, `province_unconfirmed` as info, Remove Upload fix, fault-injection tests, accuracy answer key, plain-language catalogue, parser GLOSSARY and ARCHITECTURE |
 | [COA Parser Hardening, Proven Confidence, Upload Admission and Remove Upload](active/26-12-17-coa-parser-handoff.md) | Merged (#61) | Parser 1.9.0 built and verified, uncommitted: year-order proof and neighbour parity for uploads, proven-figure confidence, File Not Accepted, Remove Upload, Source Checks flags, parallel extract; [handoff](../engineering/coa-parser-handoff.md) |
+| [Frontend Cleanup](active/26-12-18-frontend-cleanup.md) | In verification | Every symbol, prop, field and line proven used or deleted: unread server props, wrappers, duplicated map and URL code, `app.css` dead tokens, comment noise and design fixes; one commit, then a browser report |
+| [COA Parser Hardening, Proven Confidence, Upload Admission and Remove Upload](active/26-12-17-coa-parser-handoff.md) | In review | Parser 1.9.0 built and verified, uncommitted: year-order proof and neighbour parity for uploads, proven-figure confidence, File Not Accepted, Remove Upload, Source Checks flags, parallel extract; [handoff](../engineering/coa-parser-handoff.md) |
 | [COA Parser Restructure, Findings, Print, Public API and Laravel Cloud](active/26-12-03-coa-restructure-findings-api-cloud.md) | In progress | Laravel Cloud guide (D50) done; Python restructure with one `cli.py`, blank-cell and new checks, Difference column and Print dialog, public API (D51), parser on Cloud |
 | [Calmer Finance Tables and Paged Businesses](active/26-12-07-calmer-finance-and-business-pages.md) | In progress | Finance opens on 5Y, All only in Charts, Capitol Businesses ten rows a page |
 | [Ask Kita Question Box](active/26-12-06-ask-kita.md) | In progress | Public question box with verified figures, Groq answers, feedback log, voice and Talk With Kita done; browser checks open |
@@ -22,6 +24,8 @@ Dates inside plans use the requested `yy-mm-dd` format in Asia/Manila. Filenames
 | [Business Registry Records](active/26-10-28-business-registry-records.md) | In progress | Staff prepare and Admins review, record profile, form with map pin and documents, BIR and permit badges, public directory, presentation trend seeder |
 
 ## Archive
+
+[Surgical Backend Cleanup](archive/26-12-18-backend-cleanup.md) completed "26-12-18" and merged as #62: type-aware dead-code removal in `app/`, purpose-only comments, the unused Ask Kita tool path, starter tests and stale handoff docs. The full Pest suite and `composer ci:check` passed.
 
 [Finance Pattern Research](archive/26-12-12-finance-research.md) completed "26-12-12". The [report](../research/finance/README.md) includes source comparisons and an R pilot proposal. Implementation remains proposed.
 

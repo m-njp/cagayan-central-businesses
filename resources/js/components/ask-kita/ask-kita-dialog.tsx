@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { FocusDialog } from '@/components/ui/focus-dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { KitaLogo } from '@/components/kita-logo';
 import { useAskKita } from '@/hooks/use-ask-kita';
 import { prefersReducedMotion } from '@/hooks/use-spring';
 import { useTalk } from '@/hooks/use-talk';
@@ -55,8 +56,7 @@ function Thinking() {
     );
 }
 
-// Ask Kita in the full-page blur: centered empty state with starter cards, Surface tables, smart auto-scroll with
-// Jump to Latest, Stop/Cancel support, and Talk With Kita in the same thread.
+// Ask Kita in the full-page blur, with Talk With Kita in the same thread.
 export function AskKitaDialog({
     settings,
     onClosed,
@@ -98,6 +98,12 @@ export function AskKitaDialog({
     const latest = turns.at(-1) ?? null;
     const wait = waitStep(elapsed);
     const listening = recorder.state === 'listening';
+    const recording = listening
+        ? 'Listening'
+        : recorder.state === 'transcribing'
+          ? 'Writing down your question'
+          : null;
+    const micLabel = listening ? 'Stop Listening' : 'Speak a Question';
     const notice = error ?? recorder.error;
     const showCharCount =
         draft.length >= Math.floor(settings.questionMax * 0.75);
@@ -164,13 +170,6 @@ export function AskKitaDialog({
         }
         clear();
         input.current?.focus();
-    };
-
-    const handleUndoClear = () => {
-        if (clearedTurns) {
-            restore(clearedTurns);
-            setClearedTurns(null);
-        }
     };
 
     // Close the overlay when navigating to an in-page anchor (such as /#wish-cloud on Home).
@@ -254,15 +253,9 @@ export function AskKitaDialog({
                             {turns.length === 0 && pending === null ? (
                                 <div className="my-auto flex flex-col items-center gap-6 py-4">
                                     <div className="flex flex-col items-center gap-2 text-center">
-                                        <img
-                                            src="/brand/kita-mark.svg"
-                                            alt=""
-                                            className="size-9 dark:hidden"
-                                        />
-                                        <img
-                                            src="/brand/kita-mark-reverse.svg"
-                                            alt=""
-                                            className="hidden size-9 dark:block"
+                                        <KitaLogo
+                                            variant="mark"
+                                            className="size-9"
                                         />
                                         <p className="max-w-md type-body text-muted-foreground">
                                             Ask about Cagayan's COA government
@@ -303,7 +296,10 @@ export function AskKitaDialog({
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
-                                                onClick={handleUndoClear}
+                                                onClick={() => {
+                                                    restore(clearedTurns);
+                                                    setClearedTurns(null);
+                                                }}
                                             >
                                                 Undo
                                             </Button>
@@ -389,13 +385,10 @@ export function AskKitaDialog({
                     </div>
 
                     <div role="status" className="sr-only">
-                        {listening
-                            ? 'Listening'
-                            : recorder.state === 'transcribing'
-                              ? 'Writing down your question'
-                              : pending !== null
+                        {recording ??
+                            (pending !== null
                                 ? wait.line
-                                : plainText(latest?.reply.text ?? '')}
+                                : plainText(latest?.reply.text ?? ''))}
                     </div>
 
                     <form
@@ -418,11 +411,8 @@ export function AskKitaDialog({
                                     aria-invalid={error !== null}
                                     aria-describedby="ask-kita-note"
                                     placeholder={
-                                        listening
-                                            ? 'Listening'
-                                            : recorder.state === 'transcribing'
-                                              ? 'Writing down your question'
-                                              : 'Ask about town finances, business trends, or wishes'
+                                        recording ??
+                                        'Ask about town finances, business trends, or wishes'
                                     }
                                     className="max-h-40 min-h-control resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
                                     onChange={(event) => {
@@ -457,16 +447,8 @@ export function AskKitaDialog({
                                             variant={
                                                 listening ? 'default' : 'ghost'
                                             }
-                                            aria-label={
-                                                listening
-                                                    ? 'Stop Listening'
-                                                    : 'Speak a Question'
-                                            }
-                                            title={
-                                                listening
-                                                    ? 'Stop Listening'
-                                                    : 'Speak a Question'
-                                            }
+                                            aria-label={micLabel}
+                                            title={micLabel}
                                             aria-pressed={listening}
                                             disabled={
                                                 pending !== null ||

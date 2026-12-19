@@ -9,7 +9,6 @@ final readonly class FinanceIssue
         public string $severity,
         public string $kind,
         public string $message,
-        public ?string $location,
         public string $line,
         public ?int $fiscalYear,
     ) {}

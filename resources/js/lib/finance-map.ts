@@ -1,4 +1,4 @@
-import type { FinanceMap } from '@/types/finance-map';
+import type { FinanceMap } from '@/types/economic-performance';
 
 export const MAP_MEASURE = 'performance.revenue';
 

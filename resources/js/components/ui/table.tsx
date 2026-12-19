@@ -1,4 +1,4 @@
-// Kita default (26-11-03): every table has a border and column lines. Finance tables beside charts add
+// Kita default: every table has a border and column lines. Finance tables beside charts add
 // data-striped for alternating solid row shades; a body row with data-plain (a section heading) is never shaded.
 import * as React from "react"
 

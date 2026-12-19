@@ -9,7 +9,7 @@ type Ask = (
     options?: { spoken?: boolean },
 ) => Promise<AskTurn | null>;
 
-// Talk With Kita's turn loop: listen until 2 seconds of quiet, write it down, ask for a short spoken answer, play it
+// Talk With Kita's turn loop: listen until a pause, write it down, ask for a short spoken answer, play it
 // in Kita's voice, then listen again. A reply Kita cannot give, silence or a failure pauses it with the reason.
 // start() must run from a tap, so the browser lets Kita's voice play later.
 export function useTalk({

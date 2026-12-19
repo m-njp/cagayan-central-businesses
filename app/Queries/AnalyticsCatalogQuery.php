@@ -207,12 +207,9 @@ final class AnalyticsCatalogQuery
             )];
         })->all()], $years);
 
-        $values = $stats->whereIn('metric', $lines->pluck('code'))->pluck('value');
-
         return new FinancialHistory(
-            metrics: array_values($lines->map(fn (FinanceLine $line) => new EconomicMetric($line->code, $line->label, $line->unit, $line->source))->all()),
+            metrics: array_values($lines->map(fn (FinanceLine $line) => new EconomicMetric($line->code, $line->label, $line->unit))->all()),
             rows: $rows,
-            axisMaximum: (string) ($values->max() ?? '0'),
         );
     }
 }

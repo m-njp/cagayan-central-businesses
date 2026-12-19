@@ -17,7 +17,7 @@ it('publishes a reviewed pair and its surplus to Analytics and both maps atomica
 
     $admin = User::factory()->create();
     $this->actingAs($admin)->get(route('capitol.finances.show', ['town' => $town->psgc_code, 'year' => 2026]))
-        ->assertOk()->assertInertia(fn ($page) => $page->where('report.limits.lastYear', 2026));
+        ->assertOk();
     $this->post(route('capitol.finances.reviews.store', ['town' => $town->psgc_code, 'year' => 2026]), [
         'decision' => 'verified', 'figures' => [$revenue->public_id, $expenses->public_id],
     ])->assertSessionHasNoErrors()->assertRedirect();

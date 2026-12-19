@@ -6,12 +6,12 @@ namespace App\Data;
 final readonly class BusinessProfile
 {
     /**
-     * @param  array{code: string, name: string, color: int}  $category
+     * @param  array{code: string, name: string}  $category
      * @param  int  $streak  M33 Renewal Streak in years
      * @param  int|null  $milestone  M34 Operating Milestone in years
      * @param  array{lng: float, lat: float}|null  $location
-     * @param  list<array{year: int, number: string|null, validFrom: string, validUntil: string}>  $permits
-     * @param  list<array{publicId: string, kind: string, label: string, name: string, issuedOn: ?string, expiresOn: ?string}>  $documents
+     * @param  list<array{year: int, number: string|null, validUntil: string}>  $permits
+     * @param  list<array{publicId: string, label: string, name: string, issuedOn: ?string, expiresOn: ?string}>  $documents
      * @param  list<array{year: int, status: string}>  $history
      * @param  array{edit: bool, review: bool}  $can
      */
@@ -19,7 +19,6 @@ final readonly class BusinessProfile
         public string $publicId,
         public string $name,
         public string $type,
-        public string $typeCode,
         public array $category,
         public string $barangay,
         public string $barangayCode,

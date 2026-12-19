@@ -13,7 +13,6 @@ final readonly class BusinessTrends
      */
     public function __construct(
         public string $townCode,
-        public string $townName,
         public array $groups,
         public array $datasets,
     ) {}

@@ -17,7 +17,7 @@ import {
 } from '@/lib/performance-format';
 import { sources as publicSources } from '@/routes/public';
 import type { TownFigure } from '@/types/data';
-import type { FinanceMap } from '@/types/finance-map';
+import type { FinanceMap } from '@/types/economic-performance';
 
 export function FinanceMapControls({
     finances,

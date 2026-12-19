@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 
-// The shared config keeps labels consistent in layouts and the cards containing simulated records.
+// Shown only while simulated business records are on (P13).
 export function SimulatedLabel() {
     const { simulated } = usePage().props;
 

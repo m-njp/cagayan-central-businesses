@@ -2,7 +2,7 @@
 import type { SelectOption } from '@/types/data';
 import type { Pagination } from '@/types/workspace';
 
-export type FinanceReportRow = {
+type FinanceReportRow = {
     townCode: string;
     town: string;
     year: number;
@@ -23,13 +23,9 @@ export type FinanceReviewList = {
     };
 };
 
-export type FinanceFigureStatus =
-    | 'pending'
-    | 'verified'
-    | 'rejected'
-    | 'superseded';
+type FinanceFigureStatus = 'pending' | 'verified' | 'rejected' | 'superseded';
 
-export type FinanceFigureRow = {
+type FinanceFigureRow = {
     id: string;
     label: string;
     fiscalYear: number;
@@ -51,12 +47,11 @@ export type FinanceIssue = {
     severity: 'error' | 'warning';
     kind: string;
     message: string;
-    location: string | null;
     line: string;
     fiscalYear: number | null;
 };
 
-export type FinanceDocumentLink = {
+type FinanceDocumentLink = {
     kind: string;
     label: string;
     available: boolean;
@@ -117,7 +112,6 @@ export type FinanceReport = {
     issues: FinanceIssue[];
     documents: FinanceDocumentLink[];
     lines: (SelectOption & {
-        bases: ('actual' | 'budget_final')[];
         group: string;
         groupLabel: string;
     })[];
@@ -132,7 +126,6 @@ export type FinanceReport = {
     uploads: FinanceUploadRow[];
     uploadKinds: SelectOption[];
     limits: {
-        lastYear: number;
         noteMax: number;
         reviewBatchMax: number;
         changesMax: number;
@@ -146,7 +139,6 @@ export type ReportDifferenceCell = {
     between: number;
     reading: number;
     pending: number;
-    verified: number;
 };
 
 export type ReportDifferences = {
@@ -158,7 +150,7 @@ export type ReportDifferences = {
     }[];
 };
 
-export type ReportDifferenceItem = {
+type ReportDifferenceItem = {
     document: string;
     family: ReportDifferenceFamily;
     severity: 'error' | 'warning' | 'info';
@@ -181,7 +173,6 @@ export type ReportDifferenceDetail = {
     townCode: string;
     town: string;
     year: number;
-    sourceUrl: string | null;
     /** Every document of the report that can be opened (PDF) or downloaded (workbook). */
     sources: { label: string; url: string }[];
     pending: number;

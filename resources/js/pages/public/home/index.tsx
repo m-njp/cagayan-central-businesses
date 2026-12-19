@@ -48,9 +48,9 @@ export default function Home({ overview }: Props) {
             <Head title="Home" />
 
             <div className="flex flex-col">
-                <section className="overflow-hidden rounded-2xl bg-brand text-brand-foreground">
+                <section className="overflow-hidden rounded-sm bg-brand text-brand-foreground">
                     {/* Kept for screen readers and the document outline. The map is the visible hero. */}
-                    <h1 className="sr-only">See where Cagayan does business</h1>
+                    <h1 className="sr-only">See Where Cagayan Does Business</h1>
                     <div className="px-5 py-6 md:px-8">
                         <TownAtlas
                             atlas={overview.atlas}

@@ -14,7 +14,7 @@ final readonly class FinanceReport
      * @param  list<FinanceEntryCell>  $cells
      * @param  list<FinanceUploadRow>  $uploads
      * @param  list<SelectOption>  $uploadKinds
-     * @param  array{lastYear: int, noteMax: int, reviewBatchMax: int, changesMax: int}  $limits
+     * @param  array{noteMax: int, reviewBatchMax: int, changesMax: int}  $limits
      */
     public function __construct(
         public SelectOption $town,

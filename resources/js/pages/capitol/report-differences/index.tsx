@@ -25,7 +25,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { formatCount } from '@/lib/format';
+import { formatCount, NOT_AVAILABLE } from '@/lib/format';
 import { icons } from '@/lib/icons';
 import { index } from '@/routes/capitol/report-differences';
 import type {
@@ -199,7 +199,7 @@ export default function ReportDifferencesPage({
                                                         colSpan={6}
                                                         className="text-muted-foreground"
                                                     >
-                                                        Not available
+                                                        {NOT_AVAILABLE}
                                                     </TableCell>
                                                 </TableRow>
                                             );

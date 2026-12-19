@@ -1,4 +1,4 @@
-// Ask Kita's view rules, kept pure so they are tested without a browser (plan 26-12-06-ask-kita).
+// Ask Kita's view rules, kept pure so they are tested without a browser.
 
 import type { OrbState } from '@/lib/voice-orb';
 
@@ -11,27 +11,20 @@ export type AskKitaSettings = {
     speechRate: number;
 };
 
-export type AskStatus =
-    | 'answered'
-    | 'clarify'
-    | 'not_found'
-    | 'refused'
-    | 'busy'
-    | 'off';
-
-const STATUSES: AskStatus[] = [
+const STATUSES = [
     'answered',
     'clarify',
     'not_found',
     'refused',
     'busy',
     'off',
-];
+] as const;
+type AskStatus = (typeof STATUSES)[number];
 
 export type AskSource = { title: string; url: string };
 
 // The words Kita reads aloud, in parts, and the id that fetches each part in Kita's voice; null leaves it to the browser.
-export type AskVoice = { id: string | null; parts: string[] };
+type AskVoice = { id: string | null; parts: string[] };
 
 // A table under an answer (App\Data\AskTable), built from SQL on the server. Values are decimal strings; a null cell
 // is a year with no published figure and reads N/A, never 0.
@@ -50,7 +43,7 @@ export type AskTable = {
     ranked?: boolean;
 };
 
-export type AskAnswer = {
+type AskAnswer = {
     status: AskStatus;
     text: string;
     sources: AskSource[];
@@ -83,7 +76,7 @@ export type AskTurn = {
     feedback?: AskFeedbackVote;
 };
 
-export type StarterCard = {
+type StarterCard = {
     question: string;
     icon: 'finances' | 'analytics' | 'wishes' | 'businesses';
 };
@@ -108,14 +101,14 @@ export const STARTER_CARDS: StarterCard[] = [
 ];
 
 // Longer waits get warmer lines.
-export const WAIT_STEPS: { after: number; line: string }[] = [
+const WAIT_STEPS: { after: number; line: string }[] = [
     { after: 0, line: 'Looking through the data' },
     { after: 4, line: 'Just a moment' },
     { after: 9, line: 'Checking the numbers carefully' },
     { after: 16, line: 'Almost there' },
 ];
 
-// The server gives up on the model after 20 seconds per call; the box waits a little longer for tool turns.
+// The server allows each model call 20 seconds (cagayan.ask.timeout_seconds) and may retry once on the other model.
 export const ASK_TIMEOUT_SECONDS = 35;
 
 export const FAILED_TEXT =
@@ -188,7 +181,10 @@ export function plainText(text: string): string {
     return text.replace(/\*\*/g, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '');
 }
 
-// Exports an AskTable as clean tab-separated values for pasting into spreadsheets.
+// The server's total row under a ranking of towns; it takes no rank.
+export const SUMMARY_ROW = 'Sum of Reporting Towns';
+
+// An AskTable as tab-separated values for pasting into a spreadsheet.
 export function tableToTsv(table: AskTable): string {
     const header = [
         ...(table.ranked ? ['Rank'] : []),
@@ -198,7 +194,7 @@ export function tableToTsv(table: AskTable): string {
     let rank = 0;
 
     const lines = table.rows.map((row) => {
-        const isSummary = row.label === 'Sum of Reporting Towns';
+        const isSummary = row.label === SUMMARY_ROW;
         const rankCell = table.ranked
             ? isSummary
                 ? ''
@@ -309,24 +305,10 @@ export const TALK_LABELS: Record<TalkState, string> = {
 
 // Kita listens again after any reply she could give; busy, off and failed replies pause the conversation.
 export function keepsTalking(reply: AskReply): boolean {
-    return (
-        reply.status === 'answered' ||
-        reply.status === 'clarify' ||
-        reply.status === 'not_found' ||
-        reply.status === 'refused'
-    );
+    return !['busy', 'off', 'failed'].includes(reply.status);
 }
 
 export function orbStateFor(state: TalkState): OrbState {
-    switch (state) {
-        case 'listening':
-            return 'listening';
-        case 'transcribing':
-        case 'thinking':
-            return 'thinking';
-        case 'speaking':
-            return 'speaking';
-        case 'paused':
-            return 'idle';
-    }
+    if (state === 'paused') return 'idle';
+    return state === 'transcribing' ? 'thinking' : state;
 }

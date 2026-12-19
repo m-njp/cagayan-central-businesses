@@ -57,7 +57,7 @@ final class PopulationQuery
             years: array_values($known->all()),
             rows: $rows,
             canReview: $user->can('finance-review'),
-            limits: ['valueMax' => (int) config('cagayan.population.value_max'), 'changesMax' => (int) config('cagayan.population.changes_max'),
+            limits: ['changesMax' => (int) config('cagayan.population.changes_max'),
                 'noteMax' => (int) config('cagayan.population.note_max'), 'sourceUrlMax' => (int) config('cagayan.population.source_url_max')],
         );
     }

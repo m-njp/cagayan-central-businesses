@@ -54,9 +54,11 @@ export function FinanceFiguresTable({
     };
     if (!figures.length)
         return (
-            <p className="rounded-sm border bg-card p-4 type-body text-muted-foreground">
-                No figures for this fiscal year.
-            </p>
+            <Surface padded>
+                <p className="type-body text-muted-foreground">
+                    No figures for this fiscal year.
+                </p>
+            </Surface>
         );
     return (
         <div className="flex min-w-0 flex-col gap-2">

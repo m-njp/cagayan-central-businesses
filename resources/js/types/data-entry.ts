@@ -1,7 +1,7 @@
 // Mirrors of app/Data/DataEntry*.php, field for field.
 import type { Pagination } from '@/types/workspace';
 
-export type DataEntryDataset = {
+type DataEntryDataset = {
     id: string;
     label: string;
     shownOn: string[];

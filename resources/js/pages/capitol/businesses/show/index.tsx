@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Achievements } from '@/components/business-badges';
 import { DetailField, DetailGrid } from '@/components/detail-field';
 import { LazyBusinessMap } from '@/components/map/lazy-business-map';
-import { ProfileSection } from '@/components/profile-section';
 import {
     PermitBadge,
     RecordBadge,
@@ -25,6 +24,7 @@ import { edit } from '@/routes/capitol/businesses';
 import { show as document } from '@/routes/capitol/businesses/documents';
 import { store as review } from '@/routes/capitol/businesses/reviews';
 import type { BusinessProfile } from '@/types/workspace';
+import { Surface } from '@/components/ui/surface';
 
 function Facts({ items }: { items: [string, ReactNode][] }) {
     return (
@@ -84,7 +84,7 @@ export default function BusinessShow({
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 <div className="flex min-w-0 flex-col gap-4">
-                    <ProfileSection title="About">
+                    <Surface padded title="About">
                         <p className="type-body">{business.description}</p>
                         <Facts
                             items={[
@@ -104,7 +104,7 @@ export default function BusinessShow({
                                 ],
                             ]}
                         />
-                    </ProfileSection>
+                    </Surface>
 
                     <Achievements
                         milestone={business.milestone}
@@ -115,7 +115,7 @@ export default function BusinessShow({
 
                     <div className="grid gap-4 xl:grid-cols-2">
                         {admin && (
-                            <ProfileSection title="Owner and Registration">
+                            <Surface padded title="Owner and Registration">
                                 <Facts
                                     items={[
                                         ['Owner', admin.ownerName],
@@ -141,9 +141,9 @@ export default function BusinessShow({
                                         ['RDO', admin.rdoCode],
                                     ]}
                                 />
-                            </ProfileSection>
+                            </Surface>
                         )}
-                        <ProfileSection title="Permits">
+                        <Surface padded title="Permits">
                             {business.permits.length === 0 ? (
                                 <p className="type-body text-muted-foreground">
                                     No permit on file.
@@ -171,11 +171,11 @@ export default function BusinessShow({
                                     ))}
                                 </ul>
                             )}
-                        </ProfileSection>
+                        </Surface>
                     </div>
 
                     {admin && (
-                        <ProfileSection title="Documents">
+                        <Surface padded title="Documents">
                             {business.documents.length === 0 ? (
                                 <p className="type-body text-muted-foreground">
                                     No documents uploaded.
@@ -223,10 +223,10 @@ export default function BusinessShow({
                                     ))}
                                 </ul>
                             )}
-                        </ProfileSection>
+                        </Surface>
                     )}
 
-                    <ProfileSection title="Registration History">
+                    <Surface padded title="Registration History">
                         {business.history.length === 0 ? (
                             <p className="type-body text-muted-foreground">
                                 No yearly records yet.
@@ -257,11 +257,11 @@ export default function BusinessShow({
                                 ))}
                             </ol>
                         )}
-                    </ProfileSection>
+                    </Surface>
                 </div>
 
                 <aside className="flex flex-col gap-4">
-                    <ProfileSection title="Location">
+                    <Surface padded title="Location">
                         <div className="h-56">
                             <LazyBusinessMap
                                 townCode={business.townCode}
@@ -276,16 +276,16 @@ export default function BusinessShow({
                         <p className="type-body">
                             {admin?.streetAddress ?? NOT_AVAILABLE}
                         </p>
-                    </ProfileSection>
-                    <ProfileSection title="Business Contact">
+                    </Surface>
+                    <Surface padded title="Business Contact">
                         <Facts
                             items={[
                                 ['Phone', business.businessPhone],
                                 ['Email', business.businessEmail],
                             ]}
                         />
-                    </ProfileSection>
-                    <ProfileSection title="Review">
+                    </Surface>
+                    <Surface padded title="Review">
                         <Facts
                             items={[
                                 [
@@ -348,7 +348,7 @@ export default function BusinessShow({
                                 </Button>
                             </form>
                         )}
-                    </ProfileSection>
+                    </Surface>
                 </aside>
             </div>
         </>

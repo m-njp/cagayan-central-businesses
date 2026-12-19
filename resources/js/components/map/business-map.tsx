@@ -5,7 +5,7 @@ import Map, {
     Source,
 } from 'react-map-gl/maplibre';
 import type { MapLayerMouseEvent, MapRef } from 'react-map-gl/maplibre';
-import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification } from 'maplibre-gl';
 import type { FeatureCollection, Point as GeoPoint } from 'geojson';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppearance } from '@/hooks/use-appearance';
@@ -16,13 +16,12 @@ import { mapColor } from '@/lib/map-color';
 import { collectionBounds } from '@/lib/map-data';
 import type { AreaCollection } from '@/lib/map-data';
 
-import maplibregl from './maplibre';
+import maplibregl, { useBasemap } from './maplibre';
 
-const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
 const PADDING = 32;
 
 export type Point = { lng: number; lat: number };
-export type MapBusiness = { id: string; point: [number, number] | null };
+type MapBusiness = { id: string; point: [number, number] | null };
 
 export type BusinessMapProps = {
     townCode: string;
@@ -53,13 +52,13 @@ export default function BusinessMap({
     const ref = useRef<MapRef>(null);
     const { shape: areas } = useTownShape(townCode || null);
     const { resolvedAppearance } = useAppearance();
+    const { mapStyle, plain, fatal, onError } = useBasemap(
+        mapColor('--muted', resolvedAppearance),
+    );
     const [ready, setReady] = useState(false);
-    const [plain, setPlain] = useState(false);
-    const [fatal, setFatal] = useState(false);
     const PinIcon = pin?.category ? categoryIcon(pin.category) : icons.location;
     const colors = useMemo(
         () => ({
-            background: mapColor('--muted', resolvedAppearance),
             dot: mapColor('--primary', resolvedAppearance),
             selected: mapColor('--highlight', resolvedAppearance),
             ring: mapColor('--background', resolvedAppearance),
@@ -69,20 +68,6 @@ export default function BusinessMap({
             dim: mapColor('--background', resolvedAppearance),
         }),
         [resolvedAppearance],
-    );
-    const fallback = useMemo<StyleSpecification>(
-        () => ({
-            version: 8,
-            sources: {},
-            layers: [
-                {
-                    id: 'background',
-                    type: 'background',
-                    paint: { 'background-color': colors.background },
-                },
-            ],
-        }),
-        [colors],
     );
     const points = useMemo<FeatureCollection<GeoPoint, { id: string }>>(
         () => ({
@@ -172,19 +157,11 @@ export default function BusinessMap({
                           }
                         : { longitude: 121.727, latitude: 17.62, zoom: 12.3 }
                 }
-                mapStyle={plain ? fallback : BASEMAP}
+                mapStyle={mapStyle}
                 interactiveLayerIds={onSelect ? ['business-dots'] : []}
                 onLoad={() => setReady(true)}
                 onClick={click}
-                onError={(event) => {
-                    if (
-                        /webgl|context lost|context creation|gpu|worker failed/i.test(
-                            event.error.message,
-                        )
-                    )
-                        setFatal(true);
-                    else setPlain(true);
-                }}
+                onError={onError}
                 cursor={onPick ? 'crosshair' : onSelect ? 'pointer' : undefined}
                 dragRotate={false}
                 touchPitch={false}

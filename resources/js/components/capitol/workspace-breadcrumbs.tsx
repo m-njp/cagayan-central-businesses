@@ -7,7 +7,7 @@ import { workspaceDestination } from '@/lib/workspace-navigation';
 import { dashboard } from '@/routes/capitol';
 import type { Workspace, WorkspaceMap } from '@/types/workspace';
 
-export type BreadcrumbItem = { label: string; href?: string };
+type BreadcrumbItem = { label: string; href?: string };
 
 export function WorkspaceBreadcrumbs() {
     const { props, url } = usePage();

@@ -28,6 +28,6 @@ Full rules and reasons: `docs/engineering/privacy-rules.md`. Read it before chan
 - **P15** Only approved registry records reach public routes or `stats_` tables (D40).
 - **P16** Ask Kita sends Groq and Upstash only the question, the signed thread's recent turns, public knowledge, verified figures and the Word Cloud's public tallies (Sample Data, "26-12-07"), never a single wish or its reason; a spoken question is sent once and kept nowhere. Only Helpful and Not Helpful votes are stored, with the anonymous browser hash and no address, for Admins (D52).
 
-`auth.user` is the `SessionUser` Data object (name only). Keep it that way.
+No account object is shared with pages. The workspace's `displayName` is the only account field that reaches the browser. Keep it that way.
 
 Before committing, run `/privacy-check` or the `privacy-reviewer` agent.

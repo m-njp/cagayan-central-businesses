@@ -12,6 +12,7 @@ import {
     withCoveredMeasure,
     executiveSummary,
     viewFilters,
+    periodFilters,
 } from '../../resources/js/lib/analytics.ts';
 
 await test('source-only AAPSI and Appendices reports remain workbook downloads', async (t) => {
@@ -66,12 +67,11 @@ const point = (value = '10', overrides = {}) => ({
     ...overrides,
 });
 const history = (rows) => ({
-    metrics: [{ id: 'amount', label: 'Amount', unit: 'php', basis: 'actual' }],
+    metrics: [{ id: 'amount', label: 'Amount', unit: 'php' }],
     rows: rows.map(([year, observation]) => ({
         year,
         observations: { amount: observation },
     })),
-    axisMaximum: '10',
     note: null,
 });
 const series = history([
@@ -514,45 +514,26 @@ await test('chart segments preserve signed amounts without bridging gaps or inco
     );
 });
 
-await test('finance metric and range selections use local history and skip repeated choices', (t) => {
+await test('finance year and range selections use local history and skip repeated choices', (t) => {
     const calls = [];
     t.mock.method(router, 'push', (next) => calls.push(next));
-    const current = {
-        ...filters,
-        presentation: 'trends',
-        metric: null,
-        period: 'all',
-    };
+    const current = { ...filters, presentation: 'trends', period: 'all' };
     const url = (query) => '?' + new URLSearchParams(query);
     const props = (existing, next) => ({ ...existing, filters: next });
-    pushFilters(
-        current,
-        { metric: 'performance.expenses', period: '5y' },
-        url,
-        props,
-    );
+    pushFilters(current, { year: 2024, period: '5y' }, url, props);
     const next = calls[0].props({}).filters;
-    assert.equal(next.metric, 'performance.expenses');
+    assert.equal(next.year, 2024);
     assert.equal(next.period, '5y');
-    assert.equal(
-        new URLSearchParams(calls[0].url).get('metric'),
-        'performance.expenses',
-    );
-    pushFilters(
-        next,
-        { metric: 'performance.expenses', period: '5y' },
-        url,
-        props,
-    );
+    assert.equal(new URLSearchParams(calls[0].url).get('year'), '2024');
+    pushFilters(next, { year: 2024, period: '5y' }, url, props);
     assert.equal(calls.length, 1);
-    pushFilters(next, { measure: 'budget' }, url, props);
-    assert.equal(calls[1].props({}).filters.metric, null);
 });
 
 await test('All is a Charts period, so returning to the table falls back to 5Y', () => {
     assert.deepEqual(viewFilters({ ...filters, period: 'all' }, 'table'), {
         presentation: 'statement',
         period: '5y',
+        year: null,
     });
     assert.equal(
         viewFilters({ ...filters, period: '3y' }, 'table').period,
@@ -561,6 +542,27 @@ await test('All is a Charts period, so returning to the table falls back to 5Y',
     assert.deepEqual(viewFilters({ ...filters, period: 'all' }, 'charts'), {
         presentation: 'trends',
     });
+});
+
+await test('a period chip after one fiscal year returns to the table without that year', (t) => {
+    const pushed = [];
+    t.mock.method(router, 'push', (next) => pushed.push(next));
+    const yearly = { ...filters, presentation: 'summary', year: 2019 };
+    pushFilters(
+        yearly,
+        periodFilters(yearly, '5y'),
+        (query) => '?' + new URLSearchParams(query),
+        (props, next) => ({ ...props, filters: next }),
+    );
+    const params = new URLSearchParams(pushed[0].url);
+    assert.equal(params.get('presentation'), 'statement');
+    assert.equal(params.get('period'), '5y');
+    assert.equal(params.has('year'), false);
+    assert.equal(pushed[0].props({}).filters.year, null);
+    assert.deepEqual(
+        periodFilters({ ...filters, presentation: 'trends', year: 2019 }, '3y'),
+        { period: '3y', presentation: 'trends', year: null },
+    );
 });
 
 await test('the Executive Summary lines up its sections under one year range in COA order', () => {

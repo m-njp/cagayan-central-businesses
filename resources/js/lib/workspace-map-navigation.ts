@@ -32,7 +32,7 @@ export async function navigateDashboard(
                 ...props,
                 map: {
                     ...map,
-                    // Shapes from the boundary file, counts from the database (Data Entry, Phase 4).
+                    // Shapes from the boundary file, counts from the database.
                     barangays:
                         census?.features.map(({ properties: p }) => {
                             const count = map.counts[p.psgc_code];

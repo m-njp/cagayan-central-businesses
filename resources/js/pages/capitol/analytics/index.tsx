@@ -54,7 +54,6 @@ export default function Analytics({
                         idPrefix="analytics"
                         catalog={catalog}
                         filters={filters}
-                        fields={['town', 'business']}
                         onChange={change}
                         compact
                     />
