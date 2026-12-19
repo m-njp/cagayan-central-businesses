@@ -387,7 +387,7 @@ Approved "26-11-13" by the owner, explicitly selecting **2014–2025 workbooks f
 - The [ingestion plan](../plan/archive/26-11-13-workbook-ingestion-all-governments.md) records exact promotion/import counts, duplicate-source choices, immutable-source checks and review access. The [four expense reconciliations](../plan/archive/26-11-13-historical-expense-differences.md) are explanatory evidence, not automatic numeric corrections.
 
 
-D46 clarification, "26-11-13": the owner subsequently required only Tuguegarao's nine extracted fields, not all catalog fields. The 208 newly imported, still-Pending Other Shares from National Taxes observations were removed; final new Pending intake is 2,177 observations. Existing figures, sign-offs and published statistics remain unchanged. Budget and Actual Amounts stays withdrawn, while a Pending/gray status alone does not exclude a supported field. [Current scope, UI evidence and integration limits](coa-workbook-handoff.md).
+D46 clarification, "26-11-13": the owner subsequently required only Tuguegarao's nine extracted fields, not all catalog fields. The 208 newly imported, still-Pending Other Shares from National Taxes observations were removed; final new Pending intake is 2,177 observations. Existing figures, sign-offs and published statistics remain unchanged. Budget and Actual Amounts stays withdrawn, while a Pending/gray status alone does not exclude a supported field. [Cleanup record](../plan/archive/26-11-13-coa-workbook-cleanup-handoff.md).
 
 
 ## D47. Executive Summary Lines for All Governments, N/A and the Finances Guide
@@ -456,3 +456,87 @@ Approved "26-12-03" by the owner. Amends D1 and D15, which ruled out a separate 
 - Errors are always JSON, including 404 and 429 from a browser address bar. Every 404 reads the same, so an answer never reveals that an unapproved record exists, and a business id must be a UUID.
 
 Why: the owner wants registered businesses reachable by other systems. Read-only data that the public pages already show needs no keys; throttling and edge caching protect the server.
+
+## D52. Ask Kita: Public Questions Answered by Groq, Upstash and the Browser
+
+Approved "26-12-06" by the owner. Amends D30's "no third-party runtime service" for this one server-side feature. Plan: `docs/plan/active/26-12-06-ask-kita.md`.
+
+- **Who can ask:** the public, with no login. A per-visitor limit each minute (`cagayan.ask.requests_per_minute`, questions and transcriptions in separate buckets), one daily cap for every Groq call (`daily_cap`), and an off switch (`ASK_ENABLED`).
+- **Knowledge:** JSON in `resources/content/ask/` plus the Government Finances Guide. `ask:index` copies it into Upstash Vector (index `kita-ask`, hosted `openai/text-embedding-3-small` embeddings); Upstash holds a derived copy only, and word matching takes over when it does not answer. Postgres is unchanged.
+- **Figures:** verified `stats_finance_year` rows only, read by `AskFigureIntent` in plain PHP; SQL computes spans and ranks (M26). Every number in an answer must appear in what the model was given, or the plain verified figures replace it. Sources list only the reports behind figures the answer quotes.
+- **Models:** text is Groq `openai/gpt-oss-120b`, one call per question. Speech to text is Groq `whisper-large-v3-turbo` (faster, "26-12-06"); the recording is sent once and stored nowhere. Answers are read aloud in Kita's voice, Groq `canopylabs/orpheus-v1-english` voice `autumn` (`ASK_SPEECH_VOICE`), one request per part of at most 200 characters, each counted in the daily cap and cached with the answer. The browser's `speechSynthesis` reads busy and off replies, answers longer than `speech_parts_max` parts, and every part after one that fails. No speech-to-speech model.
+- **Talk With Kita "26-12-06":** a spoken conversation on its own screen replaces Read Aloud and Voice Mode. A spoken question asks for at most two short sentences (`spoken.txt`), the first audio part is at most 90 characters, every part is fetched at once, and the browser plays Kita at 1.15x (`speech_rate`) because Orpheus has no speed setting. A realtime speech-to-speech model would be faster but is not available on Groq, and it would lose the number check.
+- **Voice amendment "26-12-06":** Orpheus was dropped earlier ("Too many models") and brought back by the owner: the browser voice is "more of a fallback". Orpheus is English only but reads Filipino and Taglish answers too (owner: "Keep Orpheus for all"). It needs the Groq org admin to accept its terms in the console before first use.
+- **Display:** answers are checked whole, then revealed block by block in the browser. No token streaming, because the number check needs the whole answer.
+- **Packages:** none. Laravel `Http`, the browser's MediaRecorder, Web Audio and speech APIs.
+- **"Kita":** the name means income and seen. A bare "Kita" is the app; only Filipino income phrasing ("kita ng", "ang kita", "kinita") reads the Income line.
+
+- **Answers amendment "26-12-06"** (owner, plan amendments in `26-12-06-ask-kita.md`):
+  - **Scope:** government finances (COA lines, changes, comparisons), businesses and using Kita. No place data: no town profiles, barangays, population, poverty, boundaries or income class.
+  - **Knowledge:** `ask:index --fresh` wipes the namespace and sends every entry again. Entries carry a topic and a section prefix; finance lines, the governments Kita covers and Business Categories are generated from the database on each run, and `glossary.json` and `start-business.json` are hand written. Start a business entries are pointers to the official site and stay unindexed until a team member verifies them. `composer db:reset`, `data:towns` and `data:finances` end with `ask:index --optional`.
+  - **Tables:** built from SQL as structured data (`AskTables`, `AskTable`) and drawn with the Economy table's formatters. The model never writes a table and is told only that one is shown. Model text may carry **bold**, "- " bullets and "1. " steps; anything else is stripped. No markdown package.
+  - **Model math:** the model may work out a difference, sum, percent change, share, ratio or average from figures it was given. `AskNumberCheck` accepts a number only when it appears in what was sent or derives from it by those operations at the written precision; years and counts up to 10 are never operands. Otherwise the answer is replaced by a plain line and the SQL table (metrics.md, M26).
+  - **Pesos:** in words ("₱1.33 billion"); "exact", "full amount" or "buo" gives exact amounts; speech says "pesos". A spoken answer with a table says so in one line (rotating since "26-12-07").
+  - **Conversation:** a signed, encrypted thread token (`AskThread`, `Crypt`) carries the last turns' questions, short answer digests and what each asked for. The browser cannot read or change it, and the server stores nothing. It replaces the history the browser used to send, so a forged turn can no longer vouch for a number.
+  - **Business counts:** Active, New and Closed by Business Category or town (M28) from `stats_area_year`, only while simulated records are on, with a server sentence that the counts are simulated for now. Never sales.
+  - **Fixed replies with no model call:** greetings, a year Kita does not publish, a ranking with no line (status `clarify`), not found with the town named, personal details. Format-only follow-ups ("show as a table", "exact amounts") rebuild the table with no model call.
+  - **Talk mid-conversation** (owner, "Yes, use 120b", after the router was removed): a message in a conversation that finds no knowledge, figures or counts (thanks, praise, a correction, how are you, something outside Kita), and a greeting after the first turn, goes to the answer model with the conversation, no knowledge and no figures, and the `talk` shape: one or two sentences in the visitor's language, a next question, no numbers. The thread keeps its figures. A first message like this, a failed call, or a reply with an unsupported number gets the fixed not found reply.
+  - **Length (replaced "26-12-07"):** about 110 words; "explain", "why", "bakit", "ipaliwanag" and similar raise it to about 250 words and 1,200 completion tokens. Spoken answers stay at two sentences.
+  - **Suggestions (replaced by offers "26-12-07"):** up to three follow-up questions per answer, written by the server.
+  - **Cache:** the database store through the `Cache` facade, plain arrays only; Upstash results are cached per normalized search. No Redis, no hybrid search, no semantic cache (owner: "are we overengineering").
+
+- **Answer first, then offer amendment "26-12-07"** (owner: "do you want me to show the entire history? Do you want me to create a table?"; plan Slice 12):
+  - **Scope:** an answer covers only what was asked, at the narrowest scope. A town question with no year reads the latest published year, and a named year reads that year alone (`default_years` 1, `follow_years` 0). About 60 words; "why" and "bakit" no longer raise the length. Rankings and business lists send the model only the first `context_leaders` rows unless the visitor asks for the whole list (`list_words`); the number check still uses every SQL figure.
+  - **Tables, chosen by rule** (owner: "smartly identify when and when not to use table"): a table is built when the visitor asks for one or for the whole list, after a format-only follow-up, when the answer is a grid (at least `table_grid_rows` towns, lines or groups across at least `table_grid_years` years), or when a filtered ranking (deficit, increase) has more towns than the leaders. A single figure, a leader or a one-line trend stays in prose with a Show as a Table offer. The fallback after a failed number check keeps every table.
+  - **Offers:** the server picks at most two next steps (`AskOffers`) from what was answered and what was left out, never one already asked in the conversation, and sends them to the model as OFFERS. The model ends with one short question offering the first. They are drawn under the latest answer and ask on a tap; the starter questions show only before the first question. The thread keeps each turn's offers: "yes" takes the first, "the second one" the second, an offer's own words that offer, and "no" gets a fixed reply with no model call. A yes followed by a new question ("ok, what about Baggao?") is read as the new question.
+  - **Voice continuity:** a spoken answer keeps two sentences and the closing offer question. A spoken answer with a table says so before the question, in one of three rotating lines ("I've put the table in the chat.").
+  - **Trends, not forecasts:** history, trend and heading words (`heading_words`: forecast, outlook, next year) read every year with the `trend` shape: the direction over the span and the best or worst year. A heading question gets the direction in words and never a projected figure.
+  - **Best business to start:** answered from the Word Cloud tallies (Sample Data) and, while simulated records are on, each wished Business Type's active count in the wish town (M17), as signals, never advice. "How do I register a business" keeps the start a business path and its still-gathering reply.
+  - **Cache:** the version key adds a fingerprint of the prompt files, the `cagayan.ask` config, the simulated switch and a code recipe, so any change retires old answers; the knowledge search cache shares it. Only checked answers and format-only replies are cached; a failed number check, a MISSING reply and a not found reply never are. `metrics:refresh` clears answers too.
+
+- **Closing question amendment "26-12-09"** (owner report: Kita said it had only FY2025 for Piat, then showed every year, and a "yes" answered for Tuguegarao; plan Slice 13):
+  - **Offers:** one offer at most, with its closing question written by the server (`AskOffer::$ask`) and appended under the answer; the model writes none and is no longer sent OFFERS. "Yes" takes that offer, so it always does what was asked. Answers with no subject, not found, MISSING and talk replies offer nothing (no more starter questions as offers). The offer stays in the sealed thread and is not sent to the browser, which draws no offer buttons. The closing question is English only (owner choice).
+  - **Years:** when a question loads fewer years than Kita publishes, the context says which years exist (`YEARS:`), and the model writes MISSING only when Kita has no figure of that kind at all.
+  - **Subject:** a turn that answers nothing (not found, MISSING, clarify) keeps the chat's figures in the thread, and a message with no subject of its own that asks to see something (`show_words`) reads them.
+
+Why: the owner wants a question box that answers from Kita's own pages and verified figures, quick and free to run, with voice. Hosted search and models keep the server small; the checks keep every figure traceable to its COA page.
+
+## D53. Upload Admission, Proven Confidence and Remove Upload
+
+Approved "26-12-17" by the owner. Amends the confidence score of "26-11-12" (design.md, "Owner addition"). Plan: `docs/plan/active/26-12-17-coa-parser-handoff.md`.
+
+- **Admission:** an upload that is clearly the wrong file is refused before the parser reads it: not a COA report, another kind of COA document or a full Annual Audit Report (over 35 pages), a password, no text, another government, province or year, or a file already on record elsewhere. It ends as File Not Accepted and never becomes the year's source. A right file the parser cannot read is still accepted. All 348 committed summaries are admitted.
+- **Confidence:** the share of figures proven by digits, totals and year, rounded down; missing core cells count as unproven and a document-wide error gives 0. It replaces 100 less 25 per error and 10 per warning, which scored Gattaran 2024's reversed columns at 100.
+- **Neighbours:** an upload runs the batch checks with the previous and next reports and other municipalities' figures, sent by the job on standard input. Without a neighbour, Income and Expenses that both print a reversed change column hold the report (`year_order_unproven`).
+- **Remove Upload:** Recent Uploads can remove an upload until any of its figures is reviewed. Its document and pending figures go with it; a repository document is never touched.
+- **Packages:** none.
+
+Why: the owner asked for accuracy and a confidence score that means something ("not this random thing that has 100% confidence"), and for a way to replace a wrong file ("there is no remove parsed file in the option at the right").
+
+## D54. Position as a Third Witness, Reviewer Hints and Less Noise
+
+Approved "26-12-18" by the owner (Iteration 2, parser 2.0.0). Plan: `docs/plan/active/26-12-18-coa-parser-v2-accuracy.md`. Architecture: `tools/coa/ARCHITECTURE.md`.
+
+- **Position:** for a row text reading holds (a lone amount, a split row, unreadable year headings), the parser may place the amount under its year by where it is printed. Column edges are learned from the same page, never configured; only amounts already tied to the held row are placed; the second reader must read the same digits inside that cell; the report's arithmetic must raise nothing new. Any failed proof leaves the row held exactly as before. Every placement carries `read_by_position`, which blocks automatic sign-off (D45) but not a reviewer who confirms the amount on the page ("26-12-19"), and a neighbour report that contradicts it withdraws the figure. A digit conflict between the readers is never lifted, because both read the same text layer and it can differ from the print (Rizal 2018).
+- **Red team:** a read-only shadow run over all 348 reports put 4,220 clean figures under their own year by position and none under the other. The opt-in corpus test now learns columns the way the rung does, leaving each row out: 4,931 right, 0 wrong, with each year's count as a floor. `test_faults.py` damages real pages and requires the row to stay held. A second review on "26-12-19" found ten failure paths the corpus never reached (a wrong-government report, swapped headings, a year in a sentence, a printed zero, and others); each is closed with a test seen to fail without its fix.
+- **Position never proves:** a placed figure is unproven and blocks sign-off; headings proven by position score the report 0, as the missing headings did.
+- **Hints:** a held core row gets the amount the report's own arithmetic implies (balance sheet, Net Income, printed change), only when exactly one amount follows, no input is doubted and the row prints the same digits. A hint is never a figure.
+- **Noise:** `province_unconfirmed` is information, not a warning (one assertion in the protected `test_evidence.py` changed with the owner's approval).
+- **Remove Upload:** the check for another upload of the same file is removed; uploads are unique by municipality, year, kind and file, so it only ever left another town's refused upload blocking the document's removal.
+- **Accuracy:** measured only against an answer key people read off the page (`composer data:finances:accuracy`), never against the parser's own output or corroboration.
+- **Deferred to Iteration 3:** one `checkReport` shared by upload and batch (the duplicated check order, recorded as a known risk), the human-review disclaimer and evidence crops.
+- **Packages:** none. pdfplumber word positions and PDFium bounded text were already installed.
+
+Why: the owner asked for accuracy with zero false positives, and asked whether position makes the parser fragile ("one change in format or position blanks everything"). Text reading stays the main path; position only settles what text already holds, so a new layout recovers nothing rather than placing wrongly.
+
+## D55. Every Verified Figure Says How It Was Checked
+
+Approved "26-12-19" by the owner (Iteration 3). Plan: `docs/plan/active/26-12-19-coa-iteration-3-checked-by.md`.
+
+- **Column:** `finance_figures.verification` is `person`, `corroborated` or `automatic` (`App\Enums\FinanceVerification`). A CHECK constraint requires it on a verified figure and forbids it on a pending one. Every sign-off names it; every return to Pending clears it.
+- **Backfill:** `person` only where a reviewer is recorded, `corroborated` only for the two-reports note, everything else `automatic`. No note makes a figure `person`, so the 614 bulk sign-offs of 26-10-28, the 100 newest-year figures and the 82 other batch sign-offs are `automatic`. Result: 1,583 corroborated and 796 automatic, 0 person.
+- **CSV:** `reviews.csv` and `manual-figures.csv` carry the column; the import refuses a verified row without it. The export rewrote both files with only the column added.
+- **Reopen:** corroboration's reopen reads the column instead of matching notes. It returned four Santa Praxedes 2019 figures from the 2020 report to Pending, held by `header_years_repeated`, which note matching had kept published.
+- **The 796 stay published,** labelled as checked automatically, until a person confirms each one (owner, "26-12-19").
+
+Why: the public guide said a team member checks each figure, but 796 published figures had no person check them, and how a figure was checked lived only in free-text notes.

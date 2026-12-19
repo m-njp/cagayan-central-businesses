@@ -4,8 +4,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// D9 and D20. Every Capitol route needs a login and the capitol role.
-
 test('guests get a not found page instead of a redirect to the login', function () {
     $this->get(route('capitol.dashboard'))->assertNotFound();
 });
@@ -35,5 +33,6 @@ test('only the account name reaches the browser', function () {
     $this->actingAs(User::factory()->create(['name' => 'Ana Reyes']))
         ->get(route('capitol.dashboard'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('auth.user', ['name' => 'Ana Reyes']));
+            ->missing('auth')
+            ->where('workspace.displayName', 'Ana Reyes'));
 });

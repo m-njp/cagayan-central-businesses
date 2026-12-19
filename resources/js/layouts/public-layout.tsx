@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AppBottomBar } from '@/components/app-bottom-bar';
+import { AskKitaLauncher } from '@/components/ask-kita/ask-kita-launcher';
 import { AppearanceToggle } from '@/components/appearance-toggle';
 import { KitaLogo } from '@/components/kita-logo';
 import { isCurrentSection } from '@/lib/navigation';
@@ -17,7 +18,6 @@ import { index as businesses } from '@/routes/public/businesses';
 import { index as suggestions } from '@/routes/public/wishes';
 import type { NavItem } from '@/types/ui';
 
-// The start-a-business guide (P4) joins this list when it is built.
 const items: NavItem[] = [
     { title: 'Home', href: home(), icon: House },
     {
@@ -144,6 +144,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                 </div>
             </footer>
             <AppBottomBar items={items} />
+            {props.askKita && <AskKitaLauncher settings={props.askKita} />}
         </div>
     );
 }

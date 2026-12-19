@@ -167,6 +167,7 @@ export function ExecutiveSummary({
                                                 metric={metric}
                                                 alwaysShort={!exactFits}
                                                 withChange
+                                                sources={catalog.sources}
                                             />
                                         </TableCell>
                                     ))}

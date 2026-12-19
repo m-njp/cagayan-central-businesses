@@ -15,7 +15,7 @@ export const MISSING_ENTRY = 'missing';
 
 const STEPS_ENTRY = 'steps';
 
-export function guideAnchor(entry: string): string {
+function guideAnchor(entry: string): string {
     return `guide-${entry.replaceAll('.', '-')}`;
 }
 

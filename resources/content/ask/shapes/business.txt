@@ -1,0 +1,1 @@
+SHAPE: Answer the business question from the counts: the active total, or the fastest-moving Business Category or industry, with one supporting figure (new against closed, or the change over the years). At most three sentences. Counts only; never sales or a single business.

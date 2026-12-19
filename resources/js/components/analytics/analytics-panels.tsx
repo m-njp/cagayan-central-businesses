@@ -84,6 +84,7 @@ function FigureStrip({
                             metric={metric}
                             alwaysShort
                             withChange
+                            sources={catalog.sources}
                         />
                     </dd>
                 </div>

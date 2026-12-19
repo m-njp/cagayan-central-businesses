@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Capitol;
 
+use App\Actions\RemoveFinanceUpload;
 use App\Actions\RetryFinanceUpload;
 use App\Actions\UploadFinanceReport;
 use App\Http\Controllers\Controller;
@@ -38,6 +39,14 @@ final class FinanceUploadController extends Controller
         $retry->handle($request->upload());
         Inertia::flash('financeUpload', $request->upload()->public_id);
         FlashToast::send(['type' => 'success', 'message' => 'Report queued for parsing.']);
+
+        return to_route('capitol.finances.show', ['town' => $request->town()->psgc_code, 'year' => $request->reportYear()]);
+    }
+
+    public function destroy(FinanceUploadTaskRequest $request, Municipality $town, int $year, FinanceUpload $upload, RemoveFinanceUpload $remove): RedirectResponse
+    {
+        $remove->handle($request->upload(), $request->user()->id);
+        FlashToast::send(['type' => 'success', 'message' => 'Upload removed. A new file can be uploaded for this year.']);
 
         return to_route('capitol.finances.show', ['town' => $request->town()->psgc_code, 'year' => $request->reportYear()]);
     }

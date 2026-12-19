@@ -115,6 +115,7 @@ export function ToastStack({ initialPage }: { initialPage: ToastPage }) {
                 <section
                     ref={region}
                     aria-label="Notifications"
+                    data-toast-stack
                     className="pointer-events-none fixed inset-x-gutter bottom-[calc(3.5rem+var(--spacing)*4+env(safe-area-inset-bottom))] z-40 flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-w-0 flex-col items-end lg:right-4 lg:bottom-4 lg:left-auto lg:w-96 lg:max-h-[calc(100dvh-2rem)]"
                     onPointerEnter={(event) => {
                         if (event.pointerType === 'mouse') dispatch({ type: 'pause', reason: 'hover', active: true, now: performance.now() });
@@ -141,7 +142,7 @@ export function ToastStack({ initialPage }: { initialPage: ToastPage }) {
                                 key={layer}
                                 aria-hidden="true"
                                 data-expanded={state.expanded}
-                                className={`toast-stack-layer pointer-events-none absolute bottom-0 rounded-sm border border-muted-foreground/45 ${layer}`}
+                                className={`pointer-events-none absolute bottom-0 rounded-sm border border-muted-foreground/45 data-[expanded=true]:opacity-0 motion-safe:transition-opacity motion-safe:delay-(--duration-quick) motion-safe:duration-(--duration-quick) motion-safe:ease-out motion-safe:data-[expanded=true]:delay-0 ${layer}`}
                             />
                         ))}
                         <Button
@@ -154,10 +155,10 @@ export function ToastStack({ initialPage }: { initialPage: ToastPage }) {
                             data-toast-id={newest.id}
                             onClick={() => dispatch({ type: 'expand', expanded: !state.expanded, now: performance.now() })}
                         >
-                            <span className="toast-preview flex min-w-0 flex-1" data-visible={fullCard} aria-hidden="true">
+                            <span className="flex min-w-0 flex-1 data-[visible=false]:hidden data-[visible=false]:translate-y-1.5 data-[visible=false]:opacity-0 motion-safe:transition-[opacity,translate,display] motion-safe:transition-discrete motion-safe:duration-(--duration-quick) motion-safe:ease-in" data-visible={fullCard} aria-hidden="true">
                                 <ToastMessage item={newest} />
                             </span>
-                            {!fullCard && <Layers aria-hidden="true" className="toast-card text-primary" />}
+                            {!fullCard && <Layers aria-hidden="true" className="text-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-[0.375rem] motion-safe:duration-(--duration-base) motion-safe:ease-out" />}
                             {(!fullCard || count > 1) && (
                                 <span aria-hidden="true" className="ml-auto shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                                     {count}
@@ -169,9 +170,9 @@ export function ToastStack({ initialPage }: { initialPage: ToastPage }) {
                         id={listId}
                         data-expanded={state.expanded && count > 1}
                         inert={!state.expanded}
-                        className="toast-unfold grid min-h-0 w-full overflow-hidden"
+                        className="group/unfold grid min-h-0 w-full grid-rows-[0fr] overflow-hidden data-[expanded=true]:grid-rows-[1fr] motion-safe:transition-[grid-template-rows] motion-safe:duration-(--duration-base) motion-safe:ease-in-out"
                     >
-                        <ul className="toast-unfold-cards pointer-events-auto scrollbar-quiet min-h-0 overflow-y-auto">
+                        <ul className="pointer-events-auto scrollbar-quiet min-h-0 -translate-y-full overflow-y-auto group-data-[expanded=true]/unfold:translate-y-0 motion-safe:transition-[translate] motion-safe:duration-(--duration-base) motion-safe:ease-in-out">
                             {state.items.slice(0, -1).reverse().map((item) => (
                                 <li key={item.id} data-toast-id={item.id} className="pt-2">
                                     <Surface className="px-3 py-2 shadow-sm">

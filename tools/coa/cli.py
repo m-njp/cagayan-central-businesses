@@ -51,7 +51,7 @@ def prepareEnvironment() -> None:
 
 def buildParser() -> argparse.ArgumentParser:
     # Imported here so a fresh checkout can still create the environment that provides these modules' packages.
-    from commands import extract, sample, upload
+    from commands import accuracy, crop, extract, sample, upload
 
     parser = argparse.ArgumentParser(prog="cli.py", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -59,6 +59,7 @@ def buildParser() -> argparse.ArgumentParser:
     extracting = commands.add_parser(
         "extract", help="Read every registered Executive Summary into data/towns/finances/"
     )
+    extract.addArguments(extracting)
     extracting.set_defaults(run=extract.run)
     uploading = commands.add_parser("upload", help="Read one uploaded Executive Summary for the queue job")
     upload.addArguments(uploading)
@@ -66,6 +67,12 @@ def buildParser() -> argparse.ArgumentParser:
     sampling = commands.add_parser("sample", help="Draw an accuracy sample of extracted figures for hand checking")
     sample.addArguments(sampling)
     sampling.set_defaults(run=sample.run)
+    scoring = commands.add_parser("accuracy", help="Score extracted figures against the answer key people read")
+    accuracy.addArguments(scoring)
+    scoring.set_defaults(run=accuracy.run)
+    cropping = commands.add_parser("crop", help="Draw the printed row behind one figure, with its year headings")
+    crop.addArguments(cropping)
+    cropping.set_defaults(run=crop.run)
 
     adding = commands.add_parser(
         "add-workbooks", help="Copy statement workbooks out of downloaded Annual Audit Report ZIPs"

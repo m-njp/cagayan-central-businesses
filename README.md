@@ -1,7 +1,7 @@
 # Cagayan Business
 
 A map of Cagayan's registered businesses, barangay by barangay, for the Provincial Government of Cagayan.
-Capitol staff log in to see business counts, trends, and area sales totals. The public explores the map, gets a start-a-business checklist, and tells the Capitol what businesses their town lacks.
+Capitol staff log in to explore economic figures and browse the business directory. The public explores the map, gets a start-a-business checklist, and tells the Capitol what businesses their town lacks.
 The MVP covers Tuguegarao City's 49 barangays. Built for the PGC Digital Innovation Challenge 2026.
 
 > **Data.** Boundaries, population and COA government finances are real. There are no simulated business records unless `CAGAYAN_SIMULATED` is true for a presentation, and then every screen that shows them says so. The Tuguegarao City wishes on Economy are sample data and are labeled.
@@ -64,6 +64,19 @@ docs/                   Product, engineering, and team documents
 .githooks/              Checks that run on commit and push
 .github/                CI, deploy, and pull request templates
 ```
+
+## Assets
+
+| Asset | Location |
+| :- | :- |
+| Official Kita artwork | [Brand sources](docs/brand/) and [identity sheet](docs/brand/identity.html) |
+| Presentation images | [PNG exports](docs/brand/exports/) |
+| Artwork served by the app | [Public brand files](public/brand/) and [error illustrations](public/brand/errors/) |
+| Browser and device icons | [SVG favicon](public/favicon.svg), [ICO favicon](public/favicon.ico), and [Apple touch icon](public/apple-touch-icon.png) |
+| Geist and Geist Mono | [Font files](resources/fonts/) and [font license](resources/fonts/OFL.txt) |
+| Documentation screenshots | [Screenshots](docs/screenshots/) with the October 23, 2026 Wishes handoff in [light](docs/screenshots/wishes-light.png) and [dark](docs/screenshots/wishes-dark.png) |
+
+Editable source and renders are kept locally in `storage/app/kita-promo/` and `storage/app/kita-pitch/`. Git ignores these folders. See the [promo production plan](docs/plan/active/26-11-05-kita-promo-production.md) and [pitch walkthrough plan](docs/plan/active/26-11-15-kita-pitch-walkthrough.md) for the handoff notes.
 
 ## Looking at the database
 

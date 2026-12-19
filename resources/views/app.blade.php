@@ -4,29 +4,21 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        {{-- Inline script to detect system dark mode preference and apply it immediately --}}
+        {{-- Before any CSS loads, so a system dark preference never flashes the light page. --}}
         <script>
-            (function() {
-                const appearance = '{{ $appearance ?? "system" }}';
-
-                if (appearance === 'system') {
-                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-                    if (prefersDark) {
-                        document.documentElement.classList.add('dark');
-                    }
-                }
-            })();
+            if ('{{ $appearance ?? "system" }}' === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
         </script>
 
         {{-- Same values as --background in app.css, so the page never flashes another color before the CSS loads --}}
         <style>
             html {
-                background-color: oklch(0.985 0.003 90);
+                background-color: oklch(0.955 0.002 95);
             }
 
             html.dark {
-                background-color: oklch(0.17 0.015 250);
+                background-color: oklch(0.23 0.022 245);
             }
         </style>
 

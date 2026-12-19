@@ -58,7 +58,7 @@ final class RecordParsedFigures
             } elseif (! is_numeric($stored) || bccomp($stored, $value, 2) !== 0 || $figure->definition_variant !== $variant) {
                 $figure->update($details + [
                     'value' => $value, 'definition_variant' => $variant, 'status' => FinanceFigureStatus::Pending,
-                    'entered_by' => $uploaderId, 'reviewed_by' => null, 'reviewed_on' => null,
+                    'verification' => null, 'entered_by' => $uploaderId, 'reviewed_by' => null, 'reviewed_on' => null,
                 ]);
                 $waiting++;
             } elseif ($figure->status === FinanceFigureStatus::Pending) {

@@ -173,13 +173,13 @@ class DoctorCommand extends Command
             );
         }
 
-        $ps = Process::path(base_path())->timeout(20)->run(['docker', 'compose', 'ps', '--all', '--format', 'json', 'db']);
-        $line = trim(strtok($ps->output(), "\n") ?: '');
+        $compose = Process::path(base_path())->timeout(20)->run(['docker', 'compose', 'ps', '--all', '--format', 'json', 'db']);
+        $line = trim(strtok($compose->output(), "\n") ?: '');
 
         /** @var array{State?: string, Health?: string}|null $service */
         $service = $line === '' ? null : json_decode($line, true);
 
-        if (! $ps->successful() || $service === null || ($service['State'] ?? '') !== 'running') {
+        if (! $compose->successful() || $service === null || ($service['State'] ?? '') !== 'running') {
             throw new DoctorFailure(
                 'The db service is not running.',
                 'Run `composer db:up`.',

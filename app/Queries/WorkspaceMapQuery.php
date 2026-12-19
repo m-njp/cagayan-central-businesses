@@ -18,16 +18,16 @@ final class WorkspaceMapQuery
         $counts = $this->populations->counts();
         // The map file names the barangays and draws them; the published database count wins over the file's census
         // value, so a verified count shows without a rebuild (D43).
-        $barangays = array_map(function (array $f) use ($census, $counts) {
-            $count = $counts[$f['properties']['psgc_code']] ?? null;
+        $barangays = array_map(function (array $feature) use ($census, $counts) {
+            $count = $counts[$feature['properties']['psgc_code']] ?? null;
 
             return new BarangayProfile(
-                $f['properties']['psgc_code'],
-                $f['properties']['name'],
+                $feature['properties']['psgc_code'],
+                $feature['properties']['name'],
                 $count === null
-                    ? TownFigure::fromNullable($f['properties']['population'], $census['year'], $census['source'])
+                    ? TownFigure::fromNullable($feature['properties']['population'], $census['year'], $census['source'])
                     : TownFigure::fromNullable($count['value'], $count['year'], $count['source']),
-                $count['shade'] ?? $f['properties']['shade'],
+                $count['shade'] ?? $feature['properties']['shade'],
             );
         }, $census['features'] ?? []);
 

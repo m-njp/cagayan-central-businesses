@@ -13,5 +13,6 @@ final readonly class FinanceUploadTask
         public ?string $message,
         public array $progress,
         public int $pollMs,
+        public bool $notAccepted,
     ) {}
 }

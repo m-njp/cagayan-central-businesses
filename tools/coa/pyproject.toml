@@ -4,7 +4,11 @@
 pythonpath = ["."]
 testpaths = ["tests"]
 # Tests run on every core (pytest-xdist, D49); add `-n 0` to debug one process.
-addopts = "-n auto"
+# The corpus parity run uploads all 348 reports; opt in with `-m corpus`.
+addopts = "-n auto -m 'not corpus'"
+markers = [
+    "corpus: uploads every committed report and compares it with batch extraction",
+]
 
 [tool.ruff]
 line-length = 120

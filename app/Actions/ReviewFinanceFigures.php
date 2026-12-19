@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\ActivityLog;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
@@ -51,7 +52,9 @@ final class ReviewFinanceFigures
         $figures = FinanceFigure::query()
             ->where('municipality_id', $town->id)
             ->whereIn('public_id', $ids)
-            ->where('status', FinanceFigureStatus::Pending)
+            // A figure published on the automatic checks alone waits for a person as a Pending one does (D55).
+            ->where(fn (Builder $query) => $query->where('status', FinanceFigureStatus::Pending)
+                ->orWhere(fn (Builder $automatic) => $automatic->where('status', FinanceFigureStatus::Verified)->where('verification', FinanceVerification::Automatic)))
             ->where(fn (Builder $query) => $query->whereHas('document', fn (Builder $document) => $document->where('fiscal_year', $year))
                 ->orWhere(fn (Builder $manual) => $manual->whereNull('finance_document_id')->where('fiscal_year', $year)))
             ->with('document')
@@ -66,7 +69,7 @@ final class ReviewFinanceFigures
                     continue;
                 }
                 foreach ($issues[$figure->finance_document_id] ?? [] as $issue) {
-                    if ($this->issues->blocksVerification($issue, $figure->line_code, $figure->fiscal_year)) {
+                    if ($this->issues->blocksPersonSignOff($issue, $figure->line_code, $figure->fiscal_year)) {
                         throw ValidationException::withMessages(['figures' => 'Some selected parsed figures have unresolved source evidence. Resolve the parser checks or return and enter a sourced correction before verification.']);
                     }
                 }
@@ -78,7 +81,7 @@ final class ReviewFinanceFigures
         foreach ($figures as $figure) {
             try {
                 $decision === 'verified'
-                    ? $this->signOff->verify($figure, $reviewer, $today, $note)
+                    ? $this->signOff->verify($figure, $reviewer, $today, FinanceVerification::Person, $note)
                     : $this->signOff->reject($figure, $reviewer, $today, $note);
                 $done++;
             } catch (DomainException) {

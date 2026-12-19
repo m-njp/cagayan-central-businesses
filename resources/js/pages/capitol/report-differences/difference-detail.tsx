@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { SourceLink } from '@/components/source-link';
 import { DialogTitle } from '@/components/ui/dialog';
 import { FocusDialog } from '@/components/ui/focus-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,26 +12,14 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { formatCount } from '@/lib/format';
+import { formatCount, NOT_AVAILABLE } from '@/lib/format';
 import { formatExactPesos } from '@/lib/performance-format';
 import type {
     ReportDifferenceDetail,
     ReportDifferenceFamily,
 } from '@/types/finance';
-import { FAMILY_LABELS, findingEntry, kindLabel } from './finding-guide';
-
-function ReportLink({ href, label }: { href: string; label: string }) {
-    return (
-        <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="underline underline-offset-4"
-        >
-            {label}
-        </a>
-    );
-}
+import { FindingName } from '@/components/capitol/source-checks';
+import { FAMILY_LABELS } from '@/lib/finding-guide';
 
 export function DifferenceDetail({
     open,
@@ -42,7 +31,7 @@ export function DifferenceDetail({
     onExplain,
 }: {
     open: boolean;
-    selection: { town: string; year: number } | null;
+    selection: { year: number } | null;
     detail: ReportDifferenceDetail | null | undefined;
     failed: boolean;
     onClose: () => void;
@@ -83,7 +72,7 @@ export function DifferenceDetail({
                         <Skeleton className="h-40 w-full" />
                     </div>
                 ) : detail === null ? (
-                    <p className="text-muted-foreground">Not available</p>
+                    <p className="text-muted-foreground">{NOT_AVAILABLE}</p>
                 ) : (
                     <>
                         <Surface>
@@ -123,19 +112,18 @@ export function DifferenceDetail({
                                                                     source.label
                                                                 }
                                                             >
-                                                                <ReportLink
+                                                                <SourceLink
                                                                     href={
                                                                         source.url
                                                                     }
-                                                                    label={`${source.label} ${detail.year}`}
-                                                                />
+                                                                >{`${source.label} ${detail.year}`}</SourceLink>
                                                             </li>
                                                         ),
                                                     )}
                                                 </ul>
                                             ) : (
                                                 <span className="text-muted-foreground">
-                                                    Not available
+                                                    {NOT_AVAILABLE}
                                                 </span>
                                             )}
                                         </TableCell>
@@ -187,28 +175,14 @@ export function DifferenceDetail({
                                                             key={`${item.kind}${position}`}
                                                         >
                                                             <TableCell className="whitespace-normal">
-                                                                {findingEntry(
-                                                                    item.kind,
-                                                                ) ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            onExplain(
-                                                                                item.kind,
-                                                                            )
-                                                                        }
-                                                                        aria-label={`${kindLabel(item.kind)}, open its explanation in the guide`}
-                                                                        className="cursor-pointer text-left underline underline-offset-4"
-                                                                    >
-                                                                        {kindLabel(
-                                                                            item.kind,
-                                                                        )}
-                                                                    </button>
-                                                                ) : (
-                                                                    kindLabel(
-                                                                        item.kind,
-                                                                    )
-                                                                )}
+                                                                <FindingName
+                                                                    kind={
+                                                                        item.kind
+                                                                    }
+                                                                    onExplain={
+                                                                        onExplain
+                                                                    }
+                                                                />
                                                             </TableCell>
                                                             <TableCell className="whitespace-normal">
                                                                 {item.line ?? (

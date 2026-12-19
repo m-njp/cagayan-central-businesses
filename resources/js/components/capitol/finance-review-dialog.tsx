@@ -58,6 +58,8 @@ export function FinanceReviewDialog({
                     <DialogDescription>
                         {ids.length} selected for {report.town.label}, fiscal
                         year {fiscalYear}.
+                        {!reject &&
+                            ' The parser only checks figures automatically, so confirm each one against its printed row before verifying.'}
                     </DialogDescription>
                 </DialogHeader>
                 <form

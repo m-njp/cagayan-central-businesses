@@ -14,7 +14,7 @@ use stdClass;
 
 /**
  * M28 active, new and closed business counts for the connected town by industry or Business Category, summed from
- * stats_area_year in SQL. No sales figure is sent: declared sales were removed from Business Trends (26-10-29).
+ * stats_area_year in SQL. Counts only, no sales.
  */
 final class BusinessTrendsQuery
 {
@@ -52,7 +52,7 @@ final class BusinessTrendsQuery
             $datasets[$key] = $this->withGaps($this->counts($series), $years);
         }
 
-        return new BusinessTrends($town->psgc_code, $town->name, ['industry' => $industries, 'category' => $categories], $datasets);
+        return new BusinessTrends($town->psgc_code, ['industry' => $industries, 'category' => $categories], $datasets);
     }
 
     /** @return Collection<int, stdClass> */
@@ -105,9 +105,8 @@ final class BusinessTrendsQuery
         }, array_combine(array_keys(self::COUNTS), array_keys(self::COUNTS)))])->all());
 
         return new FinancialHistory(
-            metrics: array_map(fn (string $id, string $label) => new EconomicMetric($id, $label, 'count', 'Registered businesses only'), array_keys(self::COUNTS), self::COUNTS),
+            metrics: array_map(fn (string $id, string $label) => new EconomicMetric($id, $label, 'count'), array_keys(self::COUNTS), self::COUNTS),
             rows: $rows,
-            axisMaximum: (string) $series->max('active'),
             note: 'Registered businesses only',
         );
     }
@@ -125,7 +124,6 @@ final class BusinessTrendsQuery
         return new FinancialHistory(
             metrics: $history->metrics,
             rows: array_map(fn (int $year) => $byYear[$year] ?? ['year' => $year, 'observations' => $missing], $years),
-            axisMaximum: $history->axisMaximum,
             note: $history->note,
         );
     }

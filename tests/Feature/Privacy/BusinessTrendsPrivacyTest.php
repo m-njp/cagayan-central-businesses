@@ -11,20 +11,17 @@ use App\Models\Municipality;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// A distinctive declared sales value that must never reach any response (P1, P7).
 const SALES_SENTINEL = '7654321.98';
 
 beforeEach(function () {
     config(['cagayan.simulated' => true]);
     $town = Municipality::factory()->create(['psgc_code' => '0201529000', 'name' => 'Tuguegarao City']);
     $barangay = Barangay::factory()->for($town)->create();
-    // Categories cross industries (D39): each type here sits in its own category.
     $retail = BusinessType::factory()->for(BusinessCategory::factory()->create(['code' => 'retail', 'name' => 'Retail']), 'category')->create(['psic_section' => 'G', 'psic_section_name' => 'Wholesale and retail trade']);
     $farm = BusinessType::factory()->for(BusinessCategory::factory()->create(['code' => 'agriculture', 'name' => 'Agriculture']), 'category')->create(['psic_section' => 'A', 'psic_section_name' => 'Agriculture, forestry and fishing']);
     $salon = BusinessType::factory()->for(BusinessCategory::factory()->create(['code' => 'services', 'name' => 'Services']), 'category')->create(['psic_section' => 'S', 'psic_section_name' => 'Other service activities']);
 
     $min = config('cagayan.privacy.small_group_min');
-    // Retail: enough businesses, so its total is shown. Services: shown on its own but smaller. Farms: one below the threshold.
     foreach (range(1, $min + 1) as $index) {
         $business = Business::factory()->inBarangay($barangay)->ofType($retail)->create();
         BusinessYear::factory()->for($business)->status(BusinessStatus::Renewed, 2024)->sales($index === 1 ? SALES_SENTINEL : '5000000.00')->create();
@@ -61,7 +58,6 @@ it('keeps community wishes out of the Capitol analytics response', function () {
 });
 
 it('shows a year with no records as not available, never zero and never bridged', function () {
-    // Retail trades in 2023 and 2025 but not 2024; the beforeEach groups supply 2024 for the town.
     $retail = BusinessType::query()->where('psic_section', 'G')->sole();
     BusinessYear::query()->whereIn('business_id', Business::query()->where('business_type_id', $retail->id)->select('id'))->delete();
     Business::query()->where('business_type_id', $retail->id)->each(function (Business $business) {

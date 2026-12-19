@@ -6,10 +6,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-/**
- * Runs before `composer dev`. Several chats each starting their own dev server left three servers fighting over
- * port 8000 and a stale public/hot pointing at a dead Vite, so every page went blank (26-10-29).
- */
+/** Runs before `composer dev`: refuses a second dev server on the port and clears a stale Vite hot file. */
 #[Signature('dev:guard {--port=8000 : The port php artisan serve uses}')]
 #[Description('Refuse to start a second dev server, and clear a stale Vite hot file')]
 class DevGuardCommand extends Command

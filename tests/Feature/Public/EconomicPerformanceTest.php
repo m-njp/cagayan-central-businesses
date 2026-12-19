@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
@@ -38,7 +39,7 @@ test('the public catalog lists every town with the sum of reporting towns first'
         ->where('performance.filters.measure', 'totals')
         ->where('performance.wishes.0201529000.townName', 'Tuguegarao City')
         ->where('performance.wishes.0201529000.source', 'Sample Data')
-        ->has('performance.wishes.0201529000.items', 21));
+        ->has('performance.wishes.0201529000.items', 32));
 });
 
 test('only signed-off figures reach the public series, with exact cents', function () {
@@ -65,7 +66,6 @@ test('verified years before the configured first year extend the catalog and the
     FinanceFigure::factory()->for($town)->line('performance.revenue', 2012, '11111111.11')->create();
     $this->artisan('metrics:refresh')->assertSuccessful();
 
-    // The Pending 2012 figure is not published, so the earliest year is the verified 2014.
     $this->get(route('public.economic-performance', ['town' => '0201501000', 'year' => 2014]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -135,12 +135,12 @@ test('a figure that replaced a different earlier one says which report restated 
 test('selections survive a direct link and retired filters are ignored', function () {
     Municipality::factory()->create(['psgc_code' => '0201529000']);
 
-    $this->get(route('public.economic-performance', ['period' => 'recent', 'measure' => 'budget', 'dimension' => 'category', 'financeView' => 'table', 'kind' => 'specific', 'wishView' => 'bars']))
+    $this->get(route('public.economic-performance', ['period' => 'recent', 'measure' => 'budget', 'dimension' => 'category', 'financeView' => 'table', 'kind' => 'specific', 'wishView' => 'bars', 'metric' => 'performance.revenue']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('performance.filters', [
                 'town' => '0201529000', 'period' => 'recent', 'measure' => 'budget',
                 'dimension' => 'category', 'group' => null,
-                'presentation' => 'statement', 'year' => null, 'metric' => null,
+                'presentation' => 'statement', 'year' => null,
             ]));
 });
 
@@ -150,9 +150,9 @@ test('wishes receive curated aggregates and no raw submissions', function () {
 
     $this->get(route('public.economic-performance'))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('performance.wishes.0201529000.items', 21)
-            ->where('performance.wishes.0201529000.items.0', ['id' => 'types:pharmacy', 'label' => 'Pharmacy', 'count' => 18])
-            ->where('performance.wishes.0201529000.items.6', ['id' => 'specific:mercury-drug', 'label' => 'Mercury Drug', 'count' => 8])
+            ->has('performance.wishes.0201529000.items', 32)
+            ->where('performance.wishes.0201529000.items.0', ['id' => 'types:pharmacy', 'label' => 'Pharmacy', 'count' => 94])
+            ->where('performance.wishes.0201529000.items.3', ['id' => 'specific:mercury-drug', 'label' => 'Mercury Drug', 'count' => 58])
             ->missing('performance.wishes.0201529000.reason'))
         ->assertDontSee('PRIVATE COMPANY SENTINEL')->assertDontSee('PRIVATE REASON SENTINEL');
 });
@@ -167,7 +167,6 @@ test('invalid filters fail validation before producing a catalog', function (arr
     'unknown measure' => [['measure' => 'assets'], 'measure'],
     'unknown dimension' => [['dimension' => 'barangay'], 'dimension'],
     'malformed group' => [['group' => 'industry:<b>'], 'group'],
-    'malformed metric' => [['metric' => '<b>revenue</b>'], 'metric'],
     'array input' => [['town' => ['0201529000']], 'town'],
 ]);
 
@@ -220,25 +219,29 @@ test('large combined wish lists retain every complete label', function () {
         ->where('performance.wishes.0201529000.items.119.count', 1));
 });
 
-test('the Executive Summary over the maximum period is the default and focused metrics survive validated public and Capitol links', function () {
+test('the Executive Summary over five years is the default, All is a Charts period only, and selections survive validated public and Capitol links', function () {
     Municipality::factory()->create(['psgc_code' => '0201529000']);
     $this->get(route('public.economic-performance'))->assertInertia(fn (Assert $page) => $page
         ->where('performance.filters.presentation', 'statement')
-        ->where('performance.filters.period', 'all')
-        ->where('performance.filters.metric', null)
+        ->where('performance.filters.period', '5y')
+        ->missing('performance.filters.metric')
         ->where('performance.filters.year', null)
         ->where('performance.catalog.guide.topics.0.title', 'Financial Condition')
         ->where('performance.catalog.guide.topics', fn ($topics) => collect($topics)->pluck('title')->doesntContain('Revenue Sources'))
         ->where('performance.catalog.guide.topics.3.title', 'Business Activity Over Time'));
-    $query = ['presentation' => 'trends', 'period' => '2y', 'year' => 2024, 'metric' => 'performance.expenses'];
+    $query = ['presentation' => 'trends', 'period' => '2y', 'year' => 2024];
     $this->get(route('public.economic-performance', $query))->assertInertia(fn (Assert $page) => $page
         ->where('performance.filters.presentation', 'trends')->where('performance.filters.period', '2y')
-        ->where('performance.filters.year', 2024)->where('performance.filters.metric', 'performance.expenses'));
+        ->where('performance.filters.year', 2024)->missing('performance.filters.metric'));
     $this->actingAs(User::factory()->create())->get(route('capitol.analytics', $query))
         ->assertInertia(fn (Assert $page) => $page->where('filters.presentation', 'trends')
-            ->where('filters.period', '2y')->where('filters.year', 2024)->where('filters.metric', 'performance.expenses'));
+            ->where('filters.period', '2y')->where('filters.year', 2024));
     $this->get(route('capitol.analytics'))->assertInertia(fn (Assert $page) => $page
-        ->where('filters.presentation', 'statement')->where('filters.period', 'all'));
+        ->where('filters.presentation', 'statement')->where('filters.period', '5y'));
+    $this->get(route('capitol.analytics', ['period' => 'all']))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.presentation', 'statement')->where('filters.period', '5y'));
+    $this->get(route('public.economic-performance', ['presentation' => 'trends', 'period' => 'all']))
+        ->assertInertia(fn (Assert $page) => $page->where('performance.filters.period', 'all'));
     $this->get(route('public.economic-performance', ['presentation' => 'summary', 'year' => 2024]))
         ->assertInertia(fn (Assert $page) => $page->where('performance.filters.presentation', 'summary')
             ->where('performance.filters.year', 2024));
@@ -250,6 +253,7 @@ test('public sources trace signed-off and derived figures without exposing pendi
     $report = FinanceDocument::factory()->for($town)->create(['fiscal_year' => 2025, 'file' => $file, 'source_url' => 'https://www.coa.gov.ph/tuguegarao-2025.pdf']);
     $revenue = FinanceFigure::factory()->verified()->for($town)->line('performance.revenue', 2024, '500.25')->create([
         'finance_document_id' => $report->id, 'location' => 'page 2', 'source_label' => 'Total Revenue', 'note' => 'PRIVATE REVIEW NOTE',
+        'reviewed_by' => User::factory()->create(['name' => 'Private Reviewer Name'])->id,
     ]);
     $expenses = FinanceFigure::factory()->verified()->for($town)->line('performance.expenses', 2024, '200.10')->create();
     $anotherTown = Municipality::factory()->create(['psgc_code' => '0201501000']);
@@ -263,24 +267,42 @@ test('public sources trace signed-off and derived figures without exposing pendi
         ->where('performance.catalog.finances.0201529000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['sourceRefs'] === [$revenue->public_id]
             && $points['performance.surplus']['value'] === '300.15'
             && $points['performance.surplus']['sourceRefs'] === [$revenue->public_id, $expenses->public_id])
-        // One evidence entry per figure; the link is our stored copy of the report, never COA's address.
         ->where('performance.catalog.sources.'.$revenue->public_id, [
             'documentKey' => hash('sha256', $file),
             'kind' => 'executive_summary', 'label' => 'Executive Summary', 'town' => 'Tuguegarao City',
-            'fiscalYear' => 2024, 'reportYear' => 2025, 'page' => 2, 'location' => 'page 2', 'inputs' => [],
+            'fiscalYear' => 2024, 'reportYear' => 2025, 'page' => 2, 'location' => 'page 2',
             'url' => route('public.finance-sources.show', $revenue->public_id, absolute: false),
+            'verification' => 'person',
         ])
-        // The Sum of Reporting Towns cites COA Annual Audit Reports as a whole, so the first page carries only the
-        // selected town's evidence; another town's arrives with that town.
         ->where('performance.catalog.finances.0201500000.totals.rows.5.observations', fn ($points) => $points['performance.surplus']['sourceRefs'] === [])
         ->missing('performance.catalog.sources.'.$anotherRevenue->public_id))
-        ->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE')->assertDontSee('PENDING REVIEW NOTE')
+        ->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE')->assertDontSee('PENDING REVIEW NOTE')->assertDontSee('Private Reviewer Name')
         ->assertDontSee('coa.gov.ph/tuguegarao-2025.pdf');
 
     $another = $this->getJson(route('public.economic-performance.town', '0201501000'))->assertOk();
     expect($another->json('sources'))->toHaveKeys([$anotherRevenue->public_id, $anotherExpenses->public_id])
         ->and($another->json('sources'))->not->toHaveKey($revenue->public_id);
     $another->assertDontSee('987654321.12')->assertDontSee('PRIVATE REVIEW NOTE');
+});
+
+test('the Sum of Reporting Towns says when an amount it adds was checked automatically', function () {
+    $tuguegarao = Municipality::factory()->create(['psgc_code' => '0201529000']);
+    $abulug = Municipality::factory()->create(['psgc_code' => '0201501000']);
+    FinanceFigure::factory()->verified()->for($tuguegarao)->line('performance.revenue', 2024, '100.00')->create();
+    FinanceFigure::factory()->verified(FinanceVerification::Automatic)->for($abulug)->line('performance.revenue', 2024, '50.00')->create();
+    FinanceFigure::factory()->verified(FinanceVerification::Corroborated)->for($tuguegarao)->line('performance.expenses', 2024, '40.00')->create();
+    FinanceFigure::factory()->verified()->for($abulug)->line('performance.expenses', 2024, '20.00')->create();
+    FinanceFigure::factory()->verified(FinanceVerification::Automatic)->for($abulug)->line('performance.expenses', 2023, '30.00')->create();
+    FinanceLine::factory()->create(['code' => 'performance.surplus', 'group' => 'totals', 'source' => 'derived']);
+    $this->artisan('metrics:refresh')->assertSuccessful();
+
+    $this->get(route('public.economic-performance'))->assertInertia(fn (Assert $page) => $page
+        ->where('performance.catalog.finances.0201500000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['includesAutomatic'] === true
+            && $points['performance.expenses']['includesAutomatic'] === false
+            && $points['performance.surplus']['includesAutomatic'] === true)
+        ->where('performance.catalog.finances.0201500000.totals.rows.4.observations', fn ($points) => $points['performance.expenses']['includesAutomatic'] === true
+            && $points['performance.surplus']['state'] === 'unavailable')
+        ->where('performance.catalog.finances.0201529000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['includesAutomatic'] === false));
 });
 
 test('the first page carries the Sum of Reporting Towns and the selected town only, and other towns load on demand', function () {
@@ -297,18 +319,15 @@ test('the first page carries the Sum of Reporting Towns and the selected town on
 
     $this->getJson(route('public.economic-performance.town', '0201501000'))->assertOk()
         ->assertJsonPath('finances.0201501000.totals.rows.5.observations', fn ($points) => $points['performance.revenue']['value'] === '50.00');
-    // A town without signed-off figures is not available, never a fetched empty dataset that reads as zero.
     $this->getJson(route('public.economic-performance.town', '0201502000'))->assertOk()->assertExactJson(['finances' => [], 'sources' => []]);
     $this->getJson(route('public.economic-performance.town', '0209999000'))->assertNotFound();
 });
 
-test('a figure lists its contributing inputs and the retired measures are not offered', function () {
+test('the retired measures are not offered', function () {
     $town = Municipality::factory()->create(['psgc_code' => '0201529000']);
-    $inputs = [['location' => 'page 2', 'value' => '60.00'], ['location' => 'page 3', 'value' => '40.00']];
-    $actual = FinanceFigure::factory()->verified()->for($town)->line('performance.revenue', 2024, '100.00')->create(['inputs' => $inputs]);
+    FinanceFigure::factory()->verified()->for($town)->line('performance.revenue', 2024, '100.00')->create();
     $this->artisan('metrics:refresh')->assertSuccessful();
     $this->get(route('public.economic-performance'))->assertInertia(fn (Assert $page) => $page
-        ->where("performance.catalog.sources.{$actual->public_id}.inputs", $inputs)
         ->missing('performance.catalog.finances.0201529000.per_capita')
         ->missing('performance.catalog.finances.0201529000.development_share'));
 });

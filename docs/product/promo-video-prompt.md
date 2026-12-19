@@ -1,6 +1,6 @@
 # Kita Promo Video Master Prompt
 
-Written 26-11-05 for the final presentation and online promotion of Kita (Cagayan Business), the PGC Digital Innovation Challenge entry. Paste everything below the line into the video agent or hand it to the editor. Fill the three placeholders in section 15 first.
+Production brief from 26-11-05 for the PGC Digital Innovation Challenge. The feature inventory below describes the app at the time of the brief. See the [Kita Promo Production plan](../plan/active/26-11-05-kita-promo-production.md) for the cuts and verification, and the [engineering guides](../../README.md#documents) for current app behavior.
 
 ---
 
@@ -52,7 +52,7 @@ Source of truth: `docs/engineering/design.md` and `resources/css/app.css`. Conve
 - Brass (`--highlight`, oklch 0.7 0.12 78) is the single accent: one chosen place, one focus, one number per frame. Never more than one brass element competing at a time.
 - Value ramp for anything that means "more": `--map-1` to `--map-5`, one hue, light to deep. Sea dots use `--water`. No value uses `--map-none`.
 - Paper and card neutrals: stone background (`--background` oklch 0.955), white cards. Dark scenes use the muted blue slate (`--background` oklch 0.23 0.022 245, `--card` oklch 0.3).
-- Amber (`--simulated`) and red Sample Data only where those labels are required.
+- The red Simulated data and Sample Data labels only where they are required.
 - Type: Geist for every word, Geist Mono for numbers, labels, years, codes and sources. Files are in `resources/fonts/`. Numbers always tabular. Labels uppercase tracked mono, small.
 - Shape: nearly square. 2px corners on every card, button and window. Hairline borders separate things. Full circles only for dots, avatars and round icon buttons.
 - No gradients anywhere, in the film or its graphics. Depth comes from flat layers, hairlines, scale and motion, not glows or blends.

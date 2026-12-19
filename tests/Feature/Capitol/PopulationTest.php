@@ -32,7 +32,6 @@ function staffIn(Municipality $town): User
     return $user;
 }
 
-/** One census save; the base is the count the grid showed. */
 function censusSave(string $place, string $value, ?string $base, array $shared = []): array
 {
     return ['submission' => (string) Str::uuid(), 'source_url' => PSA_SOURCE, ...$shared,
@@ -115,7 +114,6 @@ it('publishes a verified count into the map tables, never by the person who ente
     expect($proposal->fresh()->status)->toBe(FinanceFigureStatus::Verified)
         ->and($this->barangay->fresh()->population)->toBe(5100)
         ->and(app(WorkspaceMapQuery::class)->get(null, false)->counts['0201529001']['value'])->toBe(5100)
-        // The dashboard draws the barangay from the map file but shows the database count.
         ->and(collect(app(WorkspaceMapQuery::class)->get('0201529000', true)->barangays)->firstWhere('code', '0201529001')?->population?->value)->toBe('5100');
 });
 
@@ -162,7 +160,6 @@ it('keeps a pending count off Home and the Dashboard until it is verified', func
     $admin = User::factory()->create();
     $dashboard = route('capitol.dashboard', ['town' => '0201529000', 'level' => 'barangays']);
 
-    // While 5123 waits for review, both pages still show the published 5000.
     $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
         ->where('overview.barangays.0.population.value', '5000'));
     $this->actingAs($admin)->get($dashboard)->assertInertia(fn (Assert $page) => $page

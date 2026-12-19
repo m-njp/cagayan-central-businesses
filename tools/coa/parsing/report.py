@@ -17,16 +17,20 @@ from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
-from parsing import reader
-from parsing.models import Finding, ParseResult, Progress, TableRow, emit, family, finding
-from parsing.reader import formatPeso, joinSplitDigits, lineAmounts, parseAmount
-from parsing.settings import LABEL_LINES
+from parsing import geometry, reader
+from parsing.checks import checkReportArithmetic
+from parsing.models import Figure, Finding, ParseResult, Progress, TableRow, Word, emit, family, finding
+from parsing.reader import TOKEN, formatPeso, joinSplitDigits, lineAmounts, parseAmount
+from parsing.settings import LABEL_LINES, MAX_SUMMARY_PAGES
 from parsing.table import (
     CORE,
+    HEADER_YEARS,
+    START,
     Alias,
     CatalogLine,
     defaultCatalog,
     heldBack,
+    lineLabel,
     matchLabel,
     matchWrappedLabel,
     readHighlights,
@@ -182,6 +186,119 @@ def _checkProvince(
     return []
 
 
+# Wording only an audit document carries. 17 real summaries print it on pages 4 to 7 only, so every page is searched.
+COA_MARKER = re.compile(
+    r"commission on audit|annual audit report|independent auditor|audit opinion|auditor.s report"
+    r"|significant audit observations|status of implementation of prior year",
+    re.I,
+)
+EXECUTIVE_SUMMARY = re.compile(r"executive\s+summary", re.I)
+YEAR_ENDED = re.compile(r"\byear\s+ended\s+(?:december\s+31,?\s*)?(20\d\d)\b", re.I)
+# pdfplumber reads this many opening pages to confirm an identity or year refusal.
+CONFIRM_PAGES = 5
+
+
+def admitUpload(
+    path: Path, reportYear: int, expectedTown: str | None = None, expectedProvince: str | None = None
+) -> Finding | None:
+    """Whether an uploaded file is the expected COA Executive Summary, decided before the parser reads it.
+
+    Only a clear wrong file is refused: another kind of document, another government or year, a password, or no
+    text. A right file the parser then cannot read stays the year's source. Identity and year refusals need the two
+    readers to agree."""
+    try:
+        totalPages = reader.inspectPageCount(path)
+    except reader.EncryptedPdfError:
+        return finding(
+            "encrypted_pdf", "This PDF needs a password to open. Upload the file as published by COA.", page=1
+        )
+    if totalPages > MAX_SUMMARY_PAGES:
+        return documentKindFinding([], totalPages)
+    pages = reader.readPages(path, reader.ENGINES[1])
+    if refusal := documentKindFinding(pages, totalPages):
+        return refusal
+    if documentFinding(pages, reportYear, expectedTown, expectedProvince) is None:
+        return None
+    return documentFinding(
+        reader.readFirstPages(path, min(CONFIRM_PAGES, totalPages)), reportYear, expectedTown, expectedProvince
+    )
+
+
+def documentKindFinding(pages: list[tuple[int, str]], totalPages: int) -> Finding | None:
+    """A file that is not an Executive Summary at all: too long, without text, or not from COA."""
+    if totalPages > MAX_SUMMARY_PAGES:
+        return finding(
+            "wrong_document_kind",
+            f"This PDF has {totalPages} pages, which suggests a full Annual Audit Report. Upload the Executive Summary "
+            "PDF only.",
+        )
+    if not any(text.strip() for _, text in pages):
+        return finding(
+            "no_text_layer",
+            "This PDF has no readable text and appears to be a scanned copy. Upload the PDF as published by COA.",
+            page=1,
+        )
+    if not any(COA_MARKER.search(text) for _, text in pages):
+        return finding(
+            "not_coa_report",
+            "This file is not a COA Executive Summary. Upload the Executive Summary PDF published by the Commission on "
+            "Audit.",
+            page=1,
+        )
+    if not any(EXECUTIVE_SUMMARY.search(text) for number, text in pages if number <= 3):
+        return finding(
+            "wrong_document_kind",
+            "This is a COA document but not an Executive Summary. Upload the Executive Summary PDF only.",
+            page=1,
+        )
+    return None
+
+
+def documentFinding(
+    pages: list[tuple[int, str]], reportYear: int, expectedTown: str | None, expectedProvince: str | None
+) -> Finding | None:
+    """An Executive Summary for another government or another year."""
+    identity = next(
+        (item for item in checkIdentity(pages, expectedTown, expectedProvince) if item.severity == "error"), None
+    )
+    if identity and identity.kind == "municipality_mismatch":
+        return finding(
+            "municipality_mismatch",
+            f"This report names another local government, not {expectedTown}. Upload the Executive Summary for "
+            f"{expectedTown}.",
+            page=identity.page,
+        )
+    if identity and identity.kind == "province_mismatch":
+        return finding(
+            "province_mismatch",
+            f"This report names a province other than {expectedProvince}. Upload the Executive Summary for "
+            f"{expectedTown}, {expectedProvince}.",
+            page=identity.page,
+        )
+    if (printed := printedReportYear(pages)) and printed != reportYear:
+        return finding(
+            "document_year_mismatch",
+            f"This is the {printed} Executive Summary, not the {reportYear} report. Upload the report for {reportYear}.",
+            page=1,
+        )
+    return None
+
+
+def printedReportYear(pages: list[tuple[int, str]]) -> int | None:
+    """The year a report covers, only when its highlights heading names it twice: the column header's first year and
+    the "year ended" statement. One reading alone can be a stale heading (header_years_stale)."""
+    lines = reader.textLines(pages)
+    start = next((index for index, (_, line) in enumerate(lines) if START.search(line)), None)
+    if start is None:
+        return None
+    region = lines[start + 1 : start + 40]
+    stated = YEAR_ENDED.search(" ".join(line for _, line in region[:12]))
+    header = next((found for _, line in region if (found := HEADER_YEARS.search(line))), None)
+    if stated is None or header is None or int(header[1]) != int(stated[1]):
+        return None
+    return int(stated[1])
+
+
 # Where the label ends on a printed row: the first digit, currency mark or opening parenthesis.
 LABEL_END = re.compile(r"[0-9₱$€£(]|P=?\s*[(−-]?[0-9]")
 
@@ -322,7 +439,8 @@ class PageCache:
     def __init__(self, path: Path, progress: Progress) -> None:
         self.path = path
         self.progress = progress
-        self.read: dict[str, list[tuple[int, str]] | Exception] = {}
+        self.read: dict[str, list[tuple[int, str]] | list[Word] | Exception] = {}
+        self.boxes: dict[tuple[int, Word], str | Exception] = {}
 
     def raw(self, engine: str) -> list[tuple[int, str]]:
         if engine not in self.read:
@@ -336,6 +454,32 @@ class PageCache:
             except Exception as error:
                 self.read[engine] = error
         cached = self.read[engine]
+        if isinstance(cached, Exception):
+            raise cached
+        return cached
+
+    def words(self, page: int) -> list[Word]:
+        """pdfplumber's words on one page, read once; a failure is remembered and raised again."""
+        key = f"words {page}"
+        if key not in self.read:
+            try:
+                self.read[key] = reader.readWords(self.path, page)
+            except Exception as error:
+                self.read[key] = error
+        cached = self.read[key]
+        if isinstance(cached, Exception):
+            raise cached
+        return cached
+
+    def boxText(self, page: int, word: Word) -> str:
+        """What pdfium reads inside one word's box, read once; a failure is remembered and raised again."""
+        key = (page, word)
+        if key not in self.boxes:
+            try:
+                self.boxes[key] = reader.readBoxText(self.path, page, word)
+            except Exception as error:
+                self.boxes[key] = error
+        cached = self.boxes[key]
         if isinstance(cached, Exception):
             raise cached
         return cached
@@ -379,7 +523,8 @@ def readExecutiveSummary(
     # A printing error in the report (Alcala 2018 "101,724,726,81") is not a reading failure; another engine cannot fix it.
     if not missingCore(primary, reportYear) and not readingErrors(primary):
         emit(progress, "stage", stage="checking", message="Confirming digits with the second PDF reader.")
-        return confirmDigits(primary, path, second, pages.joined, reportYear, catalog, aliases)
+        confirmed = confirmDigits(primary, path, second, pages.joined, reportYear, catalog, aliases)
+        return readByPosition(confirmed, pages, first, reportYear, catalog, aliases)
 
     log.warning(
         "%s: %s missed %s, retrying with %s",
@@ -397,7 +542,8 @@ def readExecutiveSummary(
         return primary
     if readingQuality(fallback, reportYear) >= readingQuality(primary, reportYear):
         log.warning("%s: %s found no more core lines; keeping the %s reading", path.name, second, first)
-        return confirmDigits(primary, path, second, pages.joined, reportYear, catalog, aliases)
+        confirmed = confirmDigits(primary, path, second, pages.joined, reportYear, catalog, aliases)
+        return readByPosition(confirmed, pages, first, reportYear, catalog, aliases)
     log.warning("%s: read with the fallback engine %s", path.name, second)
     fallback.findings += [item for item in primary.findings if item.kind == "engine_failed"]
     fallback.findings.append(
@@ -407,7 +553,8 @@ def readExecutiveSummary(
             "second reader and confirmed against the first.",
         )
     )
-    return confirmDigits(fallback, path, first, pages.joined, reportYear, catalog, aliases)
+    confirmed = confirmDigits(fallback, path, first, pages.joined, reportYear, catalog, aliases)
+    return readByPosition(confirmed, pages, second, reportYear, catalog, aliases)
 
 
 def _readWith(
@@ -451,6 +598,230 @@ def _readWith(
         result.figures = []
     result.rows = [replace(row, engine=engine) for row in result.rows]
     return result
+
+
+# The held findings where the printed position can settle a row.
+POSITION_KINDS = ("blank_cell", "incomplete_row", "header_years_missing")
+
+
+def readByPosition(
+    result: ParseResult,
+    pages: PageCache,
+    engine: str,
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> ParseResult:
+    """The last rung: where an amount is printed settles a row the text readers hold. It runs only for a lone amount
+    beside a blank cell, a row split across lines and column headings printed on separate lines. A held amount is
+    placed only with three proofs: it sits plainly under one column learned from the page's own clean rows, the second
+    reader reads the same digits in that box, and the report's arithmetic gains no new finding. Whatever fails a proof
+    stays exactly as the text readers left it. A reader disagreement over digits is never settled here: both readers
+    read the same text layer, which can differ from the print (Rizal 2018). A report held as a whole (another
+    government, no table, years that disagree) gets nothing back here: only missing headings are a document-wide
+    finding position may settle."""
+    if any(
+        item.severity == "error" and not item.lineCode and item.kind != "header_years_missing"
+        for item in result.findings
+    ):
+        return result
+    targets = [item for item in result.findings if item.kind in POSITION_KINDS and item.page is not None]
+    for item in targets:
+        try:
+            words = pages.words(item.page)
+            if item.kind == "header_years_missing":
+                _proveHeadingYears(result, item, words, pages, engine, reportYear, catalog, aliases)
+            else:
+                _placeHeldRow(result, item, words, pages, engine, reportYear, catalog, aliases)
+        except Exception:
+            # A stand-in or unreadable file proves nothing; the row stays held.
+            log.debug("%s: position could not be read on page %s", pages.path.name, item.page, exc_info=True)
+    return result
+
+
+def _pageColumns(
+    result: ParseResult,
+    words: list[Word],
+    page: int,
+    engine: str,
+    printedYears: list[int] | None,
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> tuple[geometry.Columns, set[Word], tuple[int, int]] | None:
+    """The columns learned from the reader's clean rows on the page under the same headings as the held row. A row
+    held as split carries no heading of its own, so it takes the page's only one; two headings on the page prove
+    nothing."""
+    pageRows = [row for row in result.rows if row.engine == engine and row.status == "candidate" and row.page == page]
+    if printedYears is None:
+        headings = {tuple(row.printedYears) if row.printedYears else None for row in pageRows}
+        if len(headings) != 1:
+            return None
+        printedYears = list(next(iter(headings)) or []) or None
+    years = tuple(printedYears) if printedYears else (reportYear, reportYear - 1)
+    # Only the report's own two years: a stale or mismatched heading is for the neighbour checks to prove.
+    if set(years) != {reportYear, reportYear - 1}:
+        return None
+    rows = [row for row in pageRows if row.printedYears == printedYears]
+    learned = geometry.learnColumns(words, rows, years, catalog, aliases)
+    return (*learned, years) if learned else None
+
+
+def _readsAt(pages: PageCache, page: int, word: Word, value: Decimal) -> bool:
+    """The second reader prints exactly this one amount inside the word's box."""
+    tokens = TOKEN.findall(pages.boxText(page, word))
+    try:
+        return len(tokens) == 1 and parseAmount(tokens[0]) == value
+    except ValueError:
+        return False
+
+
+def _arithmeticHolds(result: ParseResult, added: list[Figure], changes: dict[str, Decimal], reportYear: int) -> bool:
+    """Adding the figures raises no arithmetic finding the report did not already have."""
+
+    def keys(figures: list[Figure], printed: dict[str, Decimal]) -> set[tuple[str, str, int | None]]:
+        return {
+            (item.kind, item.lineCode, item.fiscalYear) for item in checkReportArithmetic(figures, printed, reportYear)
+        }
+
+    before = keys(result.figures, result.printedChanges)
+    return keys(result.figures + added, {**result.printedChanges, **changes}) <= before
+
+
+def _placeHeldRow(
+    result: ParseResult,
+    item: Finding,
+    words: list[Word],
+    pages: PageCache,
+    engine: str,
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> None:
+    held = [
+        row
+        for row in result.rows
+        if row.engine == engine and row.status == "withheld" and row.lineCode == item.lineCode and row.page == item.page
+    ]
+    if len(held) != 1:
+        return
+    row = held[0]
+    learned = _pageColumns(result, words, row.page, engine, row.printedYears, reportYear, catalog, aliases)
+    if learned is None:
+        return
+    columns, used, years = learned
+    present = {(figure.lineCode, figure.fiscalYear) for figure in result.figures}
+    if item.kind == "blank_cell":
+        cell = geometry.placeLoneAmount(words, row, columns, catalog, aliases)
+        if (
+            cell is None
+            or (row.lineCode, cell.column) in present
+            or not _readsAt(pages, row.page, cell.word, cell.value)
+        ):
+            return
+        match = matchLabel(row.label, catalog, aliases)
+        figure = Figure(row.lineCode, cell.column, cell.value, match.variant if match else None, row.label, row.page)
+        if not _arithmeticHolds(result, [figure], {}, reportYear):
+            return
+        blankYear = next(year for year in years if year != cell.column)
+        result.figures.append(figure)
+        result.findings = [other for other in result.findings if other is not item]
+        result.findings += [
+            finding(
+                "read_by_position",
+                f"{lineLabel(row.lineCode)}: the row prints one amount, {formatPeso(cell.value)}, and leaves the other "
+                f"year's cell blank. On page {row.page} the amount is printed under the {cell.column} column, where the "
+                f"{cell.column} amounts of the other rows end, and the second PDF reader reads the same amount there, so "
+                f"it was assigned to {cell.column}. Confirm it on the page.",
+                lineCode=row.lineCode,
+                page=row.page,
+                fiscalYear=cell.column,
+                printed=cell.value,
+            ),
+            finding(
+                "value_not_reported",
+                f"{lineLabel(row.lineCode)} for {blankYear} is printed blank. It is recorded as not reported, not as zero.",
+                lineCode=row.lineCode,
+                page=row.page,
+                fiscalYear=blankYear,
+            ),
+        ]
+        return
+    rebuilt = geometry.rebuildRow(words, row, columns, used, catalog, aliases)
+    if rebuilt is None or rebuilt.change is None:
+        return
+    code = rebuilt.match.lineCode
+    value = {cell.column: cell.value for cell in rebuilt.cells}
+    # Current less prior, whichever order the columns print in.
+    if value[reportYear] - value[reportYear - 1] != rebuilt.change.value:
+        return
+    if any((code, year) in present for year in value):
+        return
+    if not all(_readsAt(pages, row.page, cell.word, cell.value) for cell in [*rebuilt.cells, rebuilt.change]):
+        return
+    figures = [
+        Figure(code, cell.column, cell.value, rebuilt.match.variant, rebuilt.match.label, row.page)
+        for cell in rebuilt.cells
+    ]
+    if not _arithmeticHolds(result, figures, {code: rebuilt.change.value}, reportYear):
+        return
+    result.figures += figures
+    result.printedChanges[code] = rebuilt.change.value
+    result.findings = [
+        other
+        for other in result.findings
+        if other is not item and not (other.kind == "line_not_found" and other.lineCode == code)
+    ]
+    amounts = " and ".join(f"{formatPeso(value[year])} under {year}" for year in years)
+    result.findings += [
+        finding(
+            "read_by_position",
+            f"{lineLabel(code)}: the PDF text splits this row across lines. On page {row.page} its label and amounts "
+            f"were put back together from where they are printed, {amounts}, and its Increase (Decrease) of "
+            f"{formatPeso(rebuilt.change.value)} equals the difference. The second PDF reader reads the same amounts "
+            "there. Confirm them on the page.",
+            lineCode=code,
+            page=row.page,
+            fiscalYear=figure.fiscalYear,
+            printed=figure.value,
+        )
+        for figure in figures
+    ]
+
+
+def _proveHeadingYears(
+    result: ParseResult,
+    item: Finding,
+    words: list[Word],
+    pages: PageCache,
+    engine: str,
+    reportYear: int,
+    catalog: dict[str, CatalogLine],
+    aliases: list[Alias],
+) -> None:
+    learned = _pageColumns(result, words, item.page, engine, None, reportYear, catalog, aliases)
+    if learned is None:
+        return
+    columns, used, years = learned
+    headings = geometry.headingYears(words, columns, min(word.top for word in used))
+    if headings is None:
+        return
+    for year, word in headings.items():
+        if pages.boxText(item.page, word).strip() != str(year):
+            return
+    result.findings = [
+        finding(
+            "read_by_position",
+            f"The column year headings are printed on separate lines, so they could not be read as one heading. On page "
+            f"{item.page}, {years[0]} is printed above the first amount column and {years[1]} above the second, and the "
+            "second PDF reader reads the same years there, so the columns were assigned those years. Confirm the column "
+            "order on the page.",
+            page=item.page,
+        )
+        if other is item
+        else other
+        for other in result.findings
+    ]
 
 
 def missingCore(result: ParseResult, reportYear: int | None = None) -> list[str]:

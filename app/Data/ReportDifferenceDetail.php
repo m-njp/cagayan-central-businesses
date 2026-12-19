@@ -12,7 +12,6 @@ final readonly class ReportDifferenceDetail
         public string $townCode,
         public string $town,
         public int $year,
-        public ?string $sourceUrl,
         public array $sources,
         public int $pending,
         public int $verified,

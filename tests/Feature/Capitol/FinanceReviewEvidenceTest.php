@@ -33,13 +33,11 @@ afterEach(function () {
     }
 });
 
-/** @return array<string, mixed> */
 function sourceEvidenceIssue(string $kind, string $line = '', string $severity = 'error'): array
 {
     return ['severity' => $severity, 'code' => $kind, 'line' => $line, 'message' => 'Inspect the source evidence.', 'location' => 'page 1'];
 }
 
-/** @param list<array<string, mixed>> $issues */
 function sourceEvidenceUpload(FinanceDocument $document, array $issues, int $minutesAgo = 0): FinanceUpload
 {
     return FinanceUpload::factory()->create([
@@ -49,7 +47,6 @@ function sourceEvidenceUpload(FinanceDocument $document, array $issues, int $min
     ]);
 }
 
-/** @param list<array<string, string>> $issues */
 function registeredSourceEvidence(array $issues): void
 {
     $root = test()->evidenceRoot;
@@ -119,8 +116,31 @@ it('blocks document-wide and unknown hard evidence findings', function (string $
     'wrong document year' => ['header_year_mismatch', 'error'],
     'unconfirmed second reader' => ['digits_unconfirmed', 'warning'],
     'assumed header year' => ['header_years_missing', 'warning'],
+    'column years not confirmed' => ['year_order_unproven', 'error'],
+    'other province' => ['province_mismatch', 'error'],
     'future hard error' => ['new_integrity_failure', 'error'],
 ]);
+
+it('lets a person confirm a figure placed by its position on the page', function (string $line) {
+    sourceEvidenceUpload($this->document, [sourceEvidenceIssue('read_by_position', $line, 'warning')]);
+
+    $this->actingAs($this->admin)->post($this->reviewUrl, ['decision' => 'verified', 'figures' => [$this->figure->public_id]])
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    expect($this->figure->fresh()->status)->toBe(FinanceFigureStatus::Verified)
+        ->and($this->figure->fresh()->reviewed_by)->toBe($this->admin->id);
+})->with(['the row' => 'performance.revenue', 'the column headings' => '']);
+
+it('gives each source check its line and year so the table can flag that figure', function () {
+    sourceEvidenceUpload($this->document, [sourceEvidenceIssue('change_mismatch', 'performance.revenue', 'warning') + ['fiscal_year' => 2025],
+        sourceEvidenceIssue('province_unconfirmed', '', 'warning')]);
+
+    $this->actingAs($this->admin)->get(route('capitol.finances.show', ['town' => $this->town->psgc_code, 'year' => 2025]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('report.figures.0.line', 'performance.revenue')
+            ->where('report.issues.0.line', 'performance.revenue')->where('report.issues.0.fiscalYear', 2025)
+            ->where('report.issues.1.line', '')->where('report.issues.1.fiscalYear', null));
+});
 
 it('leaves source arithmetic findings visible and permits the existing no-note human sign-off', function (string $kind) {
     sourceEvidenceUpload($this->document, [sourceEvidenceIssue($kind)]);
@@ -189,7 +209,6 @@ it('fails closed when registered source diagnostics are missing or malformed', f
     $contents = File::get($path);
     $header = substr($contents, 0, strpos($contents, "\n") + 1);
     if ($problem === 'not a file') {
-        // Windows can keep a deleted file pending while another process holds it open.
         File::move($path, $this->evidenceRoot.'/previous-issues.csv');
         File::ensureDirectoryExists($path);
     } else {

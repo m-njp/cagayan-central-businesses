@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { ProfileSection } from '@/components/profile-section';
 import {
     Tooltip,
     TooltipContent,
@@ -8,6 +7,7 @@ import {
 import { formatDate } from '@/lib/format';
 import { icons } from '@/lib/icons';
 import { cn } from '@/lib/utils';
+import { Surface } from '@/components/ui/surface';
 
 function Mark({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -24,15 +24,12 @@ function Mark({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // Directory row marks, named in a tooltip and for screen readers.
-export function BirMark({ className }: { className?: string }) {
+export function BirMark() {
     const Bir = icons.birRegistered;
 
     return (
         <Mark label="BIR registered">
-            <Bir
-                className={cn('size-4 text-primary', className)}
-                aria-hidden="true"
-            />
+            <Bir className="size-4 text-primary" aria-hidden="true" />
         </Mark>
     );
 }
@@ -146,7 +143,7 @@ export function Achievements({
     if (earned.length === 0) return null;
 
     return (
-        <ProfileSection title="Achievements">
+        <Surface padded title="Achievements">
             <ul className="flex flex-wrap gap-x-4 gap-y-3">
                 {earned.map((item) => (
                     <li
@@ -163,6 +160,6 @@ export function Achievements({
                     </li>
                 ))}
             </ul>
-        </ProfileSection>
+        </Surface>
     );
 }

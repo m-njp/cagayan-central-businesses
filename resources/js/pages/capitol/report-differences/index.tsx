@@ -25,7 +25,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { formatCount } from '@/lib/format';
+import { formatCount, NOT_AVAILABLE } from '@/lib/format';
 import { icons } from '@/lib/icons';
 import { index } from '@/routes/capitol/report-differences';
 import type {
@@ -34,9 +34,9 @@ import type {
     ReportDifferences,
 } from '@/types/finance';
 import { DifferenceDetail } from './difference-detail';
-import { FAMILY_LABELS } from './finding-guide';
+import { FAMILY_LABELS } from '@/lib/finding-guide';
 import { PrintDialog } from './print-dialog';
-import { ReportDifferencesGuide } from './report-differences-guide';
+import { ReportDifferencesGuide } from '@/components/capitol/report-differences-guide';
 
 type Selection = { town: string; year: number } | null;
 
@@ -199,7 +199,7 @@ export default function ReportDifferencesPage({
                                                         colSpan={6}
                                                         className="text-muted-foreground"
                                                     >
-                                                        Not available
+                                                        {NOT_AVAILABLE}
                                                     </TableCell>
                                                 </TableRow>
                                             );

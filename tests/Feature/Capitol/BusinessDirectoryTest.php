@@ -12,7 +12,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// Admin-class values that must never reach the directory (P8).
 const OWNER_SENTINEL = 'Sentinel Owner Zed';
 const CONTACT_SENTINEL = '09998887777';
 const DIRECTORY_SALES = '8765432.10';
@@ -80,18 +79,19 @@ it('filters by category, type, industry, status and name', function () {
         ->and($names(['category' => 'tourism', 'status' => 'closed']))->toBe([]);
 });
 
-it('sorts by type and year established and pages 25 at a time', function () {
+it('sorts by type and year established and pages by the configured size', function () {
+    config(['cagayan.registry.directory_page_size' => 10]);
     directoryBusiness('B One', $this->hotel, attributes: ['year_established' => 2001]);
     directoryBusiness('A Two', $this->boarding, attributes: ['year_established' => 2010]);
-    foreach (range(1, 25) as $number) {
+    foreach (range(1, 10) as $number) {
         directoryBusiness("Filler {$number}", $this->hotel, attributes: ['year_established' => 1990]);
     }
     $admin = User::factory()->create();
 
     $this->actingAs($admin)->get(route('capitol.businesses.index', ['sort' => 'established', 'dir' => 'desc']))
         ->assertInertia(fn (Assert $page) => $page->where('directory.rows.0.name', 'A Two')
-            ->where('directory.pagination.total', 27)->where('directory.pagination.lastPage', 2)
-            ->has('directory.rows', 25));
+            ->where('directory.pagination.total', 12)->where('directory.pagination.lastPage', 2)
+            ->has('directory.rows', 10));
     $this->actingAs($admin)->get(route('capitol.businesses.index', ['sort' => 'type', 'page' => 2]))
         ->assertInertia(fn (Assert $page) => $page->has('directory.rows', 2)->where('directory.pagination.page', 2));
 });
@@ -128,7 +128,7 @@ it('opens a review tab with the records waiting in it', function () {
 
     $this->actingAs(User::factory()->create())->get(route('capitol.businesses.index', ['record' => 'submitted']))
         ->assertInertia(fn (Assert $page) => $page->has('directory.rows', 1)->where('directory.rows.0.name', 'Waiting Inn')
-            ->where('directory.rows.0.recordStatus', 'submitted')->where('directory.rows.0.permitStatus', 'none')
+            ->where('directory.rows.0.permitStatus', 'none')
             ->where('directory.recordCounts.submitted', 1));
 });
 

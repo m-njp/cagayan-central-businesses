@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import PerformanceVisual from '@/components/charts/performance-visual';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { periodFilters } from '@/lib/analytics';
 import type {
     AnalyticsFilters,
     FinancialHistory,
@@ -20,7 +21,7 @@ const VARIANTS: Record<string, FinanceChartVariant> = {
     budget: 'bars',
 };
 
-/** 3Y, 5Y and All in the report header; the years themselves show only in column headings and axes. */
+/** All is a Charts period only: every year as table columns is too wide. */
 export function PeriodToggle({
     filters,
     onChange,
@@ -38,13 +39,12 @@ export function PeriodToggle({
             aria-label="Period"
             onValueChange={(period) => {
                 if (period)
-                    onChange({
-                        period: period as AnalyticsFilters['period'],
-                        presentation:
-                            filters.presentation === 'summary'
-                                ? 'statement'
-                                : filters.presentation,
-                    });
+                    onChange(
+                        periodFilters(
+                            filters,
+                            period as AnalyticsFilters['period'],
+                        ),
+                    );
             }}
         >
             {filters.period === '2y' && (
@@ -63,9 +63,11 @@ export function PeriodToggle({
             <ToggleGroupItem value="5y" className={item}>
                 5Y
             </ToggleGroupItem>
-            <ToggleGroupItem value="all" className={item}>
-                All
-            </ToggleGroupItem>
+            {filters.presentation === 'trends' && (
+                <ToggleGroupItem value="all" className={item}>
+                    All
+                </ToggleGroupItem>
+            )}
         </ToggleGroup>
     );
 }

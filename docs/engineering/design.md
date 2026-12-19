@@ -67,7 +67,9 @@ Owner corrections, "26-11-08", after two rejected versions of the finance upload
 - Geist Mono throughout. One status line, a thin scan bar and a fixed seven-line log: time (24-hour Philippine), source location, line label, exact amount, then an icon. The newest line spins; finished lines draw an animated check.
 - Print what happened in plain words and figures, not raw event text. Show no all-caps headings, hint text, "Discovered Figures" counts, badges, results tables or expandable history.
 - Prefer deleting code to adding it. Server events carry facts; the browser formats them.
-- Owner addition, "26-11-12": completed parsing shows one compact Automated Confidence percentage and a cross-check sentence below 100. At 100, state that source verification is still required. Use the Python check score, never task completion as confidence; older unscored uploads omit it. No extra panel or approval note.
+- Owner addition, "26-11-12": completed parsing shows one compact Automated Confidence percentage and a cross-check sentence below 100. At 100, state that source verification is still required. Use the Python check score, never task completion as confidence; older unscored uploads omit it. No extra panel or approval note. Since "26-12-17" (D53) the score is the share of figures proven by digits, totals and year (`tools/coa/README.md`, "Automated Confidence").
+- Owner addition, "26-12-17": Source Checks on a finance report are flags, not a collapsed list. A check that names a line in the table is a warning icon beside that figure (red when it holds sign-off); tap or hover shows the finding name, its plain sentence and the parser's exact wording. Only checks about the whole report, or a line the table does not show such as Net Income, stay above the table in an open Source Checks surface, one line each with the exact wording behind its help icon. Checks follow the selected fiscal year (`components/capitol/source-checks.tsx`).
+- Owner addition, "26-12-17" (D53): a wrong file ends as File Not Accepted, with the reason as its message and Upload Another File in place of Retry Parsing. Recent Uploads shows Not Accepted, and each upload that no review has touched has a Remove icon button that opens a Remove Upload confirmation.
 
 ### Guides
 
@@ -79,7 +81,7 @@ In the Report Differences Guide the three categories are tabs, each with its mea
 
 Use `components/ui/focus-dialog.tsx` for parsing progress, the report ZIP, the Home map and the Data Entry guide. Parsing and ZIP preparation also share `TaskProgress`.
 
-- Keep the page visible under a Gaussian blur: 45% background tint and 8 px in light mode, 75% and 16 px in dark mode. Fade in slowly and out quickly; skip motion when reduced motion is enabled. Center the bare content without a card, border or shadow. Give each dialog a title, which may be visually hidden.
+- Keep the page visible under a Gaussian blur: 70% background tint and 12 px in light mode, 85% and 24 px in dark mode ("26-12-06", owner: the overlay was "a bit too transparent"). Fade in slowly and out quickly; skip motion when reduced motion is enabled. Center the bare content without a card, border or shadow. Give each dialog a title, which may be visually hidden.
 - The Home view opens from the expand icon in the map controls. Its comparison grid pairs the map with the area's figures above, and the finance trend with the latest three fiscal years below. Keep the chart and table bare. Use the theme foreground for chart axes, the legend and source labels. The fullscreen table uses transparent rows and monochrome values and arrows. The Home hero keeps the compact snapshot beside the map.
 - With a municipality chosen, the map shows that municipality alone, drawn from its barangay file with its barangay boundaries and names on hover, and no figure per barangay (one shade, the municipality's). With none chosen it shows the province. It uses the same URL selection and cached data as the hero, so opening it requests nothing new, and it has no second style or year control.
 - Preserve the hero ink treatment within the Home map.
@@ -185,9 +187,11 @@ Inside a section: `gap-3` for a row of controls, `gap-4` for cards in a group, `
 | `--duration-quick` (150ms) | `duration-(--duration-quick)` | Hover color |
 | `--duration-base` (250ms) | `duration-(--duration-base)` | Dim, lift, fade |
 | `--duration-slow` (600ms) | `duration-(--duration-slow)` | Entrances |
-| `animate-rise`, `animate-fade`, `animate-nudge`, `reveal` | | Entrance, map fade, the scroll cue, sections rising into view |
+| `animate-rise`, `animate-fade`, `reveal` | | Entrance, map fade, sections rising into view |
 
 Everything that moves sits behind `motion-safe:` or `motion-reduce:transition-none`.
+
+**Springs (Ask Kita only, "26-12-06").** Ask Kita's launcher and messages move on a damped spring (`lib/spring.ts`, `hooks/use-spring.ts`, no package): `pop` overshoots about 6% and settles under 450 ms, `settle` never overshoots and is used for exits. A new target keeps the current speed, so an interrupted open or close never jumps. Reduced motion jumps straight to the end. Everywhere else keeps the no-bounce rule.
 
 ### Halftone
 
@@ -196,6 +200,7 @@ The default map treatment is taken from print. **Dots carry data, never decorati
 - Constants live in `resources/js/lib/halftone.ts`: `DOT_STEP` (6 map units between dots), `DOT_RADIUS` (one size for every dot), `DOT_FILL` (the `fill-map-*` class per shade, index 0 is "no value").
 - **Every dot is the same size. Color depth carries the value:** a deeper shade means more. Size never changes, so small towns stay as visible as big ones.
 - All shapes share one grid, so dots line up across borders like a printed page.
+- **Exception, the Talk With Kita voice orb ("26-12-06", owner choice):** its dots show the live voice level of whoever is speaking, not a map value.
 - **Borders always show** as a thin line in the parent's color (45 percent), so every town and barangay reads as its own place. Hover or a choice makes the line full strength.
 - **Water** (`water` on `ProvinceMap`): smaller `fill-water` dots on the same grid, only where the coast meets the sea (north of the mainland and around the islands, east of the northeast coast), in a band a few dots wide. Neighboring provinces stay empty. Drawn as one path by `seaPath()`.
 - Dots are SVG circles. Never a CSS `radial-gradient` (gradients are banned) and never a dotted background pattern.
@@ -236,7 +241,7 @@ Page titles: pass only the page name to `<Head title="Home" />`. The app adds it
 | Layout | Build on the existing layout. Lead with the answer and let the next section peek in | Redesigning a page that only needed tweaks, empty hero padding, a sticky header, a top nav bar on public pages |
 | Map | Same-size dots shaded by value, a select that does the same job, details beside the map | Unrequested legends, dots that shrink until they vanish, a source line under every figure, a map as the only way to pick a place |
 | Copy | Title Case headings and buttons, sentences for text, one year and source per group | Repeated helper paragraphs, dangling statistics, sentence case buttons, separators in titles, "0" for missing (finance table cells read N/A, 26-11-13) |
-| Motion | Short fades and lifts behind `motion-safe:` | Bounce, parallax, motion that blocks reading |
+| Motion | Short fades and lifts behind `motion-safe:` | Bounce (Ask Kita's springs excepted), parallax, motion that blocks reading |
 | States | Loading skeleton, empty message, "Not available", "Hidden to protect individual businesses", error | A blank area, a spinner forever, `0` |
 | Access | Keyboard for every control, visible focus ring, `aria-label` on icon buttons and map places | Hover-only information, tiny targets under 40px |
 
@@ -299,7 +304,7 @@ Business Type is visible by default. The inline button "Not on the List? Specify
 
 ### Figure row
 
-- `components/figure-row.tsx`: one `Card` with figures split by hairlines. The figure (`type-figure`) on top, the label (`type-label`, muted) under it. Two across on phones, up to four from `lg`.
+- One `Card` with figures split by hairlines, written in the page that shows them (Suggestions). The figure (`type-figure`) on top, the label (`type-label`, muted) under it.
 - A row that holds sales figures uses the guarded figure component, so a hidden cell reads "Hidden to protect individual businesses", never `0`.
 
 ### Results screen (list and map)
@@ -344,15 +349,13 @@ Used by the business map (P1) and listing (P2), and by the Capitol directory (C1
 
 | Component | Use |
 | :- | :- |
-| `page-header.tsx` | The one-name title and an optional subtitle |
-| `figure-row.tsx` | Headline figures in one card |
 | `definition-list.tsx` | Term and description rows, for notes and limits |
 | `province-map.tsx`, `lazy-province-map.tsx` | The halftone SVG map of the towns or of Tuguegarao's barangays, and the lazy loader pages use |
 | `town-atlas.tsx` | The Home hero map, town/style controls, and three public figures with sources |
-| `privacy/simulated-label.tsx` | The "Simulated data" tag, amber (`bg-simulated`), rendered by the layout only, and only while simulated records are on |
+| `privacy/simulated-label.tsx` | The "Simulated data" tag in red (`text-destructive-foreground`), rendered by the Capitol layout and the public cards that hold business records, only while simulated records are on |
 | `business-badges.tsx` | `BusinessBadges` (BIR, permit, new, streak) and `BirMark` for list rows |
 | `registry-badges.tsx` | Capitol record state and the word permit badge in the directory table |
-| `category-icon.tsx`, `detail-field.tsx`, `profile-section.tsx` | Category icon in muted ink, a label over its value in `DetailGrid`, and a profile card with a Title Case heading |
+| `category-icon.tsx`, `detail-field.tsx` | Category icon in muted ink, and a label over its value in `DetailGrid`; profile cards are a padded `Surface` with a title |
 | `map/business-map.tsx`, `map/lazy-business-map.tsx` | The one business map: barangay outlines, storefront dots, a business pin, and with `onPick` the form's pin picker |
 | `analytics/analytics-panels.tsx`, `charts/finance-panel.tsx` | The Government Finances card and its ledger table, shared by Economy and Capitol Analytics |
 | `analytics/source-line.tsx` | Collapsed COA Sources, grouped by year and report, with direct PDF page or workbook links |
@@ -361,7 +364,9 @@ Used by the business map (P1) and listing (P2), and by the Capitol directory (C1
 
 - **One primary button per screen or area.** Everything else is outline or ghost.
 - A feature not built yet is a muted card with a "Not Open Yet" badge.
-- The toast (`components/ui/sonner.tsx`) shows flashed messages, above the phone bottom bar.
+- The shared toast stack shows flashed messages above the phone bottom bar. Up to four are kept per tab. On the collapsed stack, the top edges of the rear cards are visible above the newest card. Tap the front card to slide the older cards out or back behind it. The fifth notification evicts the oldest. Clicking outside or pressing Escape also collapses the stack. After six seconds, the card reduces to a compact count. Hover, focus, expansion, and a hidden tab pause the preview timer. Reduced motion switches states immediately.
+- Use the light and dark halftone cat PNGs for 403, 404, 429, and 500. Give each error a safe next action. A guest's protected Capitol URL uses the same public 404 as an ordinary missing page.
+- In the public Businesses directory, a genuine name miss in a loaded town gives one action, Make a Wish, with the town selected in Suggestions. A filtered result, an unavailable directory, and a failed town load each retain their own state.
 
 ## States
 
@@ -561,7 +566,7 @@ Approved by the user, recorded in D38 and reworked by D39 ("Category, Business T
 
 ### Businesses "26-10-28"
 
-A read-only Capitol page for all three roles that lists registered business names under their type (D39). Columns: Business Name, Business Type, Category chip, Industry, Barangay, Established, and the latest year's Status with its status token dot. Public-class fields only: no owner, contact, size, employees or sales. Search, Category, Business Type, Industry and Status are in the right-hand panel and the URL; names, types and years sort. The list is paged 25 at a time by the server with the shared Pagination, because a real registry runs to thousands of rows. While simulated records are off the page reads "No registered businesses yet." and reads no business table. Adding, editing and the full record view belong to the registry plan.
+A read-only Capitol page for all three roles that lists registered business names under their type (D39). Columns: Business Name, Business Type, Category chip, Industry, Barangay, Established, and the latest year's Status with its status token dot. Public-class fields only: no owner, contact, size, employees or sales. Search, Category, Business Type, Industry and Status are in the right-hand panel and the URL; names, types and years sort. The list is paged by the server with the shared Pagination, because a real registry runs to thousands of rows. A page holds `cagayan.registry.directory_page_size` rows (10, "26-12-07"), so it fits a laptop screen and pages before it scrolls. Every cell stays on one line: from `lg` the table is fixed-width, Established, Status, Permit and the chevron have set widths, and Business Name, Business Type, Category and Barangay share the rest, ending in an ellipsis with the full text on hover (`CategoryChip singleLine`). Rows keep `h-row` height, so ten rows and the pagination fit 1366x768. While simulated records are off the page reads "No registered businesses yet." and reads no business table. Adding, editing and the full record view belong to the registry plan.
 
 ## Finance Trends "26-10-29"
 
@@ -572,7 +577,7 @@ User-approved successor to Government Finances Ledger Table: public Economy and 
 Approved with D40. The Capitol record and the public profile read like a formal profile, not a long form: a header card with the type icon tile, name, Category chip, type, barangay and Since year, and one row of badges; then compact cards in two columns from `lg` (main content, then a 20 to 22rem side rail). No long single-column rows and no empty side strip.
 
 - **Badges.** Superseded 26-10-29 by "Businesses and Economy Polish" below: no Permit Valid and no New badge anywhere; Expiring and Expired stay, with the dashed record state on Capitol only. Color is never the only signal.
-- **Simulated color.** The layout's Simulated data tag is an amber (`--simulated`) bordered tag with a dot, in sentence case at the top right, in both modes so a presentation set is unmistakable.
+- **Simulated color.** The Simulated data tag is a red (`--destructive-foreground`) bordered tag in sentence case at the top right, in both modes so a presentation set is unmistakable.
 - **Capitol record.** About, Owner and Registration (TIN masked), Permits, Documents as tiles that open the private file, Registration History as year tiles; side rail Location map with the street address, Business Contact, and Review. Admins approve or return with a required reason from the Review card. Staff see Edit.
 - **Directory.** Tabs All, For Review, Returned, Drafts with counts; names link to the record; Permit column; Barangay filter. Add a Business is the one primary button, for Staff.
 - **Form.** One page: field groups in two columns on the left, and a sticky Location card on the right with Town, Barangay, Street Address and the pin map. Choosing a barangay frames it; a click or drag sets the pin, and a pin in another barangay selects it. Save Draft and Submit for Review. A returned record shows the reason above the form.
@@ -611,7 +616,7 @@ User-approved simplification for public Economy and Capitol Analytics. It supers
 
 **The question.** What did this town's government own, owe, earn, spend and budget each year, as COA printed it?
 
-- **Default view.** View offers Executive Summary (default), Yearly Summary and Trends. Executive Summary has no Show or Fiscal Year picker; Period (3Y, 5Y, Max, default Max) sits beside the year range.
+- **Default view.** View offers Executive Summary (default), Yearly Summary and Trends. Executive Summary has no Show or Fiscal Year picker; Period (3Y, 5Y, Max, default Max) sits beside the year range. Superseded "26-12-07": the default is 5Y; see "Finance Report Polish".
 - **One table.** Item, then one column per fiscal year, oldest to newest. Three sections in COA's order, each a `type-label` row: Financial Condition (Assets, Liabilities, Government Equity), Results of Operation (Income, Expenses, Net Income), Budget Execution (Current Appropriations, Current Allotments, Continuing Allotments, Current Obligations, Continuing Obligations). The table fits its card with no scrolling and no sticky column: the Item column takes the free width and the years share the rest (26-11-04).
 - **Amounts.** Exact pesos when three years or fewer are shown. Longer periods use the short form (₱1.68B) with the exact amount on hover, focus or tap through `ExactAmount`, as Trends does. A year heading opens that year's Yearly Summary with local history.
 - **Net Income.** Income minus Expenses (M19). A loss reads in accounting parentheses, (₱6.54M), with no triangle and no green or red, everywhere: the table, Yearly Summary, Trends, chart tooltips and both economic map panels. Arrows remain only beside year cells, as direction, never a rating.
@@ -626,7 +631,7 @@ Owner-approved polish of the Executive Summary View after the rejected rebuild w
 
 **The question.** How did this town's government do year after year, in COA's own words?
 
-- **Header.** One row beside Government Finances: Show (only in Charts or one year), 3Y 5Y All chips, a Year select that opens the Yearly Summary, an icon Table or Charts toggle (Charts is the former Trends) and an icon Guide button (Government Finances Guide). No year-range caption; years appear only in column headings and axes. Every control is local history.
+- **Header.** One row beside Government Finances: Show (only in Charts or one year), 3Y 5Y chips with All added in Charts only ("26-12-07": every fiscal year as table columns overwhelms, so the table opens on 5Y and a Table link or switch with All falls back to 5Y), a Year select that opens the Yearly Summary, an icon Table or Charts toggle (Charts is the former Trends) and an icon Guide button (Government Finances Guide). No year-range caption; years appear only in column headings and axes. Every control is local history.
 - **Table.** Visible column lines, alternating solid row shades (`bg-card`, `bg-muted`), Title Case section rows in `type-item`, and an arrow in each year cell comparing it with the year before. Net Income has no arrow.
 - **Change marks.** Green up arrow ↑ and red down arrow ↓ from `lib/trend.ts`, direction only, never a rating.
 - **Charts.** Results of Operation shows Income and Expenses as paired bars with Net Income as a line over the zero line; Financial Condition keeps its stacked bars. Both share one compact tooltip card (year, then swatch, label and exact amount per series) and hover the same year together.
@@ -688,10 +693,27 @@ Owner corrections on the Capitol Report Differences page ([plan](../plan/archive
 
 - **One year at a time (owner, 26-11-14).** The page is one table for the chosen report year: a row per municipality with Within the Report, Between Reports, Extraction Limits, Total and Review. Review reads Verified or Pending in words through `FigureStatus`. Report Year is a select in the right-hand `WorkspaceFilters` panel, newest first, with no counts beside the years. A row opens that report's findings through `RowLink`. Never restore the municipality by year grid, coloured dots without words, blank cells, category tabs or a key line under the filters.
 - **Guide in the focus overlay.** The page's help is the full Report Differences Guide through `components/guide-dialog.tsx`, opened from the Guide button in the page header, never a side sheet. Each finding name in a report's findings opens the guide at its entry; the findings view steps aside while the guide is open and returns when it closes.
-- **One source for findings.** Category names, finding names and each finding's check, example and effect live in `pages/capitol/report-differences/finding-guide.ts`. The table, the findings view and the guide read it; the parser's messages describe the specific case.
+- **One source for findings.** Category names, finding names and each finding's plain sentence, check, example and effect live in `lib/finding-guide.ts`. The table, the findings view and the guide read it; the parser's messages describe the specific case.
 - **Categories:** Within the Report, Between Reports and Extraction Limits. Anything that may be the parser's own limit is an Extraction Limit, never attributed to the Commission on Audit or the municipality.
 - **Formal, neutral wording.** Each finding names the line, the years, the report and the amounts in pesos, in the terms of the Annual Audit Report (Increase (Decrease) column, Statement of Financial Position, prior-year column). Where a report contradicts itself, say so and state that it cannot be determined which side is wrong; never assert that a heading or an amount is the error without evidence from another report. Findings are not audit findings and say nothing about the use of funds.
 - One-decimal amounts are not a finding.
 - **Difference column (26-12-03).** A report's findings show the printed amount less the expected one in exact pesos, negatives in accounting parentheses. A finding that compares no two amounts reads N/A, as does a finding without a year or a page.
 - **Print Findings (26-12-03).** The Print button in the page header opens a dialog with the selected Report Year locked, Municipality (All Municipalities or one) and the Within the Report and Between Reports checkboxes, both on. Extraction Limits are never printed. Print opens the printout in a new tab with no request from the page: one table per municipality (Finding, Line, Year, Detail, Difference, Page), without the workspace shell, always light, A4 landscape, and the browser's print dialog opens on load.
 - **Entry grids (26-12-03).** An entry reads grouped outside its field, amounts with two decimals and counts without, and as plain digits while focused; a pasted peso sign, separator or space is dropped.
+
+## Ask Kita "26-12-06"
+
+The public question box (D52, plan `26-12-06-ask-kita.md`). Revamped "26-12-06" after the owner heard the voice: the lens mascot and Read Aloud are gone, and talking is its own screen.
+
+- **Launcher:** one button at the bottom right of every public page, above the phone bar: the Kita mark and "Ask Kita", 2px corners. It pops in once the page is idle; toasts sit above it.
+- **Chat:** the shared Focus Overlay at full screen with one centered reading column (`max-w-3xl`). A header row holds the title "Ask Kita" and New Chat. Your questions are compact right-aligned bubbles on `bg-muted`; Kita's replies are full-width text under a small "Kita" name line with the mark. Before the first question, the four starter questions sit centered above the composer; they do not return once the conversation starts.
+- **Composer:** one field with the dictation mic and Send inside it, Talk With Kita beside it (its label hides on phones), one error line, and "Do not share personal details." under it.
+- **Answers:** revealed block by block (about 0.2 s each) after the server has checked them; hidden blocks keep their space so the thread does not jump. A block is a paragraph, a bullet list or a numbered list; **bold** marks one key figure. Amounts read in words ("₱1.33 billion") unless the visitor asks for exact amounts.
+- **Answer tables:** built by the server from SQL and drawn with `components/ui/table.tsx`, striped, under a small title: rows are lines or towns, columns are fiscal years oldest to newest, figures in Geist Mono, right aligned, shortened with `ExactAmount` (exact amount and change on hover) and a `TrendMark` arrow, or exact when asked. A year with no figure reads N/A, never 0. Wide tables scroll sideways. Business counts carry the "Simulated data" note.
+- **Offers "26-12-07", revised "26-12-09":** an answer covers only what was asked. When there is a next step, the server ends the answer with one closing question that says exactly what a "yes" does ("Want to see Piat's full history from FY2014 to FY2025?"), and typing "yes" asks it. The model writes no closing question, and a not found, MISSING or talk reply ends with none. No offer buttons are drawn under answers, and nothing docks above the composer. Starter cards show only before the first question (owner, 26-12-09: "remove the next prompt clickable").
+- **Tables "26-12-07":** an answer gets a table only when the visitor asks for one or for the whole list, or when the answer is a grid of several towns or lines across several years. A single figure or a leader stays in prose.
+- **Sources:** one chip with the first title and "+N"; hover or focus opens the list with a mouse, a tap opens it on touch screens. Then Helpful and Not Helpful as icon buttons (with an optional "What was missing?" note) or Try Again.
+- **Waiting:** three pulsing dots beside "Looking through the reports", "Just a moment", "Whew, that is a hard question. Let me think more", then "Almost there", announced politely to screen readers.
+- **Talk With Kita:** a full-screen view in the same overlay: the voice orb, a state label (Listening, Thinking, Speaking, Tap to Talk), your words once written down, Kita's current sentence as she says it, the sources chip, then round Pause or Resume and End buttons. Your turn ends after 2 seconds of quiet once you have started speaking; quiet before the first words does not count. Kita answers in at most two short sentences and then asks her offer question (a table is mentioned in one of three rotating lines, "I've put the table in the chat."), in Groq Orpheus voice `autumn` played at 1.15x with the pitch kept, then listens again. Tapping the orb interrupts Kita, ends your turn early, or starts again. Busy, off, failed or silent turns pause with the reason. The turns join the chat thread. Shown only where the browser can record.
+- **Voice orb:** a canvas disc of same-size halftone dots in the primary ink (`lib/voice-orb.ts`): idle breathes, listening sends rings out with your voice, thinking turns a sweep around the disc, speaking pulses with Kita's voice. No glow and no gradient. Reduced motion draws a still disc per state.
+- **Fallbacks:** every failure is a sentence under the field or a reply with Try Again; nothing fails silently. The browser's own voice reads only when Kita's voice cannot.

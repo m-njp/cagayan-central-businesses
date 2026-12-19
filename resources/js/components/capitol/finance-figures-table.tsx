@@ -1,5 +1,7 @@
 import { Fragment, useRef, useState } from 'react';
+import { FinanceCropDialog } from '@/components/capitol/finance-crop-dialog';
 import { FinanceReviewDialog } from '@/components/capitol/finance-review-dialog';
+import { SourceCheckFlag } from '@/components/capitol/source-checks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/surface';
@@ -15,15 +17,27 @@ import {
     formatExactPesos,
     formatFinanceSource,
 } from '@/lib/performance-format';
+import { icons } from '@/lib/icons';
 import { FIGURE_STATUS } from '@/lib/registry';
-import type { FinanceReport } from '@/types/finance';
+import type {
+    FinanceFigureRow,
+    FinanceIssue,
+    FinanceReport,
+} from '@/types/finance';
+
+/** Published on the automatic checks alone: it waits for a person as a Pending figure does (D55). */
+function checkedAutomatically(figure: FinanceFigureRow) {
+    return figure.status === 'verified' && figure.verification === 'automatic';
+}
 
 export function FinanceFiguresTable({
     report,
     fiscalYear,
+    checks,
 }: {
     report: FinanceReport;
     fiscalYear: number;
+    checks: FinanceIssue[];
 }) {
     const [reviewing, setReviewing] = useState(false);
     const [selected, setSelected] = useState<string[]>([]);
@@ -31,12 +45,16 @@ export function FinanceFiguresTable({
         null,
     );
     const reviewTrigger = useRef<HTMLButtonElement>(null);
+    const [cropped, setCropped] = useState<FinanceFigureRow | null>(null);
+    const cropTrigger = useRef<HTMLButtonElement | null>(null);
     const figures = report.figures.filter(
         (figure) => figure.fiscalYear === fiscalYear,
     );
     const groups = [...new Set(figures.map((figure) => figure.group))];
     const reviewable = figures.filter(
-        (figure) => figure.status === 'pending' && !figure.enteredByYou,
+        (figure) =>
+            (figure.status === 'pending' || checkedAutomatically(figure)) &&
+            !figure.enteredByYou,
     );
     const toggle = (id: string, checked: boolean) =>
         setSelected((ids) =>
@@ -51,9 +69,11 @@ export function FinanceFiguresTable({
     };
     if (!figures.length)
         return (
-            <p className="rounded-sm border bg-card p-4 type-body text-muted-foreground">
-                No figures for this fiscal year.
-            </p>
+            <Surface padded>
+                <p className="type-body text-muted-foreground">
+                    No figures for this fiscal year.
+                </p>
+            </Surface>
         );
     return (
         <div className="flex min-w-0 flex-col gap-2">
@@ -194,8 +214,18 @@ export function FinanceFiguresTable({
                                                 </TableCell>
                                             )}
                                             <TableCell className="whitespace-normal">
-                                                <span className="type-body">
-                                                    {figure.label}
+                                                <span className="flex items-start justify-between gap-1">
+                                                    <span className="type-body">
+                                                        {figure.label}
+                                                    </span>
+                                                    <SourceCheckFlag
+                                                        subject={figure.label}
+                                                        issues={checks.filter(
+                                                            (issue) =>
+                                                                issue.line ===
+                                                                figure.line,
+                                                        )}
+                                                    />
                                                 </span>
                                                 {figure.basis ===
                                                     'budget_final' && (
@@ -207,32 +237,63 @@ export function FinanceFiguresTable({
                                             <TableCell className="text-right font-mono tabular-nums">
                                                 {formatExactPesos(figure.value)}
                                             </TableCell>
-                                            <TableCell className="type-meta whitespace-normal">
-                                                {figure.sourceUrl ? (
-                                                    <a
-                                                        href={figure.sourceUrl}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="underline underline-offset-4"
-                                                        title={[
-                                                            figure.source,
-                                                            figure.location,
-                                                        ]
-                                                            .filter(Boolean)
-                                                            .join(' ')}
-                                                        aria-label={`${formatFinanceSource(figure.source, figure.location)} (opens in a new tab)`}
-                                                    >
-                                                        {formatFinanceSource(
-                                                            figure.source,
-                                                            figure.location,
+                                            <TableCell className="type-meta whitespace-nowrap">
+                                                <span className="flex items-center justify-between gap-1">
+                                                    <span>
+                                                        {figure.sourceUrl ? (
+                                                            <a
+                                                                href={
+                                                                    figure.sourceUrl
+                                                                }
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="underline underline-offset-4"
+                                                                title={[
+                                                                    figure.source,
+                                                                    figure.location,
+                                                                ]
+                                                                    .filter(
+                                                                        Boolean,
+                                                                    )
+                                                                    .join(' ')}
+                                                                aria-label={`${formatFinanceSource(figure.source, figure.location)} (opens in a new tab)`}
+                                                            >
+                                                                {formatFinanceSource(
+                                                                    figure.source,
+                                                                    figure.location,
+                                                                )}
+                                                            </a>
+                                                        ) : (
+                                                            formatFinanceSource(
+                                                                figure.source,
+                                                                figure.location,
+                                                            )
                                                         )}
-                                                    </a>
-                                                ) : (
-                                                    formatFinanceSource(
-                                                        figure.source,
-                                                        figure.location,
-                                                    )
-                                                )}
+                                                    </span>
+                                                    {figure.croppable && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="-my-1 size-6! shrink-0"
+                                                            aria-label={`Printed Row for ${figure.label}`}
+                                                            onClick={(
+                                                                event,
+                                                            ) => {
+                                                                cropTrigger.current =
+                                                                    event.currentTarget;
+                                                                setCropped(
+                                                                    figure,
+                                                                );
+                                                            }}
+                                                        >
+                                                            <icons.printedRow
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </Button>
+                                                    )}
+                                                </span>
                                             </TableCell>
                                             <TableCell className="whitespace-normal">
                                                 <Badge
@@ -241,16 +302,21 @@ export function FinanceFiguresTable({
                                                         'rejected'
                                                             ? 'destructive'
                                                             : figure.status ===
-                                                                'pending'
+                                                                    'pending' ||
+                                                                checkedAutomatically(
+                                                                    figure,
+                                                                )
                                                               ? 'outline'
                                                               : 'secondary'
                                                     }
                                                 >
-                                                    {
-                                                        FIGURE_STATUS[
-                                                            figure.status
-                                                        ]
-                                                    }
+                                                    {checkedAutomatically(
+                                                        figure,
+                                                    )
+                                                        ? 'Checked Automatically'
+                                                        : FIGURE_STATUS[
+                                                              figure.status
+                                                          ]}
                                                 </Badge>
                                                 {figure.enteredByYou &&
                                                     figure.status ===
@@ -287,6 +353,14 @@ export function FinanceFiguresTable({
                     </TableBody>
                 </Table>
             </Surface>
+            <FinanceCropDialog
+                figure={cropped}
+                town={report.town.value}
+                year={report.year}
+                checks={checks}
+                onClose={() => setCropped(null)}
+                onReturnFocus={() => cropTrigger.current?.focus()}
+            />
             {decision && (
                 <FinanceReviewDialog
                     key={decision}

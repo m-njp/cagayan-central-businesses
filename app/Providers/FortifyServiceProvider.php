@@ -11,20 +11,15 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 
+/** Fortify login for Capitol administrators only, with its own throttling. */
 class FortifyServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         // Login and logout are registered in routes/web.php at the secret path (decisions.md, D20).
         Fortify::ignoreRoutes();
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         // Only Capitol administrators may log in. Anyone else gets the same failure message

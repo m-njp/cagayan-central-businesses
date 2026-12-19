@@ -15,7 +15,6 @@ final readonly class WishPage
         public ?WishTally $tally,
         public ?MyWish $myWish,
         public ?string $nextWishAt,
-        public int $cooldownDays,
         public int $editsPerWindow,
         public int $editWindowDays,
         public int $reasonMax,

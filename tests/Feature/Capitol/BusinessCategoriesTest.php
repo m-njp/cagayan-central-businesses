@@ -27,7 +27,6 @@ function registerBusinesses(BusinessType $type, BusinessStatus $status, int $yea
     $barangay = Barangay::query()->first() ?? Barangay::factory()->for(Municipality::factory()->create())->create();
     foreach (range(1, $count) as $ignored) {
         $business = Business::factory()->inBarangay($barangay)->ofType($type)->create();
-        // Sales are only allowed on an active year (a database constraint).
         $row = BusinessYear::factory()->for($business)->status($status, $year);
         ($status === BusinessStatus::Closed ? $row : $row->sales($sales))->create();
     }

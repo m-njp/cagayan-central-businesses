@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, RefObject } from 'react';
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,6 +19,7 @@ export function FocusDialog({
     className,
     closeButton = false,
     closeClassName,
+    initialFocusRef,
     onCloseAutoFocus,
     children,
     ...props
@@ -26,6 +27,7 @@ export function FocusDialog({
     className?: string;
     closeButton?: boolean;
     closeClassName?: string;
+    initialFocusRef?: RefObject<HTMLElement | null>;
     onCloseAutoFocus?: ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
 }) {
     const close = useRef<HTMLButtonElement>(null);
@@ -35,13 +37,14 @@ export function FocusDialog({
             <DialogContent
                 showCloseButton={false}
                 onOpenAutoFocus={(event) => {
-                    if (!close.current) return;
+                    const target = initialFocusRef?.current ?? close.current;
+                    if (!target) return;
                     event.preventDefault();
-                    close.current.focus();
+                    target.focus();
                 }}
                 onCloseAutoFocus={onCloseAutoFocus}
                 overlayClassName={cn(
-                    'bg-background/45 backdrop-blur-sm dark:bg-background/75 dark:backdrop-blur-lg',
+                    'bg-background/70 backdrop-blur-md dark:bg-background/85 dark:backdrop-blur-xl',
                     FADE,
                 )}
                 className={cn(

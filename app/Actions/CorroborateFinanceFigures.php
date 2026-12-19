@@ -6,12 +6,14 @@ use App\Enums\FinanceAvailability;
 use App\Enums\FinanceDocumentKind;
 use App\Enums\FinanceEntryMethod;
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\ActivityLog;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
 use App\Services\FinanceReportIssues;
 use App\Services\FinanceSignOff;
+use App\Services\PesoFormat;
 use App\Services\RefreshFinanceMetrics;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,13 +22,13 @@ use Illuminate\Support\Facades\DB;
  * Signs off parsed figures only when independent evidence agrees (D45, D47). Everything else stays Pending for a person.
  *
  * - Two reports: a year's own Executive Summary and the next one print the same amount, or amounts at most ₱1.00
- *   apart, for the same line, basis and definition (since 26-11-12, the ₱1.00 limit since 26-11-14). The later report
- *   prevails and the note records any difference; the extractor's restated finding keeps it visible to reviewers.
+ *   apart, for the same line, basis and definition. The later report prevails and the note records any difference;
+ *   the extractor's restated finding keeps it visible to reviewers.
  * - Newest year: a government's latest available Executive Summary has no later one to confirm it, so its figure for
  *   that year is shown.
  *
- * An automatic sign-off that a current finding now holds (the rules tightened on 26-11-14) is reopened to Pending with
- * its automatically superseded companion. A person's sign-off is never reopened here.
+ * An automatic sign-off that a current finding now holds is reopened to Pending with its automatically superseded
+ * companion. A person's sign-off is never reopened here.
  *
  * Neither rule applies when a blocking or error finding covers the figure, the same amount is recorded for another
  * government, or the figure changed more than three times from the year before.
@@ -36,13 +38,14 @@ final class CorroborateFinanceFigures
     /** Findings that hold automatic sign-off even as warnings: a person must confirm them first. */
     private const array HOLDING_KINDS = ['implausible_change', 'duplicate_across_governments'];
 
-    /** Two reports this close agree for sign-off (owner, 26-11-14); every difference is still flagged for review. */
+    /** Two reports this close agree for sign-off; every difference is still flagged for review. */
     private const string AGREEMENT_LIMIT = '1.00';
 
     public function __construct(
         private readonly FinanceSignOff $signOff,
         private readonly RefreshFinanceMetrics $metrics,
         private readonly FinanceReportIssues $issues,
+        private readonly PesoFormat $pesos,
     ) {}
 
     /** @return array{corroborated: array<int, int>, newest: array<int, int>, reopened: int} Pending figures signed off, by fiscal year */
@@ -68,7 +71,7 @@ final class CorroborateFinanceFigures
                     }
                     $signed[$figure->fiscal_year] = ($signed[$figure->fiscal_year] ?? 0) + 1;
                     if (! $dryRun) {
-                        $this->signOff->verify($figure, null, $today, $this->corroborationNote($current, $prior));
+                        $this->signOff->verify($figure, null, $today, FinanceVerification::Corroborated, $this->corroborationNote($current, $prior));
                     }
                 }
             }
@@ -78,7 +81,7 @@ final class CorroborateFinanceFigures
                 }
                 $newest[$figure->fiscal_year] = ($newest[$figure->fiscal_year] ?? 0) + 1;
                 if (! $dryRun) {
-                    $this->signOff->verify($figure, null, $today, sprintf(
+                    $this->signOff->verify($figure, null, $today, FinanceVerification::Automatic, sprintf(
                         'Newest year: only the %d COA report prints this figure so far; the %d report will confirm or restate it',
                         $figure->fiscal_year, $figure->fiscal_year + 1,
                     ));
@@ -129,8 +132,7 @@ final class CorroborateFinanceFigures
      */
     private function reopenHeld(Collection $figures, array $held, bool $dryRun): int
     {
-        $automatic = fn (FinanceFigure $figure): bool => $figure->reviewed_by === null
-            && (str_starts_with((string) $figure->note, 'Corroborated') || str_starts_with((string) $figure->note, 'Newest year'));
+        $automatic = fn (FinanceFigure $figure): bool => in_array($figure->verification, [FinanceVerification::Corroborated, FinanceVerification::Automatic], true);
         $reopen = $figures->filter(fn (FinanceFigure $figure): bool => isset($held[$figure->id])
             && $figure->status === FinanceFigureStatus::Verified && $automatic($figure));
         $companions = $figures->filter(fn (FinanceFigure $figure): bool => $figure->status === FinanceFigureStatus::Superseded && $automatic($figure)
@@ -138,7 +140,7 @@ final class CorroborateFinanceFigures
                 && $verified->fiscal_year === $figure->fiscal_year && $verified->line_code === $figure->line_code && $verified->basis === $figure->basis));
         if (! $dryRun) {
             foreach ($reopen->merge($companions) as $figure) {
-                $figure->update(['status' => FinanceFigureStatus::Pending, 'reviewed_by' => null, 'reviewed_on' => null, 'note' => null]);
+                $figure->update(['status' => FinanceFigureStatus::Pending, 'verification' => null, 'reviewed_by' => null, 'reviewed_on' => null, 'note' => null]);
             }
         }
 
@@ -171,19 +173,9 @@ final class CorroborateFinanceFigures
 
         return sprintf(
             'Corroborated within ₱1.00: the %d report prints %s and the %d report %s, a difference of %s; the %d report prevails',
-            $years[0], $this->peso((string) $current->value), $years[1], $this->peso((string) $prior->value),
-            $this->peso(ltrim($difference, '-')), $years[1],
+            $years[0], $this->pesos->exact((string) $current->value), $years[1], $this->pesos->exact((string) $prior->value),
+            $this->pesos->exact(ltrim($difference, '-')), $years[1],
         );
-    }
-
-    /** ₱1,234,567.89 from a decimal string, grouping digits without converting money to a float. */
-    private function peso(string $amount): string
-    {
-        $negative = str_starts_with($amount, '-');
-        [$whole, $cents] = array_pad(explode('.', ltrim($amount, '-')), 2, '00');
-        $grouped = strrev(implode(',', str_split(strrev($whole), 3)));
-
-        return ($negative ? '-' : '').'₱'.$grouped.'.'.str_pad(substr($cents, 0, 2), 2, '0');
     }
 
     /** One line of one government in one kind of report. */
@@ -237,7 +229,7 @@ final class CorroborateFinanceFigures
                         && (! isset($issue['fiscal_year']) || $issue['fiscal_year'] === $figure->fiscal_year);
                     $onThisLine = $issue['line'] === $figure->line_code
                         && (! isset($issue['fiscal_year']) || $issue['fiscal_year'] === $figure->fiscal_year);
-                    if ($this->issues->blocksVerification($issue, $figure->line_code, $figure->fiscal_year)
+                    if ($this->issues->blocksAutomaticSignOff($issue, $figure->line_code, $figure->fiscal_year)
                         || ($issue['severity'] === 'error' && $onThisFigure)
                         || (in_array($issue['kind'], self::HOLDING_KINDS, true) && $onThisLine)) {
                         $held[$figure->id] = true;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
 use App\Models\FinanceDocument;
@@ -25,7 +26,6 @@ function staffFor(Municipality ...$towns): User
     return $user;
 }
 
-/** One changed cell of the report grid; cell fields go into the change, the rest are shared by the save. */
 function manualEntry(array $overrides = []): array
 {
     $change = ['line_code' => 'performance.revenue', 'fiscal_year' => 2024, 'basis' => 'actual', 'value' => '196960688.40', 'base' => '196960688.39'];
@@ -37,7 +37,6 @@ function manualEntry(array $overrides = []): array
             $shared[$key] = $value;
         }
     }
-    // Another cell than the seeded pending revenue figure starts empty.
     if (! array_key_exists('base', $overrides) && [$change['line_code'], $change['fiscal_year']] !== ['performance.revenue', 2024]) {
         $change['base'] = null;
     }
@@ -45,7 +44,6 @@ function manualEntry(array $overrides = []): array
     return [...$shared, 'changes' => [$change]];
 }
 
-/** Cell fields are validated per change. */
 function entryField(string $field): string
 {
     return in_array($field, ['line_code', 'fiscal_year', 'basis', 'value'], true) ? "changes.0.{$field}" : $field;
@@ -146,6 +144,7 @@ it('lets an admin sign off pending figures and logs it', function () {
 
     expect($this->figure->refresh()->status)->toBe(FinanceFigureStatus::Verified)
         ->and($this->figure->reviewed_by)->toBe($admin->id)
+        ->and($this->figure->verification)->toBe(FinanceVerification::Person)
         ->and(DB::table('activity_logs')->where('event', 'finance_figures_signed_off')->count())->toBe(1);
 });
 
@@ -175,6 +174,30 @@ it('never lets a reviewer sign off a figure they entered', function () {
     ])->assertRedirect();
 
     expect($entry->refresh()->status)->toBe(FinanceFigureStatus::Pending);
+});
+
+it('lets a person confirm a figure published on the automatic checks alone, or return it', function () {
+    $route = route('capitol.finances.reviews.store', ['town' => '0201501000', 'year' => 2024]);
+    $admin = User::factory()->create();
+    $confirmed = $this->figure;
+    $confirmed->update(['status' => FinanceFigureStatus::Verified, 'verification' => FinanceVerification::Automatic, 'reviewed_on' => '2026-10-28', 'note' => 'Batch']);
+    $returned = FinanceFigure::factory()->for($this->town)->line('performance.expenses', 2024, '150.00')
+        ->verified(FinanceVerification::Automatic)->create(['finance_document_id' => $confirmed->finance_document_id]);
+    $corroborated = FinanceFigure::factory()->for($this->town)->line('position.assets', 2024, '900.00')
+        ->verified(FinanceVerification::Corroborated)->create(['finance_document_id' => $confirmed->finance_document_id]);
+
+    $this->actingAs($admin)->get(route('capitol.finances.show', ['town' => '0201501000', 'year' => 2024]))
+        ->assertInertia(fn (Assert $page) => $page->where('report.figures', fn ($figures) => collect($figures)->firstWhere('id', $confirmed->public_id)['verification'] === 'automatic'));
+    $this->post($route, ['decision' => 'verified', 'figures' => [$confirmed->public_id, $corroborated->public_id]])->assertRedirect();
+    $this->post($route, ['decision' => 'rejected', 'figures' => [$returned->public_id], 'note' => 'Wrong year'])->assertRedirect();
+
+    expect($confirmed->refresh()->verification)->toBe(FinanceVerification::Person)
+        ->and($confirmed->reviewed_by)->toBe($admin->id)
+        ->and($confirmed->note)->toBe('Batch')
+        ->and($returned->refresh()->status)->toBe(FinanceFigureStatus::Rejected)
+        ->and($returned->verification)->toBeNull()
+        ->and($corroborated->refresh()->reviewed_by)->toBeNull()
+        ->and($corroborated->verification)->toBe(FinanceVerification::Corroborated);
 });
 
 it('requires a reason to reject', function () {
@@ -226,7 +249,6 @@ it('accepts exact cents up to the cap and publishes the manual source to reviewe
             ->where('breadcrumbs.0.label', 'Government Finances')
             ->where('breadcrumbs.1.label', 'Abulug')
             ->where('breadcrumbs.2.label', 'Report 2024')
-            ->where('report.limits.lastYear', 2024)
             ->where('report.figures', fn ($rows) => collect($rows)->firstWhere('id', $entry->public_id)['sourceUrl'] === $source
                 && collect($rows)->firstWhere('id', $entry->public_id)['groupLabel'] === 'Results of Operation'));
 });
@@ -239,7 +261,7 @@ it('refuses a final budget amount because every remaining line is an actual amou
     $this->assertDatabaseMissing('finance_figures', ['basis' => 'budget_final']);
 });
 
-it('returns reusable pagination metadata with filtered page links', function () {
+it('returns pagination that keeps the filters in its page links', function () {
     foreach (range(1, 20) as $index) {
         $town = Municipality::factory()->create(['psgc_code' => '029990'.str_pad((string) $index, 4, '0', STR_PAD_LEFT)]);
         FinanceFigure::factory()->for($town)->create();
@@ -249,11 +271,10 @@ it('returns reusable pagination metadata with filtered page links', function () 
     $this->actingAs($admin)->get(route('capitol.finances.index', ['status' => 'pending']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('list.pagination.total', 21)->where('list.pagination.lastPage', 2)
-            ->where('list.pagination.page', 1)->where('list.pagination.from', 1)->where('list.pagination.to', 20)
-            ->where('list.pagination.previous', null)
-            ->where('list.pagination.links.1.url', fn (string $url) => str_contains($url, 'status=pending') && str_contains($url, 'page=2')));
+            ->where('list.pagination.page', 1)->where('list.pagination.previous', null)
+            ->where('list.pagination.next', fn (string $url) => str_contains($url, 'status=pending') && str_contains($url, 'page=2')));
     $this->get(route('capitol.finances.index', ['status' => 'pending', 'page' => 2]))
-        ->assertInertia(fn (Assert $page) => $page->where('list.pagination.page', 2)->where('list.pagination.from', 21)->where('list.pagination.to', 21)->where('list.pagination.next', null));
+        ->assertInertia(fn (Assert $page) => $page->where('list.pagination.page', 2)->where('list.pagination.next', null));
 });
 
 it('does not let staff review', function () {

@@ -28,9 +28,4 @@ class BusinessPermitFactory extends Factory
             'valid_until' => "{$year}-12-31",
         ];
     }
-
-    public function expiringInDays(int $days): static
-    {
-        return $this->state(fn () => ['valid_until' => now()->addDays($days)->toDateString()]);
-    }
 }

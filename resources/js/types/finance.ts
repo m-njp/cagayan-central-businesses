@@ -2,7 +2,7 @@
 import type { SelectOption } from '@/types/data';
 import type { Pagination } from '@/types/workspace';
 
-export type FinanceReportRow = {
+type FinanceReportRow = {
     townCode: string;
     town: string;
     year: number;
@@ -23,11 +23,7 @@ export type FinanceReviewList = {
     };
 };
 
-export type FinanceFigureStatus =
-    | 'pending'
-    | 'verified'
-    | 'rejected'
-    | 'superseded';
+type FinanceFigureStatus = 'pending' | 'verified' | 'rejected' | 'superseded';
 
 export type FinanceFigureRow = {
     id: string;
@@ -38,22 +34,26 @@ export type FinanceFigureRow = {
     source: string;
     location: string | null;
     status: FinanceFigureStatus;
+    verification: 'person' | 'corroborated' | 'automatic' | null;
     enteredByYou: boolean;
     reviewedBy: string | null;
     note: string | null;
     group: string;
     groupLabel: string;
     sourceUrl: string | null;
+    line: string;
+    croppable: boolean;
 };
 
 export type FinanceIssue = {
     severity: 'error' | 'warning';
     kind: string;
     message: string;
-    location: string | null;
+    line: string;
+    fiscalYear: number | null;
 };
 
-export type FinanceDocumentLink = {
+type FinanceDocumentLink = {
     kind: string;
     label: string;
     available: boolean;
@@ -67,6 +67,7 @@ export type FinanceUploadRow = {
     statusLabel: string;
     figures: number;
     uploadedAt: string;
+    removable: boolean;
 };
 
 export type FinanceUploadTask = {
@@ -76,6 +77,7 @@ export type FinanceUploadTask = {
     saved: number;
     message: string | null;
     pollMs: number;
+    notAccepted: boolean;
     // Only what the parsing overlay reads; the server snapshot carries more.
     progress: {
         attempt: string;
@@ -112,7 +114,6 @@ export type FinanceReport = {
     issues: FinanceIssue[];
     documents: FinanceDocumentLink[];
     lines: (SelectOption & {
-        bases: ('actual' | 'budget_final')[];
         group: string;
         groupLabel: string;
     })[];
@@ -127,7 +128,6 @@ export type FinanceReport = {
     uploads: FinanceUploadRow[];
     uploadKinds: SelectOption[];
     limits: {
-        lastYear: number;
         noteMax: number;
         reviewBatchMax: number;
         changesMax: number;
@@ -141,7 +141,6 @@ export type ReportDifferenceCell = {
     between: number;
     reading: number;
     pending: number;
-    verified: number;
 };
 
 export type ReportDifferences = {
@@ -153,7 +152,7 @@ export type ReportDifferences = {
     }[];
 };
 
-export type ReportDifferenceItem = {
+type ReportDifferenceItem = {
     document: string;
     family: ReportDifferenceFamily;
     severity: 'error' | 'warning' | 'info';
@@ -176,7 +175,6 @@ export type ReportDifferenceDetail = {
     townCode: string;
     town: string;
     year: number;
-    sourceUrl: string | null;
     /** Every document of the report that can be opened (PDF) or downloaded (workbook). */
     sources: { label: string; url: string }[];
     pending: number;

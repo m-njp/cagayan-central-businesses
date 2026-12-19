@@ -19,7 +19,6 @@ use App\Models\Municipality;
 use App\Models\User;
 use App\Services\FinanceEntryCells;
 use App\Services\FinanceReportIssues;
-use App\Services\FinanceYears;
 use App\Services\PublicExecutiveSummaries;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -64,7 +63,8 @@ final class FinanceReportQuery
         $issues = [];
         foreach ($this->reportIssues->get($documents, $town->psgc_code, $year) as $documentIssues) {
             foreach ($documentIssues as $issue) {
-                $issues[serialize($issue)] = new FinanceIssue($issue['severity'], $issue['kind'], $issue['message'], $issue['location']);
+                $issues[serialize($issue)] = new FinanceIssue($issue['severity'], $issue['kind'], $issue['message'],
+                    $issue['line'], $issue['fiscal_year'] ?? null);
             }
         }
 
@@ -81,7 +81,6 @@ final class FinanceReportQuery
                 ))->all()),
             lines: array_values(FinanceLine::query()->enterable()->orderBy('sort')->get(['code', 'label', 'group'])
                 ->map(fn (FinanceLine $line) => new FinanceLineOption($line->code, $line->label,
-                    config('cagayan.finances.groups.'.$line->getAttribute('group').'.bases', ['actual']),
                     (string) $line->getAttribute('group'), (string) config('cagayan.finances.groups.'.$line->getAttribute('group').'.label')))->all()),
             entryYears: $entryYears,
             cells: array_values($this->cells->current($town->id, $entryYears)->map(fn (FinanceFigure $figure) => new FinanceEntryCell(
@@ -91,7 +90,6 @@ final class FinanceReportQuery
             uploadKinds: array_map(fn (string $kind, array $item) => new SelectOption($kind, $item['label']),
                 array_keys((array) config('cagayan.finances.uploads.kinds')), (array) config('cagayan.finances.uploads.kinds')),
             limits: [
-                'lastYear' => min($year, app(FinanceYears::class)->reportLastYear()),
                 'noteMax' => (int) config('cagayan.finances.note_max'),
                 'reviewBatchMax' => (int) config('cagayan.finances.review_batch_max'),
                 'changesMax' => (int) config('cagayan.finances.entry_changes_max'),
@@ -118,12 +116,15 @@ final class FinanceReportQuery
             source: $manual ? 'Entered by Hand' : ($kind ?? FinanceDocumentKind::ExecutiveSummary)->label(),
             location: $figure->location,
             status: $figure->status->value,
+            verification: $figure->verification?->value,
             enteredByYou: $figure->entered_by === $user->id,
             reviewedBy: $figure->reviewer?->name,
             note: $figure->note,
             group: (string) $figure->getAttribute('line_group'),
             groupLabel: (string) config('cagayan.finances.groups.'.$figure->getAttribute('line_group').'.label'),
             sourceUrl: $sourceUrl,
+            line: $figure->line_code,
+            croppable: ! $manual && $figure->finance_document_id !== null && preg_match('/^page \d+$/', (string) $figure->location) === 1,
         );
     }
 

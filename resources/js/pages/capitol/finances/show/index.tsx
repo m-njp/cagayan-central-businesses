@@ -1,12 +1,16 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FinanceFiguresTable } from '@/components/capitol/finance-figures-table';
 import { PageHeader } from '@/components/capitol/page-header';
+import { ReportDifferencesGuide } from '@/components/capitol/report-differences-guide';
+import {
+    SourceChecks,
+    checksForYear,
+} from '@/components/capitol/source-checks';
 import { FinanceReportGrid } from '@/components/capitol/finance-report-grid';
 import { FinanceUploads } from '@/components/capitol/finance-upload';
 import { FinanceParsingTask } from '@/components/capitol/finance-parsing-task';
 import { WorkspaceFilters } from '@/components/capitol/workspace-filters';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
@@ -25,6 +29,7 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { pageSearchParams } from '@/lib/navigation';
+import { NOT_AVAILABLE } from '@/lib/format';
 import { show } from '@/routes/capitol/finances';
 import type { FinanceReport } from '@/types/finance';
 
@@ -37,6 +42,15 @@ export default function FinanceReportPage({
     const [entering, setEntering] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [uploadId, setUploadId] = useState<string | null>(null);
+    const [explaining, setExplaining] = useState<string | null>(null);
+    const explainer = useRef<HTMLElement | null>(null);
+    const explain = (kind: string) => {
+        explainer.current =
+            document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+        setExplaining(kind);
+    };
     const openUpload = (id: string | null) => {
         setUploadId(id);
         setUploading(true);
@@ -49,6 +63,12 @@ export default function FinanceReportPage({
     ].sort((a, b) => b - a);
     const requested = Number(pageSearchParams(url).get('fiscalYear'));
     const year = years.includes(requested) ? requested : years[0];
+    const checks = checksForYear(report.issues, year);
+    const shownLines = new Set(
+        report.figures
+            .filter((figure) => figure.fiscalYear === year)
+            .map((figure) => figure.line),
+    );
     const sources = report.documents.filter(
         (document) => document.available && document.sourceUrl,
     );
@@ -94,6 +114,7 @@ export default function FinanceReportPage({
                 open={uploading}
                 onOpenChange={setUploading}
                 onUploaded={openUpload}
+                onUploadAnother={() => openUpload(null)}
             />
             <div
                 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 type-meta"
@@ -119,7 +140,7 @@ export default function FinanceReportPage({
                         </a>
                     ))
                 ) : (
-                    <span>Not available</span>
+                    <span>{NOT_AVAILABLE}</span>
                 )}
             </div>
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_var(--workspace-panel-width)]">
@@ -167,48 +188,32 @@ export default function FinanceReportPage({
                     aria-label={`Figures for fiscal year ${year}`}
                     className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1"
                 >
-                    {report.issues.length > 0 && (
-                        <details className="border-b pb-3">
-                            <summary className="cursor-pointer type-body">
-                                Source Checks
-                            </summary>
-                            <ul className="mt-3 flex flex-col gap-3">
-                                {report.issues.map((issue, index) => (
-                                    <li
-                                        key={index}
-                                        className="flex items-start gap-2 type-body"
-                                    >
-                                        <Badge
-                                            variant={
-                                                issue.severity === 'error'
-                                                    ? 'destructive'
-                                                    : 'outline'
-                                            }
-                                        >
-                                            {issue.severity === 'error'
-                                                ? 'Error'
-                                                : 'Warning'}
-                                        </Badge>
-                                        <span>
-                                            {issue.message}
-                                            {issue.location && (
-                                                <span className="ml-2 font-mono type-meta">
-                                                    {issue.location}
-                                                </span>
-                                            )}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </details>
-                    )}
+                    <SourceChecks
+                        issues={checks.filter(
+                            (issue) => !shownLines.has(issue.line),
+                        )}
+                        onExplain={explain}
+                    />
                     <FinanceFiguresTable
                         key={year}
                         report={report}
                         fiscalYear={year}
+                        checks={checks}
                     />
                 </section>
             </div>
+            <ReportDifferencesGuide
+                open={explaining !== null}
+                focus={explaining}
+                onOpenChange={(open) => {
+                    if (!open) setExplaining(null);
+                }}
+                onCloseAutoFocus={(event) => {
+                    if (!explainer.current?.isConnected) return;
+                    event.preventDefault();
+                    explainer.current.focus();
+                }}
+            />
         </>
     );
 }

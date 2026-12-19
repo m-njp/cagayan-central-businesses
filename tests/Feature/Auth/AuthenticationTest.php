@@ -2,8 +2,6 @@
 
 use App\Models\User;
 
-// D20. The login lives only at the secret path, is never indexed, and only Capitol administrators get in.
-
 test('the login page renders at the configured path and is not indexed', function () {
     $this->get(route('admin.login'))
         ->assertOk()

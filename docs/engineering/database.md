@@ -210,6 +210,7 @@ Sources must be an existing report for the selected town/report year or an HTTPS
 | `entry_method` | enum `parsed`, `manual` | `App\Enums\FinanceEntryMethod` |
 | `extractor_version` | string(10), nullable | Parser rules that produced a parsed figure |
 | `status` | enum `pending`, `verified`, `rejected`, `superseded`, default `pending` | `App\Enums\FinanceFigureStatus` |
+| `verification` | enum `person`, `corroborated`, `automatic`, nullable | `App\Enums\FinanceVerification` (D55): how a verified figure was checked. Required when verified, empty when pending; kept on a superseded figure, cleared on return or reopen |
 | `entered_by`, `reviewed_by` | foreign keys to `users`, nullable | Null on delete. Not exported |
 | `reviewed_on` | date, nullable | Required once the status is not pending |
 | `note` | string(500), nullable | |
@@ -396,6 +397,23 @@ One row per edit of a wish, so the weekly edit limit can be counted. Insert only
 
 Index `(wish_id, edited_at)`.
 
+### answer_feedback
+
+Ask Kita's Helpful and Not Helpful votes (D52, P16). Insert only; there is no `updated_at`.
+
+| Column | Type | Notes |
+| :- | :- | :- |
+| `id` | bigint | |
+| `question` | varchar(300) | As the visitor asked it |
+| `answer` | text | The reply they rated |
+| `status` | enum `answered`, `not_found` | Only replies that can be rated |
+| `helpful` | boolean | |
+| `note` | varchar(300), nullable | Plain text, no links (`ask.feedback_note_max`) |
+| `visitor_hash` | varchar(64) | The anonymous browser hash of P12; never sent to a page |
+| `created_at` | timestamp | |
+
+Indexes: (`helpful`, `created_at`) for the rating filter and `created_at` for the newest-first list. No network address is stored.
+
 ### record_view_logs
 
 Written every time an administrator opens a full business record. Insert only.
@@ -482,6 +500,8 @@ One row per barangay per target year, including past target years for the backte
 
 The start-a-business checklist is content, kept in versioned files under `resources/content/checklists/` so every change is reviewed. Each item has `id`, `title`, `where`, `applies_when`, `order`, `source_url`, `verified_on`, `verified_by`. An item without `source_url` and `verified_on` is never shown, and a test enforces it.
 
+Ask Kita's knowledge is content too: `resources/content/ask/site.json` (entries with the page they answer from) and `instructions.txt` (the model's rules). `php artisan ask:index` copies the entries into Upstash Vector; the repository files stay the source.
+
 ## Seeder requirements
 
 The simulated dataset must make the demo walkthrough work every time. It is seeded only when `CAGAYAN_SIMULATED` is true (decisions.md, D37); `db:seed` skips it otherwise. With the fixed seed it contains:
@@ -498,9 +518,9 @@ The simulated dataset must make the demo walkthrough work every time. It is seed
 10. Wishes for several types, with at least one type wished for often and rarely registered.
 11. One administrator for the demo, with the password from `.env`, never in code.
 
-12. The presentation story in `cagayan.simulation.trends`: new food businesses near schools and new online businesses grow every year, and the declining barangay meets item 7.
+12. The presentation story in `cagayan.simulation.trends`: new food businesses near schools and new online businesses grow every year, the declining barangay and at least one business type meet item 7, and declarative sector stories give every Business Category and PSIC Industry a clear multi-year shape (increasing, decreasing with rising closures, flat consistent, peak-then-closing, and dip-and-recovery) ("26-12-07").
 13. Records in every review state (draft, submitted, returned), with no history, so they stay out of every statistic; permits for every active year; placeholder documents reading "Simulated data".
-14. At most `simulation.max_per_barangay` (20) records per barangay, pending ones included, each with a local-style name unique in its barangay (26-10-29).
+14. At most `simulation.max_per_barangay` (50) records per barangay, pending ones included, each with a local-style name unique in its barangay (updated from 20 on "26-12-07" to support sector variance and higher counts).
 
 Items 5 through 7, 9, 12, 13 and 14 each have a test, so a seeder change cannot silently break the demo.
 

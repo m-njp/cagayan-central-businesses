@@ -7,7 +7,7 @@ final readonly class PublicBusinessDirectory
 {
     /**
      * @param  list<SelectOption>  $towns  Towns with barangay boundaries
-     * @param  list<array{code: string, name: string, color: int}>  $categories
+     * @param  list<array{code: string, name: string}>  $categories
      */
     public function __construct(
         public array $towns,

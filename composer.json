@@ -64,14 +64,17 @@
         "db:reset": [
             "@db:up",
             "@php artisan migrate:fresh --seed --force",
-            "@php artisan metrics:refresh"
+            "@php artisan metrics:refresh",
+            "@php artisan ask:index --optional"
         ],
         "data:towns": [
             "@php artisan towns:import",
-            "@php artisan barangays:import"
+            "@php artisan barangays:import",
+            "@php artisan ask:index --optional"
         ],
         "data:finances": [
-            "@php artisan finances:import"
+            "@php artisan finances:import",
+            "@php artisan ask:index --optional"
         ],
         "data:finances:extract": [
             "Composer\\Config::disableProcessTimeout",
@@ -81,6 +84,7 @@
             "Composer\\Config::disableProcessTimeout",
             "python tools/coa/cli.py sample"
         ],
+        "data:finances:accuracy": "python tools/coa/cli.py accuracy",
         "data:finances:test": [
             "Composer\\Config::disableProcessTimeout",
             "python tools/coa/cli.py test"
@@ -101,6 +105,9 @@
         "data:finances:collect-workbooks": [
             "Composer\\Config::disableProcessTimeout",
             "python tools/coa/cli.py collect-workbooks"
+        ],
+        "ask:index": [
+            "@php artisan ask:index"
         ],
         "doctor": [
             "@php artisan app:doctor"

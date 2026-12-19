@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { Grip, Square } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
@@ -12,8 +12,10 @@ import {
     MAP_MEASURE,
 } from '@/lib/finance-map';
 import { observationLabel } from '@/lib/performance-format';
-import type { FinanceMap } from '@/types/finance-map';
-import type { FinancialHistory } from '@/types/economic-performance';
+import type {
+    FinanceMap,
+    FinancialHistory,
+} from '@/types/economic-performance';
 import { HomeFocusView } from './home-focus-view';
 import { LazyProvinceMap } from '@/components/map/lazy-province-map';
 import type { MapStyle, ProvinceMapProps } from '@/components/map/province-map';
@@ -25,7 +27,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { pageSearchParams } from '@/lib/navigation';
+import { pageSearchParams, updateLocalQuery } from '@/lib/navigation';
 import { home } from '@/routes';
 import type { TownAtlas as Atlas } from '@/types/data';
 
@@ -58,21 +60,10 @@ export function TownAtlas({
                 const observations = finances.observations[shown.code]?.[year];
                 return observations ? [{ year, observations }] : [];
             }),
-        axisMaximum: '',
         note: null,
     };
-    const change = (patch: Record<string, string | null>) => {
-        const query = Object.fromEntries(params);
-        for (const [key, value] of Object.entries(patch)) {
-            if (value) query[key] = value;
-            else delete query[key];
-        }
-        router.push({
-            url: home({ query }).url,
-            preserveScroll: true,
-            preserveState: true,
-        });
-    };
+    const change = (patch: Record<string, string | null>) =>
+        updateLocalQuery(url, home, patch);
     const choose = (code: string | null) => change({ town: code });
     // The province, then each municipality, in a loop.
     const order = [null, ...atlas.towns.map((item) => item.code)];

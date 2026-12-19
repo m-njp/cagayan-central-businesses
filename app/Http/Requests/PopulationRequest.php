@@ -26,12 +26,6 @@ class PopulationRequest extends FormRequest
         return ['census_year' => [$this->isMethod('GET') ? 'nullable' : 'required', 'integer', 'between:'.config('cagayan.population.first_year').','.now()->year]];
     }
 
-    public function town(): Municipality
-    {
-        /** @var Municipality */
-        return $this->route('town');
-    }
-
     public function year(): ?int
     {
         return $this->route('year') === null ? null : (int) $this->route('year');

@@ -9,7 +9,7 @@ import {
     WorkspaceFilters,
     WorkspaceFilterSelect,
 } from '@/components/capitol/workspace-filters';
-import { PermitBadge, RecordBadge } from '@/components/registry-badges';
+import { PermitBadge } from '@/components/registry-badges';
 import { RowChevron, RowLink } from '@/components/row-link';
 import { SearchField } from '@/components/search-field';
 import { Button } from '@/components/ui/button';
@@ -154,7 +154,7 @@ export default function Businesses({
                     <Surface
                         footer={<Pagination data={directory.pagination} />}
                     >
-                        <Table>
+                        <Table className="xl:table-fixed xl:[&_th]:whitespace-normal">
                             <TableHeader>
                                 <TableRow>
                                     {sortable('Business Name', 'name')}
@@ -164,11 +164,15 @@ export default function Businesses({
                                     {sortable(
                                         'Established',
                                         'established',
-                                        'text-right',
+                                        'text-right xl:w-24',
                                     )}
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Permit</TableHead>
-                                    <TableHead className="w-0 px-1">
+                                    <TableHead className="xl:w-32">
+                                        Status
+                                    </TableHead>
+                                    <TableHead className="xl:w-36">
+                                        Permit
+                                    </TableHead>
+                                    <TableHead className="w-0 px-1 xl:w-8">
                                         <span className="sr-only">Open</span>
                                     </TableHead>
                                 </TableRow>
@@ -188,19 +192,18 @@ export default function Businesses({
                                 )}
                                 {directory.rows.map((row) => (
                                     <TableRow key={row.publicId}>
-                                        <TableCell className="whitespace-normal">
-                                            <span className="flex flex-wrap items-center gap-2">
-                                                <RowLink
-                                                    href={show(row.publicId)}
-                                                >
-                                                    {row.name}
-                                                </RowLink>
-                                                <RecordBadge
-                                                    status={row.recordStatus}
-                                                />
-                                            </span>
+                                        <TableCell
+                                            className="max-w-64 truncate"
+                                            title={row.name}
+                                        >
+                                            <RowLink href={show(row.publicId)}>
+                                                {row.name}
+                                            </RowLink>
                                         </TableCell>
-                                        <TableCell className="whitespace-normal">
+                                        <TableCell
+                                            className="max-w-48 truncate"
+                                            title={row.type}
+                                        >
                                             {row.type}
                                         </TableCell>
                                         <TableCell>
@@ -214,10 +217,16 @@ export default function Businesses({
                                                         byCode[row.category]
                                                             .color
                                                     }
+                                                    singleLine
                                                 />
                                             )}
                                         </TableCell>
-                                        <TableCell>{row.barangay}</TableCell>
+                                        <TableCell
+                                            className="max-w-48 truncate"
+                                            title={row.barangay}
+                                        >
+                                            {row.barangay}
+                                        </TableCell>
                                         <TableCell className="text-right font-mono tabular-nums">
                                             {row.yearEstablished}
                                         </TableCell>

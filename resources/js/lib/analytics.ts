@@ -102,7 +102,7 @@ export function selectedFinance(
 }
 
 /** The Executive Summary's sections in COA's order (metrics.md M19, M20, M35). */
-export const STATEMENT_GROUPS = ['position', 'totals', 'budget'] as const;
+const STATEMENT_GROUPS = ['position', 'totals', 'budget'] as const;
 
 function hasValue(row: FinancialHistory['rows'][number]): boolean {
     return Object.values(row.observations).some(
@@ -178,6 +178,37 @@ export function selectedBusiness(
 }
 
 /**
+ * Table or Charts. All is a Charts period only, so the table falls back to 5Y. The table is a period ending at the
+ * latest year, so it drops a fiscal year picked for the Yearly Summary.
+ */
+export function viewFilters(
+    filters: AnalyticsFilters,
+    view: 'table' | 'charts',
+): Partial<AnalyticsFilters> {
+    if (view === 'charts') return { presentation: 'trends' };
+    return {
+        presentation: 'statement',
+        period: filters.period === 'all' ? '5y' : filters.period,
+        year: null,
+    };
+}
+
+/** A period chip leaves the Yearly Summary for the table and drops its fiscal year. */
+export function periodFilters(
+    filters: AnalyticsFilters,
+    period: AnalyticsFilters['period'],
+): Partial<AnalyticsFilters> {
+    return {
+        period,
+        presentation:
+            filters.presentation === 'summary'
+                ? 'statement'
+                : filters.presentation,
+        year: null,
+    };
+}
+
+/**
  * Every selection is already loaded, so a change only updates the URL and props in local history
  * (frontend.md, "Local Selection Contract"). Unchanged selections do nothing.
  */
@@ -191,7 +222,6 @@ export function pushFilters<T extends AnalyticsFilters>(
     ) => Record<string, unknown>,
 ) {
     const next = { ...current, ...patch };
-    if (patch.measure && patch.measure !== current.measure) next.metric = null;
     if (
         patch.dimension &&
         patch.dimension !== current.dimension &&

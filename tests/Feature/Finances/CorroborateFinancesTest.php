@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FinanceFigureStatus;
+use App\Enums\FinanceVerification;
 use App\Models\FinanceDocument;
 use App\Models\FinanceFigure;
 use App\Models\FinanceLine;
@@ -33,14 +34,12 @@ function corroborationReport(int $year): FinanceDocument
     ]);
 }
 
-/** A figure read from a report: its own year's column, or the prior-year column of the next report. */
 function corroborationFigure(FinanceDocument $report, int $fiscalYear, string $value, array $attributes = []): FinanceFigure
 {
     return FinanceFigure::factory()->for(test()->town)->line('performance.revenue', $fiscalYear, $value)
         ->create(['finance_document_id' => $report->id, ...$attributes]);
 }
 
-/** @param list<array{year: int, severity: string, kind: string, line: string}> $issues */
 function corroborationIssues(array $issues): void
 {
     $root = test()->evidenceRoot;
@@ -67,11 +66,12 @@ it('signs off both reports when they print the same amount to the cent and refre
 
     $this->artisan('finances:corroborate')->assertSuccessful();
 
-    // The 2016 report is the later one, so it is the current figure and the 2015 report's own column is superseded (D35).
     expect($repeated->fresh()->status)->toBe(FinanceFigureStatus::Verified)
         ->and($own->fresh()->status)->toBe(FinanceFigureStatus::Superseded)
         ->and($repeated->fresh()->note)->toBe('Corroborated: the 2015 and 2016 COA reports print the same amount')
-        ->and($repeated->fresh()->reviewed_by)->toBeNull();
+        ->and($repeated->fresh()->reviewed_by)->toBeNull()
+        ->and($repeated->fresh()->verification)->toBe(FinanceVerification::Corroborated)
+        ->and($own->fresh()->verification)->toBe(FinanceVerification::Corroborated);
     $this->assertDatabaseHas('stats_finance_year', ['municipality_id' => $this->town->id, 'fiscal_year' => 2015, 'metric' => 'performance.revenue', 'value' => '61234567.89']);
     $this->assertDatabaseHas('activity_logs', ['event' => 'finance_figures_corroborated', 'actor_id' => null]);
 });
@@ -87,7 +87,6 @@ it('keeps figures Pending when the reports differ, are not both available or nam
         ->and($repeated?->fresh()->status ?? FinanceFigureStatus::Pending)->toBe(FinanceFigureStatus::Pending);
     $this->assertDatabaseCount('stats_finance_year', 0);
 })->with([
-    // More than ₱1.00 apart waits for a person (owner, 26-11-14).
     'one peso and one centavo apart' => ['61234568.90', null, true],
     'restated in the later report' => ['70000000.00', null, true],
     'another definition' => ['61234567.89', 'includes_subsidy_from_other_funds', true],
@@ -124,7 +123,7 @@ it('ignores an error that names a different catalog line', function () {
 it('signs off a Pending figure against one that was already verified and leaves reviewed figures untouched', function () {
     corroborationIssues([]);
     $own = corroborationFigure($this->report2015, 2015, '61234567.89');
-    $verified = corroborationFigure($this->report2016, 2015, '61234567.89', ['status' => FinanceFigureStatus::Verified, 'reviewed_on' => '2026-10-28', 'note' => 'Signed off by a person']);
+    $verified = corroborationFigure($this->report2016, 2015, '61234567.89', ['status' => FinanceFigureStatus::Verified, 'verification' => FinanceVerification::Person, 'reviewed_on' => '2026-10-28', 'note' => 'Signed off by a person']);
 
     $this->artisan('finances:corroborate')->assertSuccessful();
 
@@ -150,7 +149,6 @@ it('only counts the figures on a dry run', function () {
 it('shows a newest-year figure no later report can confirm yet, with a note saying so, unless a finding covers it', function (array $issues, FinanceFigureStatus $expected) {
     corroborationIssues($issues);
     $newest = corroborationFigure($this->report2016, 2016, '500.00');
-    // 2015 has a later report (2016), so its own column is not a newest-year figure.
     $older = corroborationFigure($this->report2015, 2015, '400.00');
 
     $this->artisan('finances:corroborate')->assertSuccessful();
@@ -159,12 +157,14 @@ it('shows a newest-year figure no later report can confirm yet, with a note sayi
         ->and($older->fresh()->status)->toBe(FinanceFigureStatus::Pending);
     if ($expected === FinanceFigureStatus::Verified) {
         expect($newest->fresh()->note)->toBe('Newest year: only the 2016 COA report prints this figure so far; the 2017 report will confirm or restate it')
-            ->and($newest->fresh()->reviewed_by)->toBeNull();
+            ->and($newest->fresh()->reviewed_by)->toBeNull()
+            ->and($newest->fresh()->verification)->toBe(FinanceVerification::Automatic);
         $this->assertDatabaseHas('stats_finance_year', ['municipality_id' => $this->town->id, 'fiscal_year' => 2016, 'metric' => 'performance.revenue', 'value' => '500.00']);
     }
 })->with([
     'no finding' => [[], FinanceFigureStatus::Verified],
     'an error on that line' => [[['year' => 2016, 'severity' => 'error', 'kind' => 'balance_mismatch', 'line' => 'performance.revenue']], FinanceFigureStatus::Pending],
+    'headings placed by position' => [[['year' => 2016, 'severity' => 'warning', 'kind' => 'read_by_position', 'line' => '']], FinanceFigureStatus::Pending],
 ]);
 
 it('holds uncertain figures even when two reports repeat their amount', function (string $kind) {
@@ -176,7 +176,7 @@ it('holds uncertain figures even when two reports repeat their amount', function
 
     expect($own->fresh()->status)->toBe(FinanceFigureStatus::Pending)
         ->and($repeated->fresh()->status)->toBe(FinanceFigureStatus::Pending);
-})->with(['implausible_change', 'duplicate_across_governments']);
+})->with(['implausible_change', 'duplicate_across_governments', 'read_by_position']);
 
 it('signs off two reports at most one peso apart, keeps the later amount and records the difference', function (string $later, string $note) {
     corroborationIssues([]);
@@ -201,9 +201,9 @@ it('returns an automatic sign-off that a finding now holds to Pending but never 
     ]);
     $note = 'Corroborated: the 2015 and 2016 COA reports print the same amount';
     $own = corroborationFigure($this->report2015, 2015, '500.00');
-    $own->update(['status' => FinanceFigureStatus::Superseded, 'reviewed_on' => '2026-11-13', 'note' => $note]);
+    $own->update(['status' => FinanceFigureStatus::Superseded, 'verification' => FinanceVerification::Corroborated, 'reviewed_on' => '2026-11-13', 'note' => $note]);
     $automatic = corroborationFigure($this->report2016, 2015, '500.00');
-    $automatic->update(['status' => FinanceFigureStatus::Verified, 'reviewed_on' => '2026-11-13', 'note' => $note]);
+    $automatic->update(['status' => FinanceFigureStatus::Verified, 'verification' => FinanceVerification::Corroborated, 'reviewed_on' => '2026-11-13', 'note' => $note]);
     $person = FinanceFigure::factory()->verified()->for($this->town)->line('performance.expenses', 2015, '80.00')
         ->create(['finance_document_id' => $this->report2016->id, 'reviewed_by' => User::factory()->create()->id]);
     $pending = corroborationFigure($this->report2016, 2016, '1200.00');
@@ -212,7 +212,21 @@ it('returns an automatic sign-off that a finding now holds to Pending but never 
 
     expect($automatic->fresh()->status)->toBe(FinanceFigureStatus::Pending)
         ->and($automatic->fresh()->note)->toBeNull()
+        ->and($automatic->fresh()->verification)->toBeNull()
         ->and($own->fresh()->status)->toBe(FinanceFigureStatus::Pending)
         ->and($person->fresh()->status)->toBe(FinanceFigureStatus::Verified)
         ->and($pending->fresh()->status)->toBe(FinanceFigureStatus::Pending);
+});
+
+it('returns a sign-off made only on the automatic checks to Pending when a finding now holds it, whatever its note says', function () {
+    // The 26-10-28 bulk sign-offs carry a note that never said Corroborated, so note matching kept them published (R2).
+    corroborationIssues([['year' => 2016, 'severity' => 'warning', 'kind' => 'header_years_repeated', 'line' => '']]);
+    $bulk = corroborationFigure($this->report2016, 2015, '500.00', ['status' => FinanceFigureStatus::Verified,
+        'verification' => FinanceVerification::Automatic, 'reviewed_on' => '2026-10-28',
+        'note' => "Signed off at the project owner's direction on 26-10-28 after the parser's automated checks"]);
+
+    $this->artisan('finances:corroborate', ['--reopen-only' => true])->assertSuccessful();
+
+    expect($bulk->fresh()->status)->toBe(FinanceFigureStatus::Pending)
+        ->and($bulk->fresh()->verification)->toBeNull();
 });

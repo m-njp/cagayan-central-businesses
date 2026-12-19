@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import {
     lazy,
     Suspense,
@@ -35,7 +35,7 @@ import {
 import { dashboard } from '@/routes/capitol';
 import { loadTownBoundaries } from '@/lib/map-data';
 import type { AreaCollection } from '@/lib/map-data';
-import { pageSearchParams } from '@/lib/navigation';
+import { pageSearchParams, updateLocalQuery } from '@/lib/navigation';
 import { navigateDashboard } from '@/lib/workspace-map-navigation';
 import type { WorkspaceMap } from '@/types/workspace';
 
@@ -48,18 +48,8 @@ export function DashboardAtlas({ data }: { data: WorkspaceMap }) {
     const params = pageSearchParams(url);
     const townCode = params.get('town');
     const selection = financeMapSelection(data.finances, params);
-    const change = (patch: Record<string, string | null>) => {
-        const query = Object.fromEntries(params);
-        for (const [key, value] of Object.entries(patch)) {
-            if (value) query[key] = value;
-            else delete query[key];
-        }
-        router.push({
-            url: dashboard({ query }).url,
-            preserveScroll: true,
-            preserveState: true,
-        });
-    };
+    const change = (patch: Record<string, string | null>) =>
+        updateLocalQuery(url, dashboard, patch);
     const drilling = params.get('level') === 'barangays';
     const barangayCode = params.get('barangay');
     const town =

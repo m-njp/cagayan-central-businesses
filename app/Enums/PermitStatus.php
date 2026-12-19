@@ -10,16 +10,6 @@ enum PermitStatus: string
     case Expired = 'expired';
     case None = 'none';
 
-    public function label(): string
-    {
-        return match ($this) {
-            self::Valid => 'Permit Valid',
-            self::Expiring => 'Permit Expiring',
-            self::Expired => 'Permit Expired',
-            self::None => 'No Permit on File',
-        };
-    }
-
     /** A SQL case expression over the latest permit, joined as `permit`; bind self::bindings(). */
     public const string SQL = "case when permit.valid_until is null then 'none' when permit.valid_until < current_date then 'expired'
         when permit.valid_until <= current_date + ?::int then 'expiring' else 'valid' end";

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Capitol\ActivityLogController;
 use App\Http\Controllers\Capitol\AnalyticsController;
+use App\Http\Controllers\Capitol\AnswerFeedbackController;
 use App\Http\Controllers\Capitol\BusinessCategoryController;
 use App\Http\Controllers\Capitol\BusinessController;
 use App\Http\Controllers\Capitol\BusinessDirectoryController;
@@ -10,13 +11,14 @@ use App\Http\Controllers\Capitol\BusinessReviewController;
 use App\Http\Controllers\Capitol\CommunityWishController;
 use App\Http\Controllers\Capitol\DashboardController;
 use App\Http\Controllers\Capitol\DataEntryController;
+use App\Http\Controllers\Capitol\FinanceCropController;
 use App\Http\Controllers\Capitol\FinanceFigureController;
 use App\Http\Controllers\Capitol\FinanceReviewController;
 use App\Http\Controllers\Capitol\FinanceUploadController;
 use App\Http\Controllers\Capitol\PopulationController;
 use App\Http\Controllers\Capitol\ProfileController;
-use App\Http\Controllers\Capitol\ReportDifferenceController;
-use App\Http\Controllers\Capitol\ReportDifferencePrintoutController;
+use App\Http\Controllers\Capitol\ReportDifferencesController;
+use App\Http\Controllers\Capitol\ReportDifferencesPrintoutController;
 use App\Http\Controllers\Capitol\SessionActivityController;
 use App\Http\Middleware\PreventIndexing;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +33,7 @@ Route::middleware([PreventIndexing::class, 'auth', 'can:capitol'])
         Route::post('population/{town:psgc_code}/{year}/reviews', [PopulationController::class, 'review'])->whereNumber('year')->middleware('can:finance-review')->name('population.reviews.store');
         Route::post('session-activity', SessionActivityController::class)->middleware('throttle:workspace-activity')->name('session.activity');
         Route::get('community-wishes', CommunityWishController::class)->middleware('can:community-wishes')->name('wishes.index');
+        Route::get('answer-feedback', AnswerFeedbackController::class)->middleware('can:answer-feedback')->name('answer-feedback.index');
         Route::get('activity-logs', ActivityLogController::class)->middleware('can:activity-logs')->name('logs.index');
         Route::middleware('can:manage-categories')->prefix('business-categories')->name('categories.')->group(function (): void {
             Route::get('/', [BusinessCategoryController::class, 'index'])->name('index');
@@ -50,13 +53,15 @@ Route::middleware([PreventIndexing::class, 'auth', 'can:capitol'])
             ->scopeBindings()->whereUuid(['business', 'document'])->middleware('throttle:registry-documents')->name('businesses.documents.show');
         Route::get('analytics', AnalyticsController::class)->name('analytics');
         Route::get('finances', [FinanceReviewController::class, 'index'])->name('finances.index');
-        Route::get('report-differences', ReportDifferenceController::class)->name('report-differences.index');
-        Route::get('report-differences/printout', ReportDifferencePrintoutController::class)->name('report-differences.printout');
+        Route::get('report-differences', ReportDifferencesController::class)->name('report-differences.index');
+        Route::get('report-differences/printout', ReportDifferencesPrintoutController::class)->name('report-differences.printout');
         Route::get('finances/{town:psgc_code}/{year}', [FinanceReviewController::class, 'show'])->whereNumber('year')->name('finances.show');
         Route::post('finances/{town:psgc_code}/{year}/figures', [FinanceFigureController::class, 'store'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.figures.store');
+        Route::get('finances/{town:psgc_code}/{year}/figures/{figure:public_id}/crop', FinanceCropController::class)->whereNumber('year')->whereUuid('figure')->name('finances.figures.crop');
         Route::post('finances/{town:psgc_code}/{year}/uploads', [FinanceUploadController::class, 'store'])->whereNumber('year')->middleware('throttle:finance-writes')->name('finances.uploads.store');
         Route::get('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}', [FinanceUploadController::class, 'show'])->whereNumber('year')->whereUuid('upload')->name('finances.uploads.show');
         Route::post('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}/retries', [FinanceUploadController::class, 'retry'])->whereNumber('year')->whereUuid('upload')->middleware('throttle:finance-writes')->name('finances.uploads.retry');
+        Route::delete('finances/{town:psgc_code}/{year}/uploads/{upload:public_id}', [FinanceUploadController::class, 'destroy'])->whereNumber('year')->whereUuid('upload')->middleware('throttle:finance-writes')->name('finances.uploads.destroy');
         Route::post('finances/{town:psgc_code}/{year}/reviews', [FinanceReviewController::class, 'store'])->whereNumber('year')->middleware('can:finance-review')->name('finances.reviews.store');
         Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
         Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');

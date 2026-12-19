@@ -4,13 +4,12 @@ import { Achievements } from '@/components/business-badges';
 import { CategoryIcon } from '@/components/category-icon';
 import { DetailField, DetailGrid } from '@/components/detail-field';
 import { LazyBusinessMap } from '@/components/map/lazy-business-map';
-import { ProfileSection } from '@/components/profile-section';
 import { formatDate } from '@/lib/format';
 import { icons } from '@/lib/icons';
 import { index, show } from '@/routes/public/businesses';
+import { Surface } from '@/components/ui/surface';
 
 type Profile = {
-    publicId: string;
     name: string;
     type: string;
     category: { code: string; name: string };
@@ -73,7 +72,7 @@ export default function PublicBusiness({ business }: { business: Profile }) {
 
             <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-3">
-                    <ProfileSection title="About">
+                    <Surface padded title="About">
                         <div className="flex justify-end">
                             <SimulatedLabel />
                         </div>
@@ -121,7 +120,7 @@ export default function PublicBusiness({ business }: { business: Profile }) {
                                 )}
                             </DetailField>
                         </DetailGrid>
-                    </ProfileSection>
+                    </Surface>
 
                     <Achievements
                         milestone={business.milestone}
@@ -130,7 +129,7 @@ export default function PublicBusiness({ business }: { business: Profile }) {
                         bir={business.birVerifiedOn}
                     />
 
-                    <ProfileSection title="Contact">
+                    <Surface padded title="Contact">
                         <DetailGrid>
                             <DetailField label="Phone">
                                 {business.businessPhone && (
@@ -153,10 +152,10 @@ export default function PublicBusiness({ business }: { business: Profile }) {
                                 )}
                             </DetailField>
                         </DetailGrid>
-                    </ProfileSection>
+                    </Surface>
 
                     {business.nearby.length > 0 && (
-                        <ProfileSection title={`More in ${business.barangay}`}>
+                        <Surface padded title={`More in ${business.barangay}`}>
                             <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
                                 {business.nearby.map((near) => (
                                     <li key={near.id}>
@@ -175,11 +174,11 @@ export default function PublicBusiness({ business }: { business: Profile }) {
                                     </li>
                                 ))}
                             </ul>
-                        </ProfileSection>
+                        </Surface>
                     )}
                 </div>
 
-                <ProfileSection title="Location" className="lg:sticky lg:top-6">
+                <Surface padded title="Location" className="lg:sticky lg:top-6">
                     <div className="h-[24rem] lg:h-[32rem]">
                         <LazyBusinessMap
                             townCode={business.townCode}
@@ -193,7 +192,7 @@ export default function PublicBusiness({ business }: { business: Profile }) {
                             label={`Map of ${business.name} and other businesses in ${business.barangay}`}
                         />
                     </div>
-                </ProfileSection>
+                </Surface>
             </div>
         </>
     );

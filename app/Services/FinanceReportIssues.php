@@ -11,6 +11,18 @@ use Illuminate\Support\Collection;
 /** @phpstan-type SourceIssue array{severity: string, kind: string, line: string, message: string, location: ?string, fiscal_year?: int} */
 final class FinanceReportIssues
 {
+    /** Findings that mark an upload as the wrong file: it is refused and never becomes the year's source (tools/coa ADMISSION_ERROR_KINDS). */
+    public const array REJECTED_KINDS = [
+        'not_coa_report', 'wrong_document_kind', 'encrypted_pdf', 'no_text_layer', 'municipality_mismatch',
+        'province_mismatch', 'document_year_mismatch', 'duplicate_document_elsewhere',
+    ];
+
+    /** Parser warnings that hold sign-off; FinanceKindsTest makes every other warning kind an explicit advisory one. */
+    public const array BLOCKING_WARNINGS = ['line_not_found', 'read_by_position'];
+
+    /** Blocking findings a person settles by checking the printed page, so they hold only automatic sign-off (D54). */
+    public const array PERSON_CONFIRMS = ['read_by_position'];
+
     private readonly string $root;
 
     public function __construct(?string $root = null)
@@ -93,10 +105,24 @@ final class FinanceReportIssues
     }
 
     /** @param SourceIssue $issue */
-    public function blocksVerification(array $issue, string $line, ?int $fiscalYear = null): bool
+    public function blocksAutomaticSignOff(array $issue, string $line, ?int $fiscalYear = null): bool
+    {
+        return $this->blocks($issue, $line, $fiscalYear);
+    }
+
+    /** @param SourceIssue $issue */
+    public function blocksPersonSignOff(array $issue, string $line, ?int $fiscalYear = null): bool
+    {
+        return ! in_array($issue['kind'], self::PERSON_CONFIRMS, true) && $this->blocks($issue, $line, $fiscalYear);
+    }
+
+    /** @param SourceIssue $issue */
+    private function blocks(array $issue, string $line, ?int $fiscalYear): bool
     {
         $documentWide = in_array($issue['kind'], [
             'checksum_mismatch', 'unsupported_units', 'unsupported_fund_scope', 'municipality_mismatch', 'municipality_unconfirmed',
+            'province_mismatch', 'no_highlights_section', 'not_coa_report', 'wrong_document_kind', 'encrypted_pdf',
+            'duplicate_document_elsewhere', 'year_order_unproven',
             'document_year_mismatch', 'header_year_mismatch', 'header_year_context_changed', 'header_years_missing', 'header_years_repeated',
             'no_text_layer', 'parser_failed', 'issue_source_mismatch', 'digits_unconfirmed', 'engine_failed', 'no_financial_rows',
         ], true);
@@ -113,7 +139,7 @@ final class FinanceReportIssues
         }
 
         return $issue['severity'] === 'error' || in_array($issue['kind'], [
-            'digits_unconfirmed', 'engine_failed', 'header_years_missing', 'header_years_repeated', 'found_after_section_end', 'line_not_found',
+            'digits_unconfirmed', 'engine_failed', 'header_years_missing', 'header_years_repeated', ...self::BLOCKING_WARNINGS,
         ], true);
     }
 

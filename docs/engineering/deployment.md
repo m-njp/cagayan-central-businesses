@@ -38,7 +38,7 @@ Click **Add database** on the environment's canvas and create a new cluster:
 - **Postgres 17, not 18 or 19.** It matches local Docker and CI (`docker/db/Dockerfile`: `postgis/postgis:17-3.5` plus pgvector). Cloud defaults new clusters to 19.
 - **Not MySQL.** Business locations and barangay boundaries use PostGIS (`ST_MakePoint`, `ST_Covers`, `ST_X`, `ST_Y`).
 - **PostGIS is not a dialog option.** Cloud's Postgres runs on Neon, which lists PostGIS 3.5.7 for Postgres 17. It is turned on with `CREATE EXTENSION postgis`, which the app's first migration runs.
-- **pgvector is preinstalled** on every Cloud Postgres database ([Cloud Postgres docs](https://laravel.com/cloud/docs/resources/databases/postgres)). Nothing uses it yet. The Ask the Reports plan (`docs/plan/active/26-12-05-ask-the-reports-rag.md`) turns it on with `Schema::ensureVectorExtensionExists()` in a migration. Local Docker and CI carry the same extension, so that migration runs everywhere.
+- **pgvector is preinstalled** on every Cloud Postgres database ([Cloud Postgres docs](https://laravel.com/cloud/docs/resources/databases/postgres)). Nothing uses it. Ask Kita searches with Upstash Vector instead ([plan](../plan/active/26-12-06-ask-kita.md), D52); local Docker and CI still carry the extension.
 - **One cluster per environment,** so staging can sleep and never touches production data. `cagayan_business_test` is for Pest only; it stays on laptops and in CI.
 - **Use the pooler.** After attaching, set `DB_HOST` to the `-pooler` host: add `-pooler` to the first part of the host name Cloud injected.
 - **Sleeping.** Any open connection keeps a cluster awake, including the queue worker. Staging sleeps only when its application sleeps.
@@ -104,7 +104,10 @@ UV_PYTHON_INSTALL_DIR="$PWD/tools/coa/.python" ./.uv/uv venv --python 3.13 tools
   php artisan barangays:import
   php artisan finances:import
   php artisan metrics:refresh
+  php artisan ask:index --optional
   ```
+
+  `ask:index` sends only changed knowledge entries to Upstash and skips quietly when Upstash is not set. Run `php artisan ask:index --fresh` once from the Commands tab after a change to how entries are written, to wipe the namespace and send every entry again.
 
   Every line is safe to rerun: the seeders update rows by key and the importers leave uploaded figures and sign-offs alone. They write only to the database. Cloud keeps no file a deploy command writes.
 
@@ -122,6 +125,10 @@ Cloud injects the database settings. Add these under **Settings > General > Envi
 | `SESSION_SECURE_COOKIE` | `true` |
 | `SESSION_ENCRYPT` | `true` |
 | `CACHE_STORE`, `SESSION_DRIVER`, `QUEUE_CONNECTION` | `database`, as locally. No Valkey cache is needed at this size. |
+| `GROQ_API_KEY` | Ask Kita's Groq key (D52). Without it Ask Kita answers with the verified figures and knowledge text only, and voice falls back to the browser. |
+| `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN` | Ask Kita's Upstash Vector index. Without them Ask Kita matches knowledge words itself. |
+| `ASK_NAMESPACE` | The Upstash namespace for this environment; defaults to `APP_ENV`, so staging and production never share entries. |
+| `ASK_ENABLED` | `true` to show Ask Kita, `false` to switch it off. |
 
 Leave every `DEMO_*` value unset. Quick sign in is local only and answers 404 elsewhere (D33).
 

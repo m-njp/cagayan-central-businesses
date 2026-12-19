@@ -28,7 +28,6 @@ it('hides the hub from guests', function () {
 it('counts only assigned towns for staff and gives them no review list', function () {
     $staff = User::factory()->create(['role' => UserRole::Staff]);
     $staff->assignedTowns()->attach($this->other->id);
-    // A census count waiting in a town this Staff member does not cover.
     PopulationFigure::factory()->create(['municipality_id' => $this->town->id, 'year' => 2024]);
 
     $this->actingAs($staff)->get(route('capitol.data-entry'))->assertInertia(fn (Assert $page) => $page
@@ -49,7 +48,6 @@ it('keeps owner details out of the dashboard review table and out of Staff respo
             ->where('waiting', fn ($rows) => collect($rows)->pluck('item')->contains('Kapihan sa Centro')))
         ->assertDontSee('Sentinel Owner Reyes')->assertDontSee('09171234567');
 
-    // A Staff member whose own town holds the submitted business still gets no review list.
     $staff = User::factory()->create(['role' => UserRole::Staff]);
     $staff->assignedTowns()->attach($this->town->id);
     $this->actingAs($staff)->get(route('capitol.data-entry'))->assertInertia(fn (Assert $page) => $page->where('entry.review', null))

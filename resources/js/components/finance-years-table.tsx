@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/table';
 import { financeMapObservation } from '@/lib/finance-map';
 import { NOT_AVAILABLE } from '@/lib/format';
-import type { FinanceMap } from '@/types/finance-map';
+import type { FinanceMap } from '@/types/economic-performance';
 
 const YEARS_SHOWN = 5;
 const number = 'text-right font-mono tabular-nums';
@@ -87,6 +87,7 @@ export function FinanceYearsTable({
                                     metric={metric}
                                     alwaysShort
                                     withChange
+                                    sources={finances.sources}
                                 />
                             </TableCell>
                         ))}

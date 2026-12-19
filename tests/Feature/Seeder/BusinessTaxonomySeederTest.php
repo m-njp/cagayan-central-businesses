@@ -13,7 +13,6 @@ it('puts every seeded Business Type under exactly one Category', function () {
     expect(BusinessType::query()->count())->toBe(32)
         ->and(BusinessType::query()->whereNull('business_category_id')->count())->toBe(0)
         ->and(BusinessCategory::query()->count())->toBe(13)
-        // Every category has at least one type, so none is an empty starter label.
         ->and(BusinessCategory::query()->whereDoesntHave('businessTypes')->count())->toBe(0);
 });
 

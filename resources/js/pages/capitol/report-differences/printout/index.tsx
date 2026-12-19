@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/table';
 import { formatExactPesos } from '@/lib/performance-format';
 import type { ReportDifferencesPrintout } from '@/types/finance';
-import { FAMILY_LABELS, kindLabel } from '../finding-guide';
+import { FAMILY_LABELS, kindLabel } from '@/lib/finding-guide';
+import { NOT_AVAILABLE } from '@/lib/format';
 
 /** One report year's findings on A4 landscape paper: a table per municipality, opened from the Print dialog. */
 export default function ReportDifferencesPrintoutPage({
@@ -150,7 +151,7 @@ export default function ReportDifferencesPrintoutPage({
                     </section>
                 ))
             ) : (
-                <p className="text-muted-foreground">Not available</p>
+                <p className="text-muted-foreground">{NOT_AVAILABLE}</p>
             )}
         </main>
     );
